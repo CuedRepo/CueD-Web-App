@@ -1,21 +1,22 @@
-import { createClient } from "@supabase/supabase-js";
 import { fail, ok, preflight, readJson } from "@/lib/api";
+import { anonClient, markSignupSource, platformOf, sessionBody } from "@/lib/auth";
 
 export const OPTIONS = preflight;
 
-const anon = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
-
 /**
- * POST /api/v1/auth/verify  { email, code } — exchanges the emailed code for tokens.
- * Send the access_token as `Authorization: Bearer …` on /api/v1/studio/* calls.
+ * POST /api/v1/auth/verify  { email, code } or { phone, code } — exchanges the code for tokens.
+ * Send the access_token as `Authorization: Bearer …` on signed-in calls.
  */
 export async function POST(req: Request) {
-  const { email, code } = await readJson<{ email: string; code: string }>(req);
+  const { email, phone, code } = await readJson<{ email: string; phone: string; code: string }>(req);
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return fail(503, "not_configured", "The database isn't connected yet.");
-  if (!email || !code) return fail(400, "invalid_request", "email and code are required.");
-  const { data, error } = await anon().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
+  if ((!email && !phone) || !code) return fail(400, "invalid_request", "email or phone, and code, are required.");
+  const token = String(code).replace(/\D/g, "");
+  const db = anonClient();
+  const { data, error } = phone
+    ? await db.auth.verifyOtp({ phone: String(phone), token, type: "sms" })
+    : await db.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token, type: "email" });
   if (error || !data.session) return fail(401, "invalid_code", "That code is wrong or has expired.");
-  const s = data.session;
-  return ok({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at, user: { id: s.user.id, email: s.user.email } });
+  await markSignupSource(data.session.user.id, platformOf(req));
+  return ok(sessionBody(data.session));
 }

@@ -28,8 +28,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="pills" aria-label="Main">
               <Link href="/">Workshops</Link>
               <Link href="/studios">Studios</Link>
-              {profile?.role === "admin" ? <Link href="/admin">Admin</Link> : <Link href="/studio">For studios</Link>}
-              {user ? <Link href="/me">Me</Link> : <Link href="/login">Sign in</Link>}
+              {!user ? <Link href="/login">Sign in</Link>
+                : profile?.role === "admin" ? <Link href="/admin">Admin</Link>
+                : profile?.role === "studio" ? <Link href="/studio">My studio</Link>
+                : <Link href="/me">Me</Link>}
               <ThemeToggle />
             </nav>
           </div>

@@ -1,66 +1,198 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSupabase, supabaseConfigured } from "@/lib/supabase";
+import { getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
+import { studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · Dancers WKND" };
 
+type Tab = "dancer" | "studio" | "admin";
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const safeNext = (n: FormDataEntryValue | null) => {
-  const s = String(n ?? "/me");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/me";
+const safeNext = (n: FormDataEntryValue | string | null | undefined, fallback = "/me") => {
+  const s = String(n ?? fallback);
+  return s.startsWith("/") && !s.startsWith("//") ? s : fallback;
+};
+const back = (as: Tab, q: Record<string, string>) => `/login?${new URLSearchParams({ as, ...q })}`;
+const normPhone = (p: string) => {
+  const d = p.replace(/\D/g, "");
+  return d.length === 10 ? `+91${d}` : d.length === 12 && d.startsWith("91") ? `+${d}` : "";
 };
 
-async function withGoogle(formData: FormData) {
+async function withProvider(formData: FormData) {
   "use server";
+  const provider = formData.get("provider") === "apple" ? "apple" : "google";
+  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
   const supabase = await getSupabase();
-  if (!supabase) redirect("/login?error=1");
-  const next = safeNext(formData.get("next"));
+  if (!supabase) redirect(back(as, { error: "config" }));
+  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
+    provider,
     options: { redirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
-  redirect(error || !data.url ? "/login?error=1" : data.url);
+  redirect(error || !data.url ? back(as, { error: "provider" }) : data.url);
 }
 
-async function withEmail(formData: FormData) {
+/** Sends a one-time code (email or SMS). Email also carries a sign-in link. */
+async function sendCode(formData: FormData) {
   "use server";
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const next = safeNext(formData.get("next"));
+  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
+  const kind = formData.get("kind") === "phone" ? "phone" : "email";
+  const raw = String(formData.get("to") ?? "").trim();
+  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
   const supabase = await getSupabase();
-  if (!supabase || !email) redirect("/login?error=1");
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` },
-  });
-  redirect(error ? "/login?error=1" : "/login?sent=1");
+  if (!supabase) redirect(back(as, { error: "config" }));
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  const data = name ? { full_name: name } : undefined;
+  if (kind === "email") {
+    const email = raw.toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(back(as, { error: "email", kind }));
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { data, emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` } });
+    redirect(error ? back(as, { error: "send", kind }) : back(as, { step: "code", kind, to: email, next }));
+  }
+  const phone = normPhone(raw);
+  if (!phone) redirect(back(as, { error: "phone", kind }));
+  const { error } = await supabase.auth.signInWithOtp({ phone, options: { data } });
+  redirect(error ? back(as, { error: "sms", kind }) : back(as, { step: "code", kind, to: phone, next }));
 }
+
+async function verifyCode(formData: FormData) {
+  "use server";
+  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
+  const kind = formData.get("kind") === "phone" ? "phone" : "email";
+  const to = String(formData.get("to") ?? "");
+  const token = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
+  const supabase = await getSupabase();
+  if (!supabase) redirect(back(as, { error: "config" }));
+  const { error } = kind === "email"
+    ? await supabase.auth.verifyOtp({ email: to, token, type: "email" })
+    : await supabase.auth.verifyOtp({ phone: to, token, type: "sms" });
+  redirect(error ? back(as, { step: "code", kind, to, next, error: "code" }) : next);
+}
+
+async function studioSignIn(formData: FormData) {
+  "use server";
+  const username = String(formData.get("username") ?? "");
+  const password = String(formData.get("password") ?? "");
+  const supabase = await getSupabase();
+  if (!supabase) redirect(back("studio", { error: "config" }));
+  const login = await studioLoginEmail(username);
+  // Same message for an unknown studio and a wrong password, so names can't be probed.
+  if (!login || !password) redirect(back("studio", { error: "studio" }));
+  const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: studioAuthPassword(password) });
+  if (error) redirect(back("studio", { error: error.status === 429 ? "locked" : "studio" }));
+  redirect("/studio");
+}
+
+async function studioForgot(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  if (!supabase) redirect(back("studio", { error: "config" }));
+  const login = await studioLoginEmail(String(formData.get("username") ?? ""));
+  if (login) await supabase.auth.resetPasswordForEmail(login.email, { redirectTo: `${site()}/auth/callback?next=/login/reset` });
+  redirect(back("studio", { reset: "1" }));
+}
+
+const ERR: Record<string, string> = {
+  config: "Sign-in isn't connected yet. See the README.",
+  provider: "That sign-in didn't work. Please try again.",
+  email: "Enter a valid email.",
+  phone: "Enter a 10-digit Indian mobile number.",
+  send: "Couldn't send the code. Wait a minute and try again.",
+  sms: "Couldn't send the text. Phone sign-in needs an SMS provider set up in Supabase.",
+  code: "That code is wrong or has expired.",
+  studio: "That studio name and password don't match.",
+  locked: "Too many attempts. Wait a few minutes and try again.",
+  "1": "Sign-in didn't work. Please try again.",
+};
+
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+);
+const AppleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.5-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
+);
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const next = sp.next ?? "/me";
+  const as: Tab = sp.as === "studio" ? "studio" : sp.as === "admin" ? "admin" : "dancer";
+  const { user, profile } = await getViewer();
+  if (user && !sp.step) redirect(profile?.role === "studio" ? "/studio" : profile?.role === "admin" ? "/admin" : "/me");
+  const next = safeNext(sp.next, as === "admin" ? "/admin" : "/me");
+  const kind = sp.kind === "phone" ? "phone" : "email";
+  const err = sp.error ? ERR[sp.error] ?? ERR["1"] : null;
+
+  const otp = sp.step === "code" ? (
+    <form action={verifyCode} className="sheet-form">
+      <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="to" value={sp.to ?? ""} /><input type="hidden" name="next" value={next} />
+      <p>We sent a 6-digit code to <b>{sp.to}</b>.{kind === "email" ? " You can also tap the link in that email." : ""}</p>
+      <label className="field">Code<input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></label>
+      <button className="btn big" type="submit">Verify and sign in</button>
+      <p className="fine"><Link href={back(as, { kind })}>Use another {kind === "phone" ? "number" : "email"}</Link></p>
+    </form>
+  ) : (
+    <>
+      <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="google" />
+        <button className="btn big google" type="submit"><GoogleIcon /> Continue with Google</button></form>
+      <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="apple" />
+        <button className="btn big google" type="submit"><AppleIcon /> Continue with Apple</button></form>
+      <div className="or"><span>or use a one-time code</span></div>
+      <div className="seg small" role="tablist">
+        <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
+        <Link role="tab" aria-selected={kind === "phone"} href={back(as, { kind: "phone" })}>Phone</Link>
+      </div>
+      <form action={sendCode} className="sheet-form">
+        <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="next" value={next} />
+        {as === "dancer" && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
+        {kind === "phone"
+          ? <label className="field">Mobile number<input name="to" type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" required /></label>
+          : <label className="field">Email<input name="to" type="email" autoComplete="email" required /></label>}
+        <button className="btn big" type="submit">Send code</button>
+      </form>
+    </>
+  );
+
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1><p className="meta-line">Dancers and studios sign in here.</p></div></section>
       <main className="wrap">
         <div className="panel narrow">
-          <h1>Welcome</h1>
-          <p>Save your details, see your bookings and follow your favourite styles. Studios sign in here too.</p>
-          {!supabaseConfigured && <p className="err">Sign-in isn&apos;t connected yet. See the README.</p>}
-          {sp.sent && <p className="ok">Link sent. Check your inbox.</p>}
-          {sp.error && <p className="err">Sign-in didn&apos;t work. Please try again.</p>}
-          <form action={withGoogle}>
-            <input type="hidden" name="next" value={next} />
-            <button className="btn big google" type="submit">
-              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-              Continue with Google
-            </button>
-          </form>
-          <div className="or"><span>or</span></div>
-          <form action={withEmail} style={{ display: "grid", gap: 12 }}>
-            <input type="hidden" name="next" value={next} />
-            <label className="field">Email<input id="email" name="email" type="email" required autoComplete="email" /></label>
-            <button className="btn ghost big" type="submit">Email me a sign-in link</button>
-          </form>
-          <p className="fine">Booking a workshop doesn&apos;t need an account. You can always continue as a guest.</p>
+          {as === "admin" ? <h1>Site admin</h1> : (
+            <div className="seg" role="tablist" aria-label="Who is signing in">
+              <Link role="tab" aria-selected={as === "dancer"} href="/login">Dancer</Link>
+              <Link role="tab" aria-selected={as === "studio"} href="/login?as=studio">Studio</Link>
+            </div>
+          )}
+          {!supabaseConfigured && <p className="err">{ERR.config}</p>}
+          {err && <p className="err" role="alert">{err}</p>}
+
+          {as === "dancer" && <><p>Optional. Booking a workshop never needs an account.</p>{otp}</>}
+
+          {as === "admin" && <><p>For the Dancers WKND team. Sign in with the Google account or email that has admin access.</p>{otp}</>}
+
+          {as === "studio" && (
+            <>
+              <p>Each studio has its own login and sees only its own workshops, registrations and payouts.</p>
+              {sp.reset && <p className="ok">If that studio exists, a reset link is on its way to the studio&apos;s email.</p>}
+              <form action={studioSignIn} className="sheet-form">
+                <label className="field">Username (studio name)<input name="username" autoComplete="username" required /></label>
+                <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
+                <button className="btn big" type="submit">Sign in to studio</button>
+              </form>
+              <details>
+                <summary className="fine" style={{ cursor: "pointer" }}>Forgot password?</summary>
+                <form action={studioForgot} className="sheet-form" style={{ marginTop: 10 }}>
+                  <label className="field">Studio name<input name="username" required /></label>
+                  <button className="btn ghost" type="submit">Email me a reset link</button>
+                </form>
+              </details>
+              <p className="fine">New studio? Ask the Dancers WKND team to set up your login.</p>
+            </>
+          )}
+          <p className="fine" style={{ textAlign: "center", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+            {as === "admin" ? <Link href="/login">Back to dancer and studio sign-in</Link> : <Link href="/login?as=admin">Site admin sign-in</Link>}
+          </p>
         </div>
       </main>
     </>

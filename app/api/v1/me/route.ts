@@ -1,4 +1,5 @@
 import { clientFor, fail, ok, preflight, readJson } from "@/lib/api";
+import { getAdminSupabase } from "@/lib/admin";
 
 export const OPTIONS = preflight;
 const FIELDS = "role, studio_id, full_name, phone, age, avatar_url, favourite_styles";
@@ -32,4 +33,19 @@ export async function PATCH(req: Request) {
     p_favourite_styles: Array.isArray(b.favourite_styles) ? b.favourite_styles.map(String).slice(0, 20) : [],
   });
   return error ? fail(400, "update_failed", error.message) : ok({ saved: true });
+}
+
+/** DELETE /api/v1/me  { confirm: "DELETE" } — deletes a dancer's account. Their bookings stay with the studios. */
+export async function DELETE(req: Request) {
+  const r = await me(req);
+  if ("error" in r) return r.error;
+  const { confirm } = await readJson<{ confirm: string }>(req);
+  if (confirm !== "DELETE") return fail(400, "confirm_required", 'Send { "confirm": "DELETE" }.');
+  const { data: profile } = await r.db.from("profiles").select("role").eq("id", r.user.id).maybeSingle();
+  if (profile?.role !== "dancer") return fail(403, "forbidden", "Studio and admin accounts are removed by the Dancers WKND team.");
+  const admin = getAdminSupabase();
+  if (!admin) return fail(503, "not_configured", "The database isn't connected yet.");
+  await admin.from("bookings").update({ user_id: null }).eq("user_id", r.user.id);
+  const { error } = await admin.auth.admin.deleteUser(r.user.id);
+  return error ? fail(500, "delete_failed", "Couldn't delete the account.") : ok({ deleted: true });
 }

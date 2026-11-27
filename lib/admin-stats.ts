@@ -1,0 +1,95 @@
+import "server-only";
+import { getAdminSupabase } from "./admin";
+import { istDay } from "./format";
+
+export type Overview = {
+  generated_at: string;
+  fee_percent: number;
+  totals: { live_workshops: number; workshops: number; bookings: number; booked_value_inr: number; platform_earnings_inr: number; dancers: number; dancer_accounts: number; studios: number };
+  by_platform: { web: number; android: number; ios: number };
+  signups_by_platform: { web: number; android: number; ios: number };
+  last_14_days: { day: string; bookings: number; value_inr: number }[];
+  studios: { id: string; name: string; live_workshops: number; bookings: number; revenue_inr: number; platform_earnings_inr: number; avg_fill_percent: number | null; interested: number; payouts_linked: boolean; has_login: boolean }[];
+  top_artists: { name: string; bookings: number; revenue_inr: number; styles: string[] }[];
+  recent_bookings: { id: string; name: string; age: number | null; amount_inr: number; source: string; created_at: string; workshop: string; artist: string; studio: string }[];
+};
+
+type B = { id: string; name: string; age: number | null; email: string; amount_inr: number; status: string; source: string | null; created_at: string; studio_id: string; workshop_id: string };
+type W = { id: string; title: string; studio_id: string; choreographer_name: string; style: string; status: string; starts_at: string; capacity: number | null; seats_filled: number };
+
+/** Whole-platform numbers for the site admin. Reads with the service role; callers must check the admin role first. */
+export async function getOverview(): Promise<Overview | null> {
+  const db = getAdminSupabase();
+  if (!db) return null;
+  const fee = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
+  const [bk, ws, st, stats, prof] = await Promise.all([
+    db.from("bookings").select("id, name, age, email, amount_inr, status, source, created_at, studio_id, workshop_id").eq("status", "paid").order("created_at", { ascending: false }).limit(20000),
+    db.from("workshops").select("id, title, studio_id, choreographer_name, style, status, starts_at, capacity, seats_filled"),
+    db.from("studios").select("id, name, payout_account_id, login_email"),
+    db.from("workshop_stats").select("workshop_id, interested"),
+    db.from("profiles").select("role, signup_source"),
+  ]);
+  const bookings = (bk.data ?? []) as B[], workshops = (ws.data ?? []) as W[];
+  const studios = (st.data ?? []) as { id: string; name: string; payout_account_id: string | null; login_email: string | null }[];
+  const interest = new Map((stats.data ?? []).map((r) => [r.workshop_id as string, Number(r.interested) || 0]));
+  const profiles = (prof.data ?? []) as { role: string; signup_source: string | null }[];
+  const wById = new Map(workshops.map((w) => [w.id, w]));
+  const now = Date.now();
+  const live = workshops.filter((w) => w.status === "approved" && Date.parse(w.starts_at) >= now);
+  const value = bookings.reduce((n, b) => n + b.amount_inr, 0);
+  const plat = { web: 0, android: 0, ios: 0 } as Overview["by_platform"];
+  bookings.forEach((b) => { const k = (b.source ?? "web") as keyof typeof plat; plat[k in plat ? k : "web"]++; });
+  const signups = { web: 0, android: 0, ios: 0 } as Overview["signups_by_platform"];
+  profiles.filter((p) => p.role === "dancer").forEach((p) => { const k = (p.signup_source ?? "web") as keyof typeof signups; signups[k in signups ? k : "web"]++; });
+
+  const days: Overview["last_14_days"] = [];
+  const today = istDay(new Date().toISOString());
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(`${today}T00:00:00+05:30`); d.setUTCDate(d.getUTCDate() - i);
+    days.push({ day: istDay(d.toISOString()), bookings: 0, value_inr: 0 });
+  }
+  const dayIdx = new Map(days.map((d, i) => [d.day, i]));
+  bookings.forEach((b) => { const i = dayIdx.get(istDay(b.created_at)); if (i != null) { days[i].bookings++; days[i].value_inr += b.amount_inr; } });
+
+  const studioRows = studios.map((s) => {
+    const mine = bookings.filter((b) => b.studio_id === s.id), up = live.filter((w) => w.studio_id === s.id);
+    const withCap = up.filter((w) => w.capacity);
+    const revenue = mine.reduce((n, b) => n + b.amount_inr, 0);
+    return {
+      id: s.id, name: s.name, live_workshops: up.length, bookings: mine.length, revenue_inr: revenue,
+      platform_earnings_inr: Math.round((revenue * fee) / 100),
+      avg_fill_percent: withCap.length ? Math.round((withCap.reduce((n, w) => n + w.seats_filled / (w.capacity as number), 0) / withCap.length) * 100) : null,
+      interested: up.reduce((n, w) => n + (interest.get(w.id) ?? 0), 0),
+      payouts_linked: Boolean(s.payout_account_id), has_login: Boolean(s.login_email),
+    };
+  }).sort((a, b) => b.revenue_inr - a.revenue_inr);
+
+  const artists = new Map<string, { bookings: number; revenue_inr: number; styles: Set<string> }>();
+  bookings.forEach((b) => {
+    const w = wById.get(b.workshop_id); if (!w) return;
+    const a = artists.get(w.choreographer_name) ?? { bookings: 0, revenue_inr: 0, styles: new Set<string>() };
+    a.bookings++; a.revenue_inr += b.amount_inr; a.styles.add(w.style); artists.set(w.choreographer_name, a);
+  });
+  const sName = new Map(studios.map((s) => [s.id, s.name]));
+
+  return {
+    generated_at: new Date().toISOString(),
+    fee_percent: fee,
+    totals: {
+      live_workshops: live.length, workshops: workshops.length, bookings: bookings.length, booked_value_inr: value,
+      platform_earnings_inr: Math.round((value * fee) / 100),
+      dancers: new Set(bookings.map((b) => b.email.toLowerCase())).size,
+      dancer_accounts: profiles.filter((p) => p.role === "dancer").length,
+      studios: studios.length,
+    },
+    by_platform: plat,
+    signups_by_platform: signups,
+    last_14_days: days,
+    studios: studioRows,
+    top_artists: [...artists.entries()].sort((a, b) => b[1].bookings - a[1].bookings).slice(0, 8).map(([name, a]) => ({ name, bookings: a.bookings, revenue_inr: a.revenue_inr, styles: [...a.styles] })),
+    recent_bookings: bookings.slice(0, 10).map((b) => {
+      const w = wById.get(b.workshop_id);
+      return { id: b.id, name: b.name, age: b.age, amount_inr: b.amount_inr, source: b.source ?? "web", created_at: b.created_at, workshop: w?.title ?? "", artist: w?.choreographer_name ?? "", studio: sName.get(b.studio_id) ?? "" };
+    }),
+  };
+}

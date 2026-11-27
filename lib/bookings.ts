@@ -23,7 +23,7 @@ export type StartResult =
 const bad = (status: number, code: string, message: string) => ({ ok: false as const, status, code, message });
 
 /** Holds a pending booking and, when payments are on, a Razorpay order routed to the studio. */
-export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null }): Promise<StartResult> {
+export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null; source?: "web" | "android" | "ios" }): Promise<StartResult> {
   const name = input.name?.trim() ?? "";
   const age = Number(input.age);
   const phone = (input.phone ?? "").replace(/[^\d+]/g, "");
@@ -50,7 +50,7 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   const amount = w.price_inr ?? 0;
   const { data: booking, error } = await db
     .from("bookings")
-    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, name, phone, email, age, amount_inr: amount, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
+    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
     .select("id")
     .single();
   if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Please try again.");

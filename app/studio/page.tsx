@@ -5,6 +5,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudioBookings, getStudioWorkshops, getStudios } from "@/lib/data";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
+import { anonClient, studioAuthPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio dashboard · Dancers WKND" };
@@ -46,16 +47,40 @@ async function updateProfile(formData: FormData) {
   redirect("/studio?saved=1");
 }
 
+async function changePassword(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { user, profile } = await getViewer();
+  if (!supabase || !user?.email || profile?.role !== "studio") redirect("/login?as=studio");
+  const cur = String(formData.get("current") ?? ""), a = String(formData.get("password") ?? ""), b = String(formData.get("confirm") ?? "");
+  if (a.length < 8) redirect("/studio?pw=short#account");
+  if (a !== b) redirect("/studio?pw=match#account");
+  // Check the current password on a throwaway client so the studio's own session isn't replaced.
+  const check = await anonClient().auth.signInWithPassword({ email: user.email, password: studioAuthPassword(cur) });
+  if (check.error) redirect("/studio?pw=current#account");
+  const { error } = await supabase.auth.updateUser({ password: studioAuthPassword(a) });
+  redirect(error ? "/studio?pw=failed#account" : "/studio?password=1#account");
+}
+
+async function signOutEverywhere() {
+  "use server";
+  const supabase = await getSupabase();
+  await supabase?.auth.signOut({ scope: "global" });
+  redirect("/login?as=studio");
+}
+
+const PW_ERR: Record<string, string> = { short: "Use at least 8 characters for the new password.", match: "The two new passwords don't match.", current: "Your current password isn't right.", failed: "Couldn't update the password. Try again." };
+
 export default async function StudioDashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { user, profile } = await getViewer();
-  if (!user) redirect("/login?next=/studio");
+  if (!user) redirect("/login?as=studio");
   if (profile?.role === "admin") redirect("/admin");
   if (profile?.role !== "studio" || !profile.studio_id) {
     return (
       <>
         <section className="stage"><div className="wrap hero small"><h1>For <span>studios</span></h1></div></section>
-        <main className="wrap"><div className="panel narrow"><h1>Studio tools</h1><p>Only studio accounts can add workshops. If you run a studio, ask the Dancers WKND team to link your account.</p><Link className="btn ghost" href="/me">Go to my profile</Link></div></main>
+        <main className="wrap"><div className="panel narrow"><h1>Studio tools</h1><p>This account isn&apos;t a studio login. Studios sign in with their studio name under Sign in → Studio.</p><Link className="btn ghost" href="/me">Go to my profile</Link></div></main>
       </>
     );
   }
@@ -90,6 +115,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
         <div className="tiles">{tiles.map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
         {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
         {sp.saved && <p className="ok">Studio details saved</p>}
+        {sp.password && <p className="ok">Password updated</p>}
 
         <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on" : "test mode · payments not set up yet"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
@@ -145,6 +171,24 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
           <label className="field w2">Email for new bookings<input id="notify_email" name="notify_email" type="email" defaultValue={extra.notify_email ?? ""} /></label>
           <div className="row w4"><button className="btn" type="submit">Save details</button></div>
         </form>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="account"><h2>Account &amp; security</h2><span>signed in as {name}</span></div>
+        <div className="mapwrap" style={{ marginTop: 0 }}>
+          <form action={changePassword} className="panel sheet-form">
+            <h2 className="formhead">Change password</h2>
+            {sp.pw && <p className="err" role="alert">{PW_ERR[sp.pw] ?? PW_ERR.failed}</p>}
+            <label className="field">Current password<input name="current" type="password" autoComplete="current-password" required /></label>
+            <label className="field">New password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+            <label className="field">Confirm new password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>
+            <div><button className="btn" type="submit">Update password</button></div>
+          </form>
+          <div className="panel sheet-form">
+            <h2 className="formhead">Login</h2>
+            <p className="fine">Username: <b>{name}</b>. Only this studio&apos;s data is visible to this login. Forgot the password? Use &quot;Forgot password&quot; on the sign-in page and a reset link goes to {user.email}.</p>
+            <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
+            <Link className="btn ghost" href="/auth/signout">Sign out</Link>
+          </div>
+        </div>
       </main>
     </>
   );

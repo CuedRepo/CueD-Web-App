@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
+import { getAdminSupabase } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile · Dancers WKND" };
@@ -25,6 +26,43 @@ async function saveProfile(formData: FormData) {
   redirect("/me?saved=1");
 }
 
+const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+/** Adds Google or Apple as another way into the same account. */
+async function linkProvider(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  if (!supabase) redirect("/login");
+  const provider = formData.get("provider") === "apple" ? "apple" : "google";
+  const { data, error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: `${site()}/auth/callback?next=/me` } });
+  redirect(error || !data?.url ? "/me?link=failed#security" : data.url);
+}
+
+async function signOutEverywhere() {
+  "use server";
+  const supabase = await getSupabase();
+  await supabase?.auth.signOut({ scope: "global" });
+  redirect("/");
+}
+
+/** Deletes the dancer's sign-in and profile. Bookings stay with the studios (user_id is cleared). */
+async function deleteAccount(formData: FormData) {
+  "use server";
+  if (String(formData.get("confirm") ?? "").trim() !== "DELETE") redirect("/me?del=confirm#security");
+  const supabase = await getSupabase();
+  const { user, profile } = await getViewer();
+  const admin = getAdminSupabase();
+  if (!supabase || !user || !admin) redirect("/me?del=failed#security");
+  if (profile?.role !== "dancer") redirect("/me?del=role#security");
+  await admin.from("bookings").update({ user_id: null }).eq("user_id", user.id);
+  const { error } = await admin.auth.admin.deleteUser(user.id);
+  if (error) redirect("/me?del=failed#security");
+  await supabase.auth.signOut();
+  redirect("/?deleted=1");
+}
+
+const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the Dancers WKND team." };
+
 type MyBooking = { id: string; amount_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 
 export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -43,6 +81,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const upcoming = bookings.filter((b) => Date.parse(b.workshop.starts_at) >= now);
   const past = bookings.filter((b) => Date.parse(b.workshop.starts_at) < now);
   const name = profile?.full_name || user.email?.split("@")[0] || "Dancer";
+  const providers = new Set((user.identities ?? []).map((i) => i.provider));
 
   const row = (b: MyBooking) => (
     <tr key={b.id}>
@@ -101,6 +140,32 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           </div>
           <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
         </form>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="security"><h2>Sign-in and security</h2>{sp.link === "failed" && <span className="err">Couldn&apos;t connect that account</span>}</div>
+        <div className="mapwrap" style={{ marginTop: 0 }}>
+          <div className="panel sheet-form">
+            <h2 className="formhead">Ways to sign in</h2>
+            {[["google", "Google"], ["apple", "Apple"], ["email", "Email code"], ["phone", "Phone code"]].map(([k, label]) => (
+              <div key={k} className="row" style={{ justifyContent: "space-between" }}>
+                <span>{label}{k === "email" && user.email ? <span className="sub">{user.email}</span> : k === "phone" && user.phone ? <span className="sub">+{user.phone}</span> : null}</span>
+                {providers.has(k) ? <span className="pill live">Connected</span>
+                  : k === "google" || k === "apple" ? <form action={linkProvider}><input type="hidden" name="provider" value={k} /><button className="btn ghost" type="submit">Connect</button></form>
+                  : <span className="fine">Add on the sign-in page</span>}
+              </div>
+            ))}
+            <p className="fine">Connect more than one so you can always get back in.</p>
+          </div>
+          <div className="panel sheet-form">
+            <h2 className="formhead">Account</h2>
+            <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
+            <form action={deleteAccount} className="sheet-form">
+              <p className="fine">Delete your account and profile. Your past bookings stay with the studios.</p>
+              {sp.del && <p className="err" role="alert">{DEL_ERR[sp.del] ?? DEL_ERR.failed}</p>}
+              <label className="field">Type DELETE to confirm<input name="confirm" autoComplete="off" /></label>
+              <div><button className="btn ghost" type="submit">Delete my account</button></div>
+            </form>
+          </div>
+        </div>
       </main>
     </>
   );

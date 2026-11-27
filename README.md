@@ -25,9 +25,19 @@ Without Supabase keys the site runs on built-in **sample data** (real studio nam
 2. In the SQL editor, run the files in `supabase/migrations/` in order (0001, 0002, 0003), then `supabase/seed.sql`.
 3. Copy `.env.example` to `.env.local` and fill in the keys (see below).
 4. In Authentication > URL configuration, add `http://localhost:3000/auth/callback` (and your production URL) as a redirect URL.
-5. In Authentication > Providers, turn on Google and add your Google OAuth client ids: one Web client, plus the Android and iOS ids for the apps. Keep Email on, and in Email Templates > Magic Link include `{{ .Token }}`, so the apps can use the 6-digit code.
+5. In Authentication > Providers:
+   - **Google:** add your OAuth client ids: one Web client, plus the Android and iOS ids for the apps.
+   - **Apple:** add your Services ID, key and team ID. The App Store requires Sign in with Apple in any iOS app that offers Google sign-in.
+   - **Email:** keep it on. In Email Templates > Magic Link include `{{ .Token }}` so the email carries the 6-digit code as well as the link.
+   - **Phone (optional):** connect an SMS provider (Twilio, MessageBird, Vonage or Textlocal) to let dancers sign in with a code sent to their phone.
 
-Anyone can make a dancer account (it's optional, and guests can still book). Studio tools only open for accounts an admin has linked to a studio (see "Link a studio account").
+### Who signs in where
+
+Everyone uses **Sign in** (`/login`):
+
+- **Dancers** (optional; guests can always book): Google, Apple, or a one-time code by email or phone. On `/me` they edit their profile, connect more sign-in methods, sign out of all devices, or delete their account.
+- **Studios** (Studio tab): the username is the studio's name. Each studio login sees only that studio's workshops, registrations and payouts (enforced by row-level security). Studios change their password, or sign out everywhere, under My studio → Account & security. "Forgot password?" emails a reset link.
+- **Site admin** (link at the bottom of the sign-in box): your own Google account or email, with the admin role. Opens `/admin`, the platform overview.
 
 ### Environment variables
 
@@ -45,30 +55,27 @@ Anyone can make a dancer account (it's optional, and guests can still book). Stu
 
 Without Razorpay keys, or for a studio without a payout account, bookings run in **test mode**: no money is taken, and they're marked "Test" on the dashboard.
 
-### Add a studio
+### Add studio logins
 
-1. The studio owner signs in once (Google or email).
-2. Link the account to the studio in SQL (below).
-3. Once the studio is onboarded as a Razorpay Route linked account, save its account id:
+Run migration `0005_logins_admin.sql`, then list each studio's email (where its reset links go) in a file and run:
+
+```bash
+echo '{ "vins-dance-co": "owner@vins.example", "dna": "hello@dna.example", "dance-in": "team@dancein.example", "rtribe": "studio@rtribe.example" }' > studio-logins.json
+node scripts/create-studio-logins.mjs studio-logins.json --admin you@example.com
+```
+
+Each studio starts with its own name as both username and password (for example `DNA` / `DNA`) and should change it after first sign-in. Re-running the script resets those passwords. `--admin` gives your account the site-admin role (sign in once first). Don't commit `studio-logins.json`.
+
+Once the studio is onboarded as a Razorpay Route linked account, save its account id:
 
 ```sql
 update studios set payout_account_id = 'acc_XXXXXXXX' where slug = 'vins-dance-co';
 ```
 
-### Make yourself an admin
-
-Sign in once through `/login`, then run in the SQL editor:
+Or make yourself admin by hand after signing in once:
 
 ```sql
 update profiles set role = 'admin' where id = (select id from auth.users where email = 'you@example.com');
-```
-
-### Link a studio account
-
-```sql
-update profiles
-set role = 'studio', studio_id = (select id from studios where slug = 'vins-dance-co')
-where id = (select id from auth.users where email = 'studio@example.com');
 ```
 
 ## What dancers see
@@ -84,9 +91,9 @@ where id = (select id from auth.users where email = 'studio@example.com');
 
 ## How listings flow
 
-1. An admin links a studio's email account to the studio (SQL above).
-2. The studio signs in at **For studios** (`/studio`), adds workshops, sees registrations and revenue, updates spots filled, and sets its address, map pin and booking email. Listings go live immediately.
-3. The admin sees every listing at `/admin` and can hide or restore any of them.
+1. The admin creates the studio's login (script above).
+2. The studio signs in under **Sign in → Studio**, opens **My studio** (`/studio`), adds workshops, sees registrations and revenue, updates spots filled, and sets its address, map pin and booking email. Listings go live immediately.
+3. The site admin sees the platform overview at `/admin`: live workshops, bookings, booked value, platform earnings, dancers, bookings by website / Android / iOS, the last 14 days, top studios and artists, every studio's numbers, and every listing (with hide and restore).
 
 Sample rows are flagged `is_sample` and show a **Sample** badge. Remove them when real listings arrive:
 
@@ -100,7 +107,9 @@ delete from workshops where is_sample;
 | --- | --- |
 | `/` | All upcoming workshops with search and filters (filters are kept in the URL, so a filtered view can be shared) |
 | `/studios`, `/studios/[slug]` | Studio directory and each studio's workshops |
-| `/login` | Email sign-in link |
-| `/studio` | Studio dashboard: their workshops, interest counts, update spots filled |
+| `/login` | Sign in for dancers (Google, Apple, email or phone code), studios (studio name and password) and the site admin |
+| `/login/reset` | Studio sets a new password from the reset email |
+| `/me` | Dancer profile, bookings, sign-in methods, delete account |
+| `/studio` | Studio dashboard: registrations, workshops, spots filled, studio details, password |
 | `/submit` | Add a workshop (artist, song, date, time, capacity, video link) |
-| `/admin` | All listings, with hide and restore |
+| `/admin` | Site admin: platform overview and all listings |

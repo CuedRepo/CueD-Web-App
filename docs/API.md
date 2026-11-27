@@ -12,10 +12,11 @@ One REST API serves the website and the Android and iOS apps.
 | Caller | Sign-in | Endpoints |
 | --- | --- | --- |
 | Dancers (guest) | None | `/workshops`, `/studios`, `/bookings` |
-| Dancers (signed in) | Google or email code, then `Authorization: Bearer <access_token>` | everything above, plus `/me`, `/me/bookings`. Their bookings are saved to their profile. |
-| Studios | Same sign-in. The account must be linked to a studio by an admin. | `/studio/*` |
+| Dancers (signed in) | Google, Apple, or an email or phone code, then `Authorization: Bearer <access_token>` | everything above, plus `/me`, `/me/bookings`. Their bookings are saved to their profile. |
+| Studios | Studio name and password (`/auth/studio`) | `/studio/*`, only for their own studio |
+| Site admin | Google or email code on an account with the admin role | `/admin/overview` |
 
-There's one sign-in for everyone. Anyone can create a dancer account, but only accounts an admin has linked to a studio can use `/studio/*`.
+Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings and sign-ups are then counted per app in the admin overview. Calls without it count as website.
 
 ## Dancer endpoints
 
@@ -26,7 +27,7 @@ There's one sign-in for everyone. Anyone can create a dancer account, but only a
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
 | GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
 | GET | `/studios/{slug}` | One studio and its upcoming workshops |
-| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in. |
+| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 
 Each workshop includes the artist, song, style, level, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
@@ -52,16 +53,21 @@ If the app closes right after payment, the Razorpay webhook (`POST /api/razorpay
 
 The money goes through Razorpay Route: the studio's share is transferred to its linked account automatically. Set `PLATFORM_FEE_PERCENT` to keep a commission.
 
-## Sign-in (dancers and studios)
+## Sign-in
 
-| Method | Path | What it does |
-| --- | --- | --- |
-| POST | `/auth/google` | `{ id_token, nonce? }` from the native Google Sign-In SDK (Android Credential Manager, iOS GoogleSignIn). Returns tokens. |
-| POST | `/auth/otp` | `{ email }` emails a 6-digit code. Creates a dancer account if the email is new. |
-| POST | `/auth/verify` | `{ email, code }` returns `{ access_token, refresh_token, expires_at }` |
-| POST | `/auth/refresh` | `{ refresh_token }` returns new tokens. Access tokens last 1 hour. |
+All sign-in calls return `{ access_token, refresh_token, expires_at, user }`.
 
-On the website, `/login` offers "Continue with Google" or an email link.
+| Method | Path | Who | What it does |
+| --- | --- | --- | --- |
+| POST | `/auth/google` | Dancers | `{ id_token, nonce? }` from the native Google Sign-In SDK (Android Credential Manager, iOS GoogleSignIn) |
+| POST | `/auth/apple` | Dancers | `{ id_token, nonce? }` from Sign in with Apple (`ASAuthorizationController` on iOS). Required by the App Store when Google is offered. |
+| POST | `/auth/otp` | Dancers | `{ email }` or `{ phone, name? }` sends a 6-digit code by email or SMS. Creates a dancer account if new. |
+| POST | `/auth/verify` | Dancers | `{ email, code }` or `{ phone, code }` |
+| POST | `/auth/studio` | Studios | `{ username, password }`. The username is the studio's name. Also returns `studio: { id, name }`. |
+| POST | `/auth/password-reset` | Studios | `{ username }` emails the studio a reset link. Always answers `sent: true`, so studio names can't be probed. |
+| POST | `/auth/refresh` | Everyone | `{ refresh_token }` returns new tokens. Access tokens last 1 hour. |
+
+On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), a Studio tab (studio name and password, forgot password) and a site-admin link.
 
 ## Dancer profile
 
@@ -70,6 +76,7 @@ On the website, `/login` offers "Continue with Google" or an email link.
 | GET | `/me` | Profile: `full_name`, `phone`, `age`, `avatar_url`, `favourite_styles`, `role` |
 | PATCH | `/me` | `{ full_name, phone, age, favourite_styles }` |
 | GET | `/me/bookings` | The dancer's confirmed bookings |
+| DELETE | `/me` | `{ "confirm": "DELETE" }` deletes the dancer's account. Their bookings stay with the studios. |
 
 ## Studio endpoints
 
@@ -81,6 +88,15 @@ On the website, `/login` offers "Continue with Google" or an email link.
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `choreographer_name`, `song`, `style`, `level`, `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
 | GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
+| POST | `/studio/password` | `{ current_password, new_password }` (8+ characters) |
+
+Every studio endpoint is scoped to the signed-in studio. One studio can never read or change another's data.
+
+## Site admin
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/admin/overview` | Platform totals (live workshops, bookings, booked value, platform earnings, dancers, studios), bookings and sign-ups by `web` / `android` / `ios`, the last 14 days, per-studio numbers, top artists and the latest bookings |
 
 ## Examples
 
