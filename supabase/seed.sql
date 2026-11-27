@@ -29,3 +29,23 @@ from (values
   ('Locking fundamentals', 'dna', 'Rohan D.', 'Locking', 'Beginner', '2026-12-27 12:00+05:30', 120, 700)
 ) as w(title, studio_slug, choreo, style, level, starts_at, mins, price)
 join public.studios s on s.slug = w.studio_slug;
+
+-- Sample extras (0002): songs, capacity and spots filled.
+update public.workshops set song = v.song, capacity = v.cap, seats_filled = v.filled
+from (values
+  ('Groove foundations + 32-count combo', 'Sample track: old-school hip-hop', 40, 34),
+  ('Heels choreo to a slow R&B track', 'Sample track: slow R&B', 25, 23),
+  ('Floorwork and release basics', 'Sample track: ambient piano', 30, 12),
+  ('Bollywood remix choreography', 'Sample track: Bollywood remix', 50, 18),
+  ('Guest masterclass: commercial choreo', 'Sample track: pop single', 60, 57),
+  ('Popping drills + musicality', 'Sample track: funk', 30, 15),
+  ('Krump character and stomps', 'Sample track: krump beat', 30, 9),
+  ('Semi-classical piece, 2 sections', 'Sample track: semi-classical film song', 25, 14),
+  ('Heels for beginners: walks, turns, floor', 'Sample track: pop R&B', 25, 22),
+  ('Hip-hop choreography, 2 tracks', 'Sample tracks: two hip-hop songs', 40, 21),
+  ('Partnering and lifts lab', 'Sample track: contemporary instrumental', 20, 11),
+  ('Year-end Bollywood intensive', 'Sample tracks: Bollywood medley', 80, 41),
+  ('Dancehall steps and vibes', 'Sample track: dancehall', 40, 16),
+  ('Locking fundamentals', 'Sample track: 70s funk', 30, 8)
+) as v(title, song, cap, filled)
+where workshops.title = v.title and workshops.is_sample;

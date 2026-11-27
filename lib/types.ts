@@ -22,6 +22,12 @@ export type Workshop = {
   duration_minutes: number;
   price_inr: number | null;
   registration_url: string | null;
+  song: string | null;
+  video_url: string | null;
+  capacity: number | null;
+  seats_filled: number;
+  interested: number;
+  trending: boolean;
   is_sample: boolean;
   status?: "pending" | "approved" | "rejected";
 };

@@ -27,9 +27,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="nav" aria-label="Main">
               <Link href="/">Workshops</Link>
               <Link href="/studios">Studios</Link>
-              <Link href="/submit">List a workshop</Link>
-              {profile?.role === "admin" && <Link href="/admin">Review queue</Link>}
-              {user ? <Link href="/auth/signout">Sign out</Link> : <Link href="/login">Sign in</Link>}
+              {profile?.role === "admin" ? <Link href="/admin">Admin</Link> : <Link href="/studio">Studio login</Link>}
+              {user && <Link href="/auth/signout">Sign out</Link>}
             </nav>
           </header>
           {children}

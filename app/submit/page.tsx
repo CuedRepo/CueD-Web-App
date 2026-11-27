@@ -4,7 +4,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
 import { LEVELS } from "@/lib/types";
 
-export const metadata = { title: "List a workshop · Dancers WKND" };
+export const metadata = { title: "Add a workshop · Dancers WKND" };
 
 async function submitWorkshop(formData: FormData) {
   "use server";
@@ -26,10 +26,14 @@ async function submitWorkshop(formData: FormData) {
     price_inr: s("price_inr") === "" ? null : Number(s("price_inr")),
     registration_url: /^https?:\/\//.test(reg) ? reg : null,
     source_url: s("source_url") || null,
-    status: "pending",
+    song: s("song") || null,
+    video_url: s("video_url") || null,
+    capacity: s("capacity") === "" ? null : Math.max(1, Number(s("capacity"))),
+    seats_filled: Math.max(0, Number(s("seats_filled")) || 0),
+    status: "approved",
     submitted_by: user.id,
   });
-  redirect(error ? "/submit?error=1" : "/submit?sent=1");
+  redirect(error ? "/submit?error=1" : "/studio?added=1");
 }
 
 export default async function SubmitPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -39,9 +43,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   if (!user) {
     return (
       <div style={{ paddingBottom: 60 }}>
-        <h1 className="page">List a workshop</h1>
-        <p className="tag">Studios and choreographers can list upcoming workshops here. Every listing is checked before it goes live.</p>
-        <p style={{ marginTop: 16 }}><Link className="btn" href="/login?next=/submit">Sign in to list a workshop</Link></p>
+        <h1 className="page">Add a workshop</h1>
+        <p className="tag">Studios sign in here to add their upcoming workshops.</p>
+        <p style={{ marginTop: 16 }}><Link className="btn" href="/login?next=/studio">Studio sign in</Link></p>
       </div>
     );
   }
@@ -50,7 +54,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   if (!canSubmit) {
     return (
       <div style={{ paddingBottom: 60 }}>
-        <h1 className="page">List a workshop</h1>
+        <h1 className="page">Add a workshop</h1>
         <p className="tag">Your account isn&apos;t linked to a studio yet. Ask the Dancers WKND team to link it, then come back here.</p>
       </div>
     );
@@ -59,9 +63,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const studios = profile?.role === "admin" ? await getStudios() : [];
   return (
     <div style={{ paddingBottom: 60 }}>
-      <h1 className="page">List a workshop</h1>
-      <p className="tag">Your listing goes live once it&apos;s been checked, usually within a day.</p>
-      {sp.sent && <p className="ok">Thanks! Your workshop is in the review queue.</p>}
+      <h1 className="page">Add a workshop</h1>
+      <p className="tag">Your workshop goes live as soon as you save it. You can update spots filled later from your dashboard.</p>
       {sp.error && <p className="err">That didn&apos;t save. Check the fields and try again.</p>}
       <form action={submitWorkshop} className="stack" style={{ marginTop: 16 }}>
         <label className="full">Workshop title<input className="field" id="title" name="title" required placeholder="Heels choreography to a Bollywood remix" /></label>
@@ -70,7 +73,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <select id="studio_id" name="studio_id" required>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
           </label>
         )}
-        <label>Choreographer<input className="field" id="choreographer_name" name="choreographer_name" required /></label>
+        <label>Artist / choreographer<input className="field" id="choreographer_name" name="choreographer_name" required /></label>
+        <label>Song<input className="field" id="song" name="song" placeholder="Song the choreography is set to" /></label>
         <label>Style<input className="field" id="style" name="style" required placeholder="Hip-hop, Heels, Contemporary…" /></label>
         <label>Date<input className="field" id="date" name="date" type="date" required /></label>
         <label>Start time (IST)<input className="field" id="time" name="time" type="time" required /></label>
@@ -80,8 +84,11 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
         </label>
         <label>Price (₹)<input className="field" id="price_inr" name="price_inr" type="number" min="0" /></label>
         <label>Registration link<input className="field" id="registration_url" name="registration_url" type="url" placeholder="https://" /></label>
+        <label>Capacity<input className="field" id="capacity" name="capacity" type="number" min="1" /></label>
+        <label>Spots already filled<input className="field" id="seats_filled" name="seats_filled" type="number" min="0" defaultValue="0" /></label>
+        <label className="full">Artist&apos;s choreography video (Instagram post or reel link)<input className="field" id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" /></label>
         <label className="full">Announcement post (optional)<input className="field" id="source_url" name="source_url" type="url" placeholder="Instagram post link" /></label>
-        <div className="full"><button className="btn" type="submit">Send for review</button></div>
+        <div className="full"><button className="btn" type="submit">Publish workshop</button></div>
       </form>
     </div>
   );

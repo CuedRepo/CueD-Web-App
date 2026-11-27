@@ -3,7 +3,21 @@ import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
 import type { Studio, Workshop } from "./types";
 
 const WORKSHOP_FIELDS =
-  "id, title, choreographer_name, style, level, starts_at, duration_minutes, price_inr, registration_url, is_sample, status, studio:studios!inner(slug, name, area)";
+  "id, title, choreographer_name, style, level, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
+
+type Row = Omit<Workshop, "interested" | "trending">;
+
+/** Adds interest counts and the trending flag from the workshop_stats view. */
+async function withStats(rows: Row[]): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, interested: 0, trending: false }));
+  const { data } = await supabase
+    .from("workshop_stats")
+    .select("workshop_id, interested, trending")
+    .in("workshop_id", rows.map((r) => r.id));
+  const stats = new Map((data ?? []).map((s) => [s.workshop_id as string, s as { interested: number; trending: boolean }]));
+  return rows.map((r) => ({ ...r, interested: stats.get(r.id)?.interested ?? 0, trending: stats.get(r.id)?.trending ?? false }));
+}
 
 /** Approved workshops that haven't finished yet, soonest first. */
 export async function getUpcomingWorkshops(): Promise<Workshop[]> {
@@ -17,19 +31,21 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
     .gte("starts_at", since)
     .order("starts_at");
   if (error) throw error;
-  return data as unknown as Workshop[];
+  return withStats(data as unknown as Row[]);
 }
 
-export async function getPendingWorkshops(): Promise<Workshop[]> {
+/** Every workshop of one studio (any status), for the studio dashboard. */
+export async function getStudioWorkshops(studioId: string): Promise<Workshop[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("workshops")
     .select(WORKSHOP_FIELDS)
-    .eq("status", "pending")
-    .order("created_at");
+    .eq("studio_id", studioId)
+    .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .order("starts_at");
   if (error) throw error;
-  return data as unknown as Workshop[];
+  return withStats(data as unknown as Row[]);
 }
 
 export async function getStudios(): Promise<Studio[]> {
@@ -45,4 +61,17 @@ export async function getStudios(): Promise<Studio[]> {
 
 export async function getStudio(slug: string): Promise<Studio | null> {
   return (await getStudios()).find((s) => s.slug === slug) ?? null;
+}
+
+/** All workshops from the last week onwards, any status, for the admin page. */
+export async function getAllWorkshopsForAdmin(): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("workshops")
+    .select(WORKSHOP_FIELDS)
+    .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .order("starts_at");
+  if (error) throw error;
+  return withStats(data as unknown as Row[]);
 }
