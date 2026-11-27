@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 import type { Studio } from "@/lib/types";
-import { initials } from "@/lib/styles";
+import { gradFor, initials } from "@/lib/styles";
 import { directions } from "@/lib/maps";
 
 const BENGALURU: [number, number] = [12.9716, 77.5946];
@@ -25,11 +25,12 @@ export function StudioMap({ studios, height = 360 }: { studios: Studio[]; height
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
       for (const s of pins) {
+        const [a, b] = gradFor(s.name);
         const icon = L.divIcon({
           className: "pin",
-          html: `<span><b>${initials(s.name)}</b></span>`,
-          iconSize: [34, 34],
-          iconAnchor: [17, 34],
+          html: `<span style="background:linear-gradient(135deg,${a},${b})"><b>${initials(s.name)}</b></span>`,
+          iconSize: [38, 38],
+          iconAnchor: [19, 38],
         });
         L.marker([s.lat!, s.lng!], { icon, title: s.name })
           .addTo(map)

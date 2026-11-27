@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Studio, Workshop } from "@/lib/types";
 import { LEVELS } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
-import { toneFor, initials } from "@/lib/styles";
+import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 
@@ -89,7 +89,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     <>
       <section className="stage">
         <div className="wrap hero">
-          {hero ?? <h1>Every workshop in Bengaluru, <span>week by week.</span></h1>}
+          {hero ?? <h1>What are you <span>dancing</span> this weekend?</h1>}
           <div className="searchrow">
             <label className="search" htmlFor="q">
               <SearchIcon />
@@ -115,7 +115,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
           {styles.map((s) => (
             <button key={s} type="button" className="chip" aria-pressed={f.styles.includes(s)}
               onClick={() => setF({ ...f, styles: f.styles.includes(s) ? f.styles.filter((x) => x !== s) : [...f.styles, s] })}>
-              <i className="dot" style={{ background: toneFor(s) }} />{s}
+              <i className="dot" style={{ background: gradient(s) }} />{s}
             </button>
           ))}
           <span className="sep" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             <div className="sechead"><h2>Trending</h2><span>by interest + fill</span></div>
             <div className="trend">
               {trending.map((w, i) => (
-                <button key={w.id} type="button" className="tcard" onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
+                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.style) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
                   <span className="heat">♥ {w.interested}</span>
                   <span className="rank">{i + 1}</span>
                   <span><b>{w.choreographer_name}</b><small>{w.style} · {w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
@@ -165,7 +165,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
                 <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"}</span>
                 <span className="faces" aria-label={`Artists: ${names.join(", ")}`}>
                   {names.slice(0, 6).map((n) => (
-                    <span key={n} className="face" title={n}>{initials(n)}</span>
+                    <span key={n} className="face" title={n} style={{ background: gradient(ws.find((w) => w.choreographer_name === n)!.style) }}>{initials(n)}</span>
                   ))}
                 </span>
               </div>

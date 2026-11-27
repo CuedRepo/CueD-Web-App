@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
-import { toneFor } from "@/lib/styles";
+import { gradient } from "@/lib/styles";
 
 type Step = "form" | "test-pay" | "working" | "done" | "error";
 type StartResponse = {
@@ -108,9 +108,9 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
 
   return (
     <dialog ref={dialog} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
-      <div className="sheet-head">
+      <div className="sheet-head" style={{ background: gradient(w.style) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
-        <span className="stylelbl"><i className="dot" style={{ background: toneFor(w.style) }} />{w.style}</span>
+        <span className="stylelbl">{w.style}</span>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
         <p>{d.weekday} {d.date} {d.month} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>

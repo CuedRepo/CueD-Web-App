@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getAllWorkshopsForAdmin } from "@/lib/data";
 import { fmtDay, istDay } from "@/lib/format";
-import { toneFor } from "@/lib/styles";
+import { gradient } from "@/lib/styles";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · Dancers WKND" };
@@ -34,7 +34,7 @@ export default async function AdminPage() {
               {all.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}</td>
-                  <td><span className="swatch" style={{ background: toneFor(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
                   <td>{w.studio.name}</td>
                   <td>{w.capacity ? `${w.seats_filled}/${w.capacity}` : "–"}</td>
                   <td>♥ {w.interested}</td>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getStudios, getUpcomingWorkshops } from "@/lib/data";
-import { initials } from "@/lib/styles";
+import { gradient, initials } from "@/lib/styles";
 import { StudioMap } from "@/components/StudioMap";
 import { directions } from "@/lib/maps";
 
@@ -20,7 +20,7 @@ export default async function StudiosPage() {
               const n = workshops.filter((w) => w.studio.slug === s.slug).length;
               return (
                 <div className="scard" key={s.slug}>
-                  <span className="mono">{initials(s.name)}</span>
+                  <span className="mono" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
                   <span>
                     <Link href={`/studios/${s.slug}`} style={{ color: "inherit" }}><b>{s.name}</b></Link>
                     <span>{s.area ?? "Location coming soon"} · {n} upcoming</span>

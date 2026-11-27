@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudioBookings, getStudioWorkshops, getStudios } from "@/lib/data";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
-import { toneFor, initials } from "@/lib/styles";
+import { gradient, initials } from "@/lib/styles";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio dashboard · Dancers WKND" };
@@ -84,7 +84,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
       <section className="stage"><div className="wrap hero small"><h1>For <span>studios</span></h1></div></section>
       <main className="wrap">
         <div className="dashhead">
-          <h1><span className="mono">{initials(name)}</span>{name}</h1>
+          <h1><span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>{name}</h1>
           <Link className="btn" href="/submit">+ New workshop</Link>
         </div>
         <div className="tiles">{tiles.map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
@@ -118,7 +118,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
               {workshops.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}<span className="sub">{fmtRange(w.starts_at, w.duration_minutes)}</span></td>
-                  <td><span className="swatch" style={{ background: toneFor(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
                   <td>♥ {w.interested} {w.trending && <span className="pill trend">Trending</span>}</td>
                   <td>
                     <form action={updateSpots} className="seat">

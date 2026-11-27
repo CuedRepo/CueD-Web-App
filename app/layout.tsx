@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
-const display = Inter_Tight({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-display" });
+const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-display" });
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "Dancers WKND · Bengaluru dance workshops",
@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="topnav">
           <div className="wrap nav">
-            <Link href="/" className="logo">Dancers WKND <small>Bengaluru</small></Link>
+            <Link href="/" className="logo">Dancers <em>WKND</em> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
               <Link href="/">Workshops</Link>
               <Link href="/studios">Studios</Link>

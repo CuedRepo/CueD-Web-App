@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtHours, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
-import { toneFor } from "@/lib/styles";
+import { gradient } from "@/lib/styles";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 
@@ -73,9 +73,9 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" /></div>
         )
       ) : (
-        <div className="poster">
+        <div className="poster" style={{ background: gradient(w.style) }}>
           <div className="ptop">
-            <span className="stylelbl"><i className="dot" style={{ background: toneFor(w.style) }} />{w.style}</span>
+            <span className="stylelbl">{w.style}</span>
             <span className="tags">
               {w.trending && <span className="tag hot">Trending</span>}
               {w.is_sample && <span className="tag">Sample</span>}

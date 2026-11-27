@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
-import { toneFor, initials } from "@/lib/styles";
+import { gradient, initials } from "@/lib/styles";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile · Dancers WKND" };
@@ -47,7 +47,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const row = (b: MyBooking) => (
     <tr key={b.id}>
       <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
-      <td><span className="swatch" style={{ background: toneFor(b.workshop.style) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
+      <td><span className="swatch" style={{ background: gradient(b.workshop.style) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
       <td>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
     </tr>
   );
@@ -60,7 +60,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           <h1>
             {profile?.avatar_url
               ? <img className="avatar" src={profile.avatar_url} alt="" width={44} height={44} style={{ width: 44, height: 44 }} />
-              : <span className="mono">{initials(name)}</span>}
+              : <span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>}
             {name}
           </h1>
           <div className="row">
