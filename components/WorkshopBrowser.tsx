@@ -10,9 +10,9 @@ import { SearchIcon } from "./Icons";
 
 const WHEN = [
   ["all", "Any day"],
-  ["weekend", "This weekend"],
-  ["week", "Next 7 days"],
-  ["month", "Next 30 days"],
+  ["weekend", "Weekend"],
+  ["week", "7 days"],
+  ["month", "30 days"],
 ] as const;
 type When = (typeof WHEN)[number][0];
 type Filters = { q: string; when: When; styles: string[]; level: string; studio: string; choreo: string };
@@ -42,6 +42,7 @@ function readUrl(): Filters {
 
 export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
+  const [more, setMore] = useState(false);
   useEffect(() => setF(readUrl()), []);
   useEffect(() => {
     const p = new URLSearchParams();
@@ -57,6 +58,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
 
   const styles = useMemo(() => [...new Set(workshops.map((w) => w.style))].sort(), [workshops]);
   const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
+  const extraCount = f.styles.length + (f.level ? 1 : 0) + (f.choreo ? 1 : 0) + (f.studio && !lockStudio ? 1 : 0);
   const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.level || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
@@ -125,17 +127,23 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
 
       <div className="filterbar">
         <div className="wrap fb" aria-label="Filters">
-          {WHEN.map(([v, label]) => (
-            <button key={v} type="button" className="chip" aria-pressed={f.when === v} onClick={() => setF({ ...f, when: v })}>{label}</button>
-          ))}
-          <span className="sep" aria-hidden="true" />
+          <div className="whenseg" role="group" aria-label="When">
+            {WHEN.map(([v, label]) => (
+              <button key={v} type="button" aria-pressed={f.when === v} onClick={() => setF({ ...f, when: v })}>{label}</button>
+            ))}
+          </div>
+          <button type="button" className="chip stylebtn" aria-expanded={more} aria-controls="morefilters" onClick={() => setMore(!more)}>
+            Filters{extraCount ? ` · ${extraCount}` : ""} <span aria-hidden="true">{more ? "▴" : "▾"}</span>
+          </button>
+          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Reset</button>}
+        </div>
+        <div className="wrap stylepanel" id="morefilters" hidden={!more}>
           {styles.map((s) => (
             <button key={s} type="button" className="chip" aria-pressed={f.styles.includes(s)}
               onClick={() => setF({ ...f, styles: f.styles.includes(s) ? f.styles.filter((x) => x !== s) : [...f.styles, s] })}>
               <i className="dot" style={{ background: gradient(s) }} />{s}
             </button>
           ))}
-          <span className="sep" aria-hidden="true" />
           <select id="artist" aria-label="Artist" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
             <option value="">All artists</option>
             {artists.map((c) => <option key={c}>{c}</option>)}
@@ -144,7 +152,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             <option value="">Any level</option>
             {LEVELS.map((l) => <option key={l}>{l}</option>)}
           </select>
-          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Clear</button>}
         </div>
       </div>
 

@@ -287,3 +287,15 @@ details summary { list-style: none; }
 .themebtn { width: 36px; height: 36px; margin-left: 0; opacity: .8; }
 @media (max-width: 560px) { .pills a.hide-sm { display: none; } .logo { font-size: 21px; } .logo small { display: none; } .nav { padding-block: 14px; } }
 .pills a, .logo { white-space: nowrap; }
+
+/* Short filter bar: a When switch and one Filters button that opens styles, artist and level. */
+.fb { gap: 8px 10px; flex-wrap: wrap; overflow: visible; }
+.whenseg { flex: none; display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; }
+.whenseg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; font-family: inherit; }
+.whenseg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.stylebtn { font-weight: 600; color: var(--ink); }
+.stylebtn[aria-expanded="true"] { border-color: var(--ink); }
+.stylepanel { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.stylepanel[hidden] { display: none; }
+.stylepanel select { flex: none; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
+@media (max-width: 420px) { .whenseg button { padding: 6px 8px; font-size: 12.5px; } }
