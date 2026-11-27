@@ -274,3 +274,16 @@ details summary { list-style: none; }
 .studiochip b { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; }
 .studiochip small { display: block; font-size: 12px; color: var(--stage-muted); white-space: nowrap; }
 .studiochip.all { padding: 8px 14px; font-size: 13.5px; font-weight: 600; color: var(--stage-ink); }
+
+/* Slim one-line nav: plain text links, the current page underlined, one solid account button. */
+.nav { flex-wrap: nowrap; padding-block: 16px; }
+.pills { background: none; border: 0; padding: 0; gap: 4px; flex-wrap: nowrap; align-items: center; }
+.pills a { color: var(--stage-ink); opacity: .8; font-size: 15px; font-weight: 600; padding: 8px 10px; border-radius: 8px; background: none; position: relative; }
+.pills a:hover { opacity: 1; background: none; }
+.pills a[aria-current="page"] { opacity: 1; background: none; color: var(--stage-ink); }
+.pills a[aria-current="page"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent); }
+.pills a.navcta { opacity: 1; background: var(--stage-ink); color: var(--stage); padding: 8px 16px; border-radius: 999px; margin-left: 4px; }
+.pills a.navcta::after { display: none; }
+.themebtn { width: 36px; height: 36px; margin-left: 0; opacity: .8; }
+@media (max-width: 560px) { .pills a.hide-sm { display: none; } .logo { font-size: 21px; } .logo small { display: none; } .nav { padding-block: 14px; } }
+.pills a, .logo { white-space: nowrap; }

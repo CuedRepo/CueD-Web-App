@@ -28,11 +28,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="logo">Dancers <em>WKND</em> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
               <NavLinks links={[
-                ["/", "Workshops"],
+                ["/", "Workshops", "hide-sm"],
                 ["/studios", "Studios"],
-                !user ? ["/login", "Sign in"] : profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "studio" ? ["/studio", "My studio"] : ["/me", "Me"],
               ]} />
               <ThemeToggle />
+              <NavLinks links={[
+                !user ? ["/login", "Sign in", "navcta"] : profile?.role === "admin" ? ["/admin", "Admin", "navcta"] : profile?.role === "studio" ? ["/studio", "My studio", "navcta"] : ["/me", "Me", "navcta"],
+              ]} />
             </nav>
           </div>
         </header>
