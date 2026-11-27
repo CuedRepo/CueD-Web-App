@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Studio, Workshop } from "@/lib/types";
-import { LEVELS } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
@@ -42,7 +41,6 @@ function readUrl(): Filters {
 
 export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
-  const [more, setMore] = useState(false);
   useEffect(() => setF(readUrl()), []);
   useEffect(() => {
     const p = new URLSearchParams();
@@ -56,9 +54,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }, [f, lockStudio]);
 
-  const styles = useMemo(() => [...new Set(workshops.map((w) => w.style))].sort(), [workshops]);
   const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
-  const extraCount = f.styles.length + (f.level ? 1 : 0) + (f.choreo ? 1 : 0) + (f.studio && !lockStudio ? 1 : 0);
   const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.level || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
@@ -124,36 +120,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
           )}
         </div>
       </section>
-
-      <div className="filterbar">
-        <div className="wrap fb" aria-label="Filters">
-          <div className="whenseg" role="group" aria-label="When">
-            {WHEN.map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={f.when === v} onClick={() => setF({ ...f, when: v })}>{label}</button>
-            ))}
-          </div>
-          <button type="button" className="chip stylebtn" aria-expanded={more} aria-controls="morefilters" onClick={() => setMore(!more)}>
-            Filters{extraCount ? ` · ${extraCount}` : ""} <span aria-hidden="true">{more ? "▴" : "▾"}</span>
-          </button>
-          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Reset</button>}
-        </div>
-        <div className="wrap stylepanel" id="morefilters" hidden={!more}>
-          {styles.map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={f.styles.includes(s)}
-              onClick={() => setF({ ...f, styles: f.styles.includes(s) ? f.styles.filter((x) => x !== s) : [...f.styles, s] })}>
-              <i className="dot" style={{ background: gradient(s) }} />{s}
-            </button>
-          ))}
-          <select id="artist" aria-label="Artist" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
-            <option value="">All artists</option>
-            {artists.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <select id="level" aria-label="Level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
-            <option value="">Any level</option>
-            {LEVELS.map((l) => <option key={l}>{l}</option>)}
-          </select>
-        </div>
-      </div>
 
       <main className="wrap">
         {top}
