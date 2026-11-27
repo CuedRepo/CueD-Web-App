@@ -136,12 +136,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             </button>
           ))}
           <span className="sep" aria-hidden="true" />
-          {!lockStudio && (
-            <select id="studio" aria-label="Studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })}>
-              <option value="">All studios</option>
-              {studios.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-            </select>
-          )}
           <select id="artist" aria-label="Artist" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
             <option value="">All artists</option>
             {artists.map((c) => <option key={c}>{c}</option>)}
