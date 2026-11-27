@@ -11,20 +11,20 @@ export const SAMPLE_STUDIOS: Studio[] = [
 
 // title, studio, choreographer, style, level, start, minutes, price, song, capacity, filled, interested (48h)
 const rows: [string, string, string, string, Level, string, number, number, string, number, number, number][] = [
-  ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "Open level", "2026-11-28T11:00:00+05:30", 120, 700, "Sample track: old-school hip-hop", 40, 34, 14],
-  ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "Intermediate", "2026-11-28T16:00:00+05:30", 90, 900, "Sample track: slow R&B", 25, 23, 9],
-  ["Floorwork and release basics", "rtribe", "Kabir R.", "Contemporary", "Beginner", "2026-11-29T10:30:00+05:30", 120, 800, "Sample track: ambient piano", 30, 12, 3],
-  ["Bollywood remix choreography", "dance-in", "Ishita P.", "Bollywood", "Open level", "2026-11-29T17:00:00+05:30", 90, 600, "Sample track: Bollywood remix", 50, 18, 6],
-  ["Guest masterclass: commercial choreo", "vins-dance-co", "Visiting artist (TBA)", "Commercial", "Advanced", "2026-12-05T12:00:00+05:30", 120, 1500, "Sample track: pop single", 60, 57, 31],
-  ["Popping drills + musicality", "dna", "Rohan D.", "Popping", "Intermediate", "2026-12-05T18:00:00+05:30", 90, 800, "Sample track: funk", 30, 15, 4],
-  ["Krump character and stomps", "rtribe", "Tara N.", "Krump", "Open level", "2026-12-06T11:00:00+05:30", 120, 700, "Sample track: krump beat", 30, 9, 2],
-  ["Semi-classical piece, 2 sections", "dance-in", "Ishita P.", "Semi-classical", "Beginner", "2026-12-06T15:00:00+05:30", 90, 700, "Sample track: semi-classical film song", 25, 14, 5],
-  ["Heels for beginners: walks, turns, floor", "vins-dance-co", "Meera K.", "Heels", "Beginner", "2026-12-12T16:30:00+05:30", 120, 900, "Sample track: pop R&B", 25, 22, 12],
-  ["Hip-hop choreography, 2 tracks", "dna", "Aarav S.", "Hip-hop", "Intermediate", "2026-12-13T11:00:00+05:30", 90, 800, "Sample tracks: two hip-hop songs", 40, 21, 7],
-  ["Partnering and lifts lab", "rtribe", "Kabir R.", "Contemporary", "Advanced", "2026-12-13T17:30:00+05:30", 120, 1000, "Sample track: contemporary instrumental", 20, 11, 3],
-  ["Year-end Bollywood intensive", "dance-in", "Visiting artist (TBA)", "Bollywood", "Open level", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample tracks: Bollywood medley", 80, 41, 18],
-  ["Dancehall steps and vibes", "vins-dance-co", "Tara N.", "Dancehall", "Open level", "2026-12-20T16:00:00+05:30", 120, 700, "Sample track: dancehall", 40, 16, 5],
-  ["Locking fundamentals", "dna", "Rohan D.", "Locking", "Beginner", "2026-12-27T12:00:00+05:30", 120, 700, "Sample track: 70s funk", 30, 8, 1],
+  ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "Open level", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
+  ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "Intermediate", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
+  ["Floorwork and release basics", "rtribe", "Kabir R.", "Contemporary", "Beginner", "2026-11-29T10:30:00+05:30", 120, 800, "Sample: ambient piano", 30, 12, 3],
+  ["Bollywood remix choreography", "dance-in", "Ishita P.", "Bollywood", "Open level", "2026-11-29T17:00:00+05:30", 90, 600, "Sample: Bollywood remix", 50, 18, 6],
+  ["Guest masterclass: commercial choreo", "vins-dance-co", "Visiting artist (TBA)", "Commercial", "Advanced", "2026-12-05T12:00:00+05:30", 120, 1500, "Sample: pop single", 60, 57, 31],
+  ["Popping drills + musicality", "dna", "Rohan D.", "Popping", "Intermediate", "2026-12-05T18:00:00+05:30", 90, 800, "Sample: funk", 30, 15, 4],
+  ["Krump character and stomps", "rtribe", "Tara N.", "Krump", "Open level", "2026-12-06T11:00:00+05:30", 120, 700, "Sample: krump beat", 30, 9, 2],
+  ["Semi-classical piece, 2 sections", "dance-in", "Ishita P.", "Semi-classical", "Beginner", "2026-12-06T15:00:00+05:30", 90, 700, "Sample: semi-classical film song", 25, 14, 5],
+  ["Heels for beginners: walks, turns, floor", "vins-dance-co", "Meera K.", "Heels", "Beginner", "2026-12-12T16:30:00+05:30", 120, 900, "Sample: pop R&B", 25, 22, 12],
+  ["Hip-hop choreography, 2 tracks", "dna", "Aarav S.", "Hip-hop", "Intermediate", "2026-12-13T11:00:00+05:30", 90, 800, "Sample: two hip-hop songs", 40, 21, 7],
+  ["Partnering and lifts lab", "rtribe", "Kabir R.", "Contemporary", "Advanced", "2026-12-13T17:30:00+05:30", 120, 1000, "Sample: contemporary instrumental", 20, 11, 3],
+  ["Year-end Bollywood intensive", "dance-in", "Visiting artist (TBA)", "Bollywood", "Open level", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample: Bollywood medley", 80, 41, 18],
+  ["Dancehall steps and vibes", "vins-dance-co", "Tara N.", "Dancehall", "Open level", "2026-12-20T16:00:00+05:30", 120, 700, "Sample: dancehall", 40, 16, 5],
+  ["Locking fundamentals", "dna", "Rohan D.", "Locking", "Beginner", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
 ];
 
 export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, style, level, starts_at, mins, price, song, capacity, filled, interested], i) => {

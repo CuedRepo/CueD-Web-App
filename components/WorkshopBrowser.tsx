@@ -1,52 +1,46 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Workshop, Studio } from "@/lib/types";
+import type { Studio, Workshop } from "@/lib/types";
 import { LEVELS } from "@/lib/types";
-import { daysFromToday, fmtDay, istDay } from "@/lib/format";
+import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
+import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
+import { SearchIcon } from "./Icons";
 
 const WHEN = [
-  ["all", "Any date"],
+  ["all", "Any day"],
   ["weekend", "This weekend"],
-  ["week", "Next 7 days"],
-  ["month", "Next 30 days"],
+  ["week", "7 days"],
+  ["month", "30 days"],
 ] as const;
 type When = (typeof WHEN)[number][0];
+type Filters = { q: string; when: When; styles: string[]; level: string; studio: string; choreo: string };
+const EMPTY: Filters = { q: "", when: "all", styles: [], level: "", studio: "", choreo: "" };
 
-type Filters = { q: string; when: When; styles: string[]; levels: string[]; studio: string; choreo: string };
-const EMPTY: Filters = { q: "", when: "all", styles: [], levels: [], studio: "", choreo: "" };
-
-const addDays = (day: string, n: number) => new Date(Date.parse(day + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
-/** Monday of the week containing the given YYYY-MM-DD. */
-const weekStart = (day: string) => addDays(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7));
-const fmtShort = (day: string) => new Date(day + "T00:00:00Z").toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
-
-/** Days until the coming Saturday..Sunday window (or today if it's already the weekend). */
+/** True if the day falls in this weekend (Fri–Sun), or the coming one on a weekday. */
 function inThisWeekend(day: string) {
   const d = daysFromToday(day);
   const dow = new Date(istDay(new Date()) + "T12:00:00Z").getUTCDay(); // 0 Sun .. 6 Sat
-  const toSat = dow === 0 ? -1 : 6 - dow;
-  const start = Math.max(0, dow === 5 ? 0 : toSat); // Friday evening counts
-  return d >= start && d <= toSat + 1;
+  const start = dow === 0 || dow >= 5 ? 0 : 5 - dow;
+  const end = dow === 0 ? 0 : 7 - dow;
+  return d >= start && d <= end;
 }
 
 function readUrl(): Filters {
-  if (typeof window === "undefined") return EMPTY;
   const p = new URLSearchParams(window.location.search);
-  const list = (k: string) => (p.get(k) ? p.get(k)!.split(",") : []);
   const when = (p.get("when") as When) || "all";
   return {
     q: p.get("q") ?? "",
     when: WHEN.some(([v]) => v === when) ? when : "all",
-    styles: list("style"),
-    levels: list("level"),
+    styles: p.get("style") ? p.get("style")!.split(",") : [],
+    level: p.get("level") ?? "",
     studio: p.get("studio") ?? "",
-    choreo: p.get("choreo") ?? "",
+    choreo: p.get("artist") ?? "",
   };
 }
 
-export function WorkshopBrowser({ workshops, studios, lockStudio }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string }) {
+export function WorkshopBrowser({ workshops, studios, lockStudio, hero }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
   useEffect(() => setF(readUrl()), []);
   useEffect(() => {
@@ -54,17 +48,16 @@ export function WorkshopBrowser({ workshops, studios, lockStudio }: { workshops:
     if (f.q) p.set("q", f.q);
     if (f.when !== "all") p.set("when", f.when);
     if (f.styles.length) p.set("style", f.styles.join(","));
-    if (f.levels.length) p.set("level", f.levels.join(","));
+    if (f.level) p.set("level", f.level);
     if (f.studio && !lockStudio) p.set("studio", f.studio);
-    if (f.choreo) p.set("choreo", f.choreo);
+    if (f.choreo) p.set("artist", f.choreo);
     const qs = p.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }, [f, lockStudio]);
 
   const styles = useMemo(() => [...new Set(workshops.map((w) => w.style))].sort(), [workshops]);
-  const choreos = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
-  const toggle = (key: "styles" | "levels", v: string) =>
-    setF((s) => ({ ...s, [key]: s[key].includes(v) ? s[key].filter((x) => x !== v) : [...s[key], v] }));
+  const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
+  const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.level || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
     const day = istDay(w.starts_at);
@@ -73,118 +66,113 @@ export function WorkshopBrowser({ workshops, studios, lockStudio }: { workshops:
     if (f.when === "week" && d > 7) return false;
     if (f.when === "month" && d > 30) return false;
     if (f.styles.length && !f.styles.includes(w.style)) return false;
-    if (f.levels.length && !f.levels.includes(w.level)) return false;
+    if (f.level && w.level !== f.level) return false;
     if (f.studio && w.studio.slug !== f.studio) return false;
     if (f.choreo && w.choreographer_name !== f.choreo) return false;
     if (f.q) {
-      const hay = `${w.title} ${w.choreographer_name} ${w.style} ${w.studio.name} ${w.level}`.toLowerCase();
+      const hay = `${w.title} ${w.choreographer_name} ${w.style} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
       if (!f.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
     }
     return true;
   });
 
-  // Group by week (Monday to Sunday, Bengaluru time), then by day.
-  const weeks = new Map<string, Map<string, Workshop[]>>();
+  const weeks = new Map<string, Workshop[]>();
   for (const w of list) {
-    const day = istDay(w.starts_at);
-    const wk = weekStart(day);
-    const days = weeks.get(wk) ?? new Map<string, Workshop[]>();
-    days.set(day, [...(days.get(day) ?? []), w]);
-    weeks.set(wk, days);
+    const k = weekStart(istDay(w.starts_at));
+    weeks.set(k, [...(weeks.get(k) ?? []), w]);
   }
   const thisWeek = weekStart(istDay(new Date()));
   const trending = workshops.filter((w) => w.trending).sort((a, b) => b.interested - a.interested).slice(0, 5);
-  const filtersOn = f.q || f.when !== "all" || f.styles.length || f.levels.length || f.studio || f.choreo;
+  const weekendCount = workshops.filter((w) => inThisWeekend(istDay(w.starts_at))).length;
 
   return (
-    <div className="layout">
-      <aside className="filters" aria-label="Filters">
-        <div className="fgroup">
-          <label className="flabel" htmlFor="q">Search</label>
-          <input id="q" type="search" placeholder="Choreographer, style, studio…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-        </div>
-        <div className="fgroup">
-          <span className="flabel">When</span>
-          <div className="chips">
-            {WHEN.map(([v, label]) => (
-              <button key={v} type="button" className="chip" aria-pressed={f.when === v} onClick={() => setF({ ...f, when: v })}>{label}</button>
-            ))}
+    <>
+      <section className="stage">
+        <div className="wrap hero">
+          {hero ?? <h1>What are you <span>dancing</span> this weekend?</h1>}
+          <div className="searchrow">
+            <label className="search" htmlFor="q">
+              <SearchIcon />
+              <input id="q" type="search" placeholder="Artist, style, studio, song" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+            </label>
+            {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
+          </div>
+          <div className="stats">
+            <div><b>{workshops.length}</b>workshops</div>
+            <div><b>{artists.length}</b>artists</div>
+            {!lockStudio && <div><b>{studios.length}</b>studios</div>}
+            <div><b>{weekendCount}</b>this weekend</div>
           </div>
         </div>
-        <div className="fgroup">
-          <span className="flabel">Style</span>
-          <div className="chips">
-            {styles.map((s) => (
-              <button key={s} type="button" className="chip" aria-pressed={f.styles.includes(s)} onClick={() => toggle("styles", s)}>{s}</button>
-            ))}
-          </div>
-        </div>
-        {!lockStudio && (
-          <div className="fgroup">
-            <label className="flabel" htmlFor="studio">Studio</label>
-            <select id="studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })}>
+      </section>
+
+      <div className="filterbar">
+        <div className="wrap fb" aria-label="Filters">
+          {WHEN.map(([v, label]) => (
+            <button key={v} type="button" className="chip" aria-pressed={f.when === v} onClick={() => setF({ ...f, when: v })}>{label}</button>
+          ))}
+          <span className="sep" aria-hidden="true" />
+          {styles.map((s) => (
+            <button key={s} type="button" className="chip" aria-pressed={f.styles.includes(s)}
+              onClick={() => setF({ ...f, styles: f.styles.includes(s) ? f.styles.filter((x) => x !== s) : [...f.styles, s] })}>
+              <i className="dot" style={{ background: gradient(s) }} />{s}
+            </button>
+          ))}
+          <span className="sep" aria-hidden="true" />
+          {!lockStudio && (
+            <select id="studio" aria-label="Studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })}>
               <option value="">All studios</option>
               {studios.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
             </select>
-          </div>
-        )}
-        <div className="fgroup">
-          <label className="flabel" htmlFor="choreo">Choreographer</label>
-          <select id="choreo" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
-            <option value="">All choreographers</option>
-            {choreos.map((c) => <option key={c}>{c}</option>)}
+          )}
+          <select id="artist" aria-label="Artist" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
+            <option value="">All artists</option>
+            {artists.map((c) => <option key={c}>{c}</option>)}
           </select>
+          <select id="level" aria-label="Level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
+            <option value="">Any level</option>
+            {LEVELS.map((l) => <option key={l}>{l}</option>)}
+          </select>
+          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Clear</button>}
         </div>
-        <div className="fgroup">
-          <span className="flabel">Level</span>
-          <div className="chips">
-            {LEVELS.map((l) => (
-              <button key={l} type="button" className="chip" aria-pressed={f.levels.includes(l)} onClick={() => toggle("levels", l)}>{l}</button>
-            ))}
-          </div>
-        </div>
-        <button type="button" className="linkbtn" onClick={() => setF(EMPTY)}>Clear all filters</button>
-      </aside>
+      </div>
 
-      <main>
-        <p className="count" aria-live="polite">{list.length} workshop{list.length === 1 ? "" : "s"} coming up</p>
-        {list.length === 0 && <div className="empty">No workshops match these filters. Try a wider date range or clear a filter.</div>}
+      <main className="wrap">
         {!filtersOn && trending.length > 0 && (
-          <section className="trending" aria-label="Trending">
-            <h2>Trending now</h2>
-            <ol>
-              {trending.map((w) => (
-                <li key={w.id}><b>{w.choreographer_name}</b> at {w.studio.name} <span>· {fmtDay(istDay(w.starts_at))} · {w.interested} interested</span></li>
+          <section className="sect" aria-label="Trending">
+            <div className="sechead"><h2>Trending</h2><span>by interest + fill</span></div>
+            <div className="trend">
+              {trending.map((w, i) => (
+                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.style) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
+                  <span className="heat">♥ {w.interested}</span>
+                  <span className="rank">{i + 1}</span>
+                  <span><b>{w.choreographer_name}</b><small>{w.style} · {w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
+                </button>
               ))}
-            </ol>
+            </div>
           </section>
         )}
-        {[...weeks.entries()].map(([wk, days]) => {
-          const all = [...days.values()].flat();
-          const artists = [...new Set(all.map((w) => w.choreographer_name))];
-          const studioNames = [...new Set(all.map((w) => w.studio.name))];
+        {list.length === 0 && <div className="empty">Nothing matches. Try fewer filters.</div>}
+        {[...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
           const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : `Week of ${fmtShort(wk)}`;
+          const names = [...new Set(ws.map((w) => w.choreographer_name))];
           return (
             <section className="week" key={wk}>
-              <h2 className="weekhead">{label} <small>{fmtShort(wk)} – {fmtShort(addDays(wk, 6))}</small></h2>
-              <p className="weeksum">
-                {all.length} workshop{all.length === 1 ? "" : "s"} · {artists.length} artist{artists.length === 1 ? "" : "s"}: {artists.join(", ")} · at {studioNames.join(", ")}
-              </p>
-              {[...days.entries()].map(([day, ws]) => {
-                const d = daysFromToday(day);
-                const rel = d === 0 ? "Today" : d === 1 ? "Tomorrow" : "";
-                return (
-                  <div className="day" key={day}>
-                    <h3 className="dayhead">{fmtDay(day)} <small>{rel}</small></h3>
-                    <div className="cards">{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
-                  </div>
-                );
-              })}
+              <div className="weekhead">
+                <h2>{label}</h2>
+                <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"}</span>
+                <span className="faces" aria-label={`Artists: ${names.join(", ")}`}>
+                  {names.slice(0, 6).map((n) => (
+                    <span key={n} className="face" title={n} style={{ background: gradient(ws.find((w) => w.choreographer_name === n)!.style) }}>{initials(n)}</span>
+                  ))}
+                </span>
+              </div>
+              <div className="cards">{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
             </section>
           );
         })}
       </main>
-    </div>
+    </>
   );
 }

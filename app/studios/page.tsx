@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getStudios, getUpcomingWorkshops } from "@/lib/data";
+import { gradient, initials } from "@/lib/styles";
 
 export const revalidate = 60;
 export const metadata = { title: "Studios · Dancers WKND" };
@@ -8,21 +9,20 @@ export default async function StudiosPage() {
   const [studios, workshops] = await Promise.all([getStudios(), getUpcomingWorkshops()]);
   return (
     <>
-      <h1 className="page">Studios</h1>
-      <p className="tag">Bengaluru studios that list their workshops here.</p>
-      <div className="grid" style={{ paddingBottom: 60 }}>
-        {studios.map((s) => {
-          const n = workshops.filter((w) => w.studio.slug === s.slug).length;
-          return (
-            <div className="panel" key={s.slug}>
-              <h3>{s.name}</h3>
-              <p>{s.area ?? "Area not added yet"} · {n} upcoming</p>
-              {s.description && <p>{s.description}</p>}
-              <Link className="btn" href={`/studios/${s.slug}`}>See workshops</Link>
-            </div>
-          );
-        })}
-      </div>
+      <section className="stage"><div className="wrap hero small"><h1>Studios</h1></div></section>
+      <main className="wrap">
+        <div className="sgrid">
+          {studios.map((s) => {
+            const n = workshops.filter((w) => w.studio.slug === s.slug).length;
+            return (
+              <Link className="scard" key={s.slug} href={`/studios/${s.slug}`}>
+                <span className="mono" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
+                <span><b>{s.name}</b><span>{s.area ? `${s.area} · ` : ""}{n} upcoming</span></span>
+              </Link>
+            );
+          })}
+        </div>
+      </main>
     </>
   );
 }

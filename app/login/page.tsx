@@ -20,17 +20,22 @@ async function sendLink(formData: FormData) {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   return (
-    <div style={{ paddingBottom: 60 }}>
-      <h1 className="page">Sign in</h1>
-      <p className="tag">Studios sign in to add workshops and update how full they are. We&apos;ll email you a sign-in link, so there&apos;s no password.</p>
-      {!supabaseConfigured && <p className="notice">Sign-in isn&apos;t set up yet. Add the Supabase keys from the README to turn it on.</p>}
-      {sp.sent && <p className="ok">Check your inbox for the sign-in link.</p>}
-      {sp.error && <p className="err">We couldn&apos;t send the link. Check the email address and try again.</p>}
-      <form action={sendLink} className="stack" style={{ marginTop: 16 }}>
-        <input type="hidden" name="next" value={sp.next ?? "/studio"} />
-        <label className="full">Email<input className="field" id="email" name="email" type="email" required autoComplete="email" /></label>
-        <div className="full"><button className="btn" type="submit">Email me a sign-in link</button></div>
-      </form>
-    </div>
+    <>
+      <section className="stage"><div className="wrap hero small"><h1>For <span>studios</span></h1></div></section>
+      <main className="wrap">
+        <div className="panel narrow">
+          <h1>Studio login</h1>
+          <p>We email you a one-tap sign-in link. No password.</p>
+          {!supabaseConfigured && <p className="err">Sign-in isn&apos;t connected yet. See the README.</p>}
+          {sp.sent && <p className="ok">Link sent. Check your inbox.</p>}
+          {sp.error && <p className="err">Couldn&apos;t send the link. Check the email and try again.</p>}
+          <form action={sendLink} style={{ display: "grid", gap: 12 }}>
+            <input type="hidden" name="next" value={sp.next ?? "/studio"} />
+            <label className="field">Email<input id="email" name="email" type="email" required autoComplete="email" /></label>
+            <button className="btn" type="submit">Send sign-in link</button>
+          </form>
+        </div>
+      </main>
+    </>
   );
 }

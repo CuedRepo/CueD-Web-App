@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { Workshop } from "@/lib/types";
-import { fmtINR, fmtRange } from "@/lib/format";
+import { dayParts, fmtHours, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
+import { gradient } from "@/lib/styles";
+import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 
 const KEY = "wknd-interested";
 function readLiked(): string[] {
@@ -24,9 +26,9 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
   const tone = pct >= 90 ? "hot" : pct >= 70 ? "warm" : "";
   return (
     <div className="fill">
-      <div className="fill-row">
-        <span>{filled} of {capacity} spots filled</span>
-        <span className={tone}>{left === 0 ? "Full" : left <= 5 ? `Only ${left} left` : `${pct}% full`}</span>
+      <div className="fillrow">
+        <span>{filled}/{capacity} filled</span>
+        <span className={tone}>{left === 0 ? "Full" : left <= 5 ? `${left} left` : `${pct}%`}</span>
       </div>
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={filled} aria-label="Spots filled">
         <i className={tone} style={{ width: `${pct}%` }} />
@@ -36,12 +38,12 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
 }
 
 export function WorkshopCard({ w, children }: { w: Workshop; children?: React.ReactNode }) {
-  const hours = w.duration_minutes / 60;
   const embed = instagramEmbedUrl(w.video_url);
   const [showVideo, setShowVideo] = useState(false);
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(w.interested);
   useEffect(() => setLiked(readLiked().includes(w.id)), [w.id]);
+  const d = dayParts(w.starts_at);
 
   async function toggleInterest() {
     const next = !liked;
@@ -58,51 +60,55 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
 
   return (
     <article className="card">
-      <div className="crow">
-        <span className="time">{fmtRange(w.starts_at, w.duration_minutes)}</span>
-        <span className="badges">
-          {w.trending && <span className="badge trend">Trending</span>}
-          <span className={`badge ${w.is_sample ? "sample" : "real"}`}>{w.is_sample ? "Sample" : "Verified"}</span>
-        </span>
-      </div>
-      <h3>{w.title}</h3>
-      <div className="who">
-        with <strong>{w.choreographer_name}</strong> · {w.studio.name}
-        {w.studio.area ? `, ${w.studio.area}` : ""}
-      </div>
-      {w.song && <div className="song"><span aria-hidden="true">♪</span> {w.song}</div>}
-      <div className="meta">
-        <span className="style">{w.style}</span>
-        <span>{w.level}</span>
-        <span>{hours} hr{hours > 1 ? "s" : ""}</span>
-      </div>
-      <FillBar filled={w.seats_filled} capacity={w.capacity} />
-
-      <div className="actions">
-        <button type="button" className="chip" aria-pressed={liked} onClick={toggleInterest}>
-          {liked ? "★ Interested" : "☆ Interested"} · {count}
-        </button>
-        <button type="button" className="chip" aria-expanded={showVideo} onClick={() => setShowVideo((v) => !v)}>
-          {showVideo ? "Hide choreo" : "▶ Watch choreo"}
-        </button>
-      </div>
-      {showVideo &&
-        (embed ? (
+      {showVideo ? (
+        embed ? (
           <div className="video">
             <iframe src={embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
           </div>
         ) : (
-          <div className="video empty-video">The studio hasn&apos;t added a choreography video for this workshop yet.</div>
-        ))}
-
-      <div className="cfoot">
-        <span className="price">{fmtINR(w.price_inr)}</span>
-        {children ??
-          (w.registration_url ? (
-            <a className="btn" href={w.registration_url} target="_blank" rel="noopener noreferrer">Register on official page ↗</a>
-          ) : (
-            <span className="btn" aria-disabled="true" title="No registration link yet">Link coming soon</span>
-          ))}
+          <div className="video none">Reel appears here once the studio adds it.</div>
+        )
+      ) : (
+        <div className="poster" style={{ background: gradient(w.style) }}>
+          <div className="ptop">
+            <span className="stylelbl">{w.style}</span>
+            <span className="tags">
+              {w.trending && <span className="tag hot">Trending</span>}
+              {w.is_sample && <span className="tag">Sample</span>}
+            </span>
+          </div>
+          <div className="date">
+            <b>{d.date}</b>
+            <span>{d.weekday} · {d.month}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
+          </div>
+        </div>
+      )}
+      <div className="cbody">
+        <div>
+          <p className="artist">{w.choreographer_name}</p>
+          <p className="ttl">{w.title}</p>
+        </div>
+        <div className="where">
+          <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
+          <span>{w.level}</span>
+          <span>{fmtHours(w.duration_minutes)}</span>
+        </div>
+        {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
+        <FillBar filled={w.seats_filled} capacity={w.capacity} />
+        <div className="cfoot">
+          <span className="price">{fmtINR(w.price_inr)}</span>
+          {children ?? (
+            <>
+              <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
+              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Hide choreo" : "Watch choreo"} onClick={() => setShowVideo((v) => !v)}><PlayIcon /></button>
+              {w.registration_url ? (
+                <a className="book" href={w.registration_url} target="_blank" rel="noopener noreferrer">Book ↗</a>
+              ) : (
+                <span className="book" aria-disabled="true" title="Booking link coming soon">Book</span>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </article>
   );
