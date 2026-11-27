@@ -94,16 +94,16 @@ async function studioForgot(formData: FormData) {
 }
 
 const ERR: Record<string, string> = {
-  config: "Sign-in isn't connected yet. See the README.",
-  provider: "That sign-in didn't work. Please try again.",
-  email: "Enter a valid email.",
-  phone: "Enter a 10-digit Indian mobile number.",
-  send: "Couldn't send the code. Wait a minute and try again.",
+  config: "Log-in isn't connected yet. See the README.",
+  provider: "That log-in didn't work. Try again?",
+  email: "That email doesn't look right.",
+  phone: "Pop in a 10-digit Indian mobile number.",
+  send: "Couldn't send the code. Give it a minute and try again.",
   sms: "Couldn't send the text. Phone sign-in needs an SMS provider set up in Supabase.",
-  code: "That code is wrong or has expired.",
+  code: "That code is wrong or expired. Happens to the best of us.",
   studio: "That studio name and password don't match.",
-  locked: "Too many attempts. Wait a few minutes and try again.",
-  "1": "Sign-in didn't work. Please try again.",
+  locked: "Too many tries. Take a breather and try again in a few minutes.",
+  "1": "Log-in didn't work. Try again?",
 };
 
 const GoogleIcon = () => (
@@ -126,9 +126,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <form action={verifyCode} className="sheet-form">
       <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="to" value={sp.to ?? ""} /><input type="hidden" name="next" value={next} />
-      <p>We sent a 6-digit code to <b>{sp.to}</b>.{kind === "email" ? " You can also tap the link in that email." : ""}</p>
+      <p>We sent a 6-digit code to <b>{sp.to}</b>.{kind === "email" ? " Or just tap the link in that email, easy." : ""}</p>
       <label className="field">Code<input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></label>
-      <button className="btn big" type="submit">Verify and sign in</button>
+      <button className="btn big" type="submit">Verify and let me in</button>
       <p className="fine"><Link href={back(as, { kind })}>Use another {kind === "phone" ? "number" : "email"}</Link></p>
     </form>
   ) : (
@@ -137,29 +137,29 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <button className="btn big google" type="submit"><GoogleIcon /> Continue with Google</button></form>
       <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="apple" />
         <button className="btn big google" type="submit"><AppleIcon /> Continue with Apple</button></form>
-      <div className="or"><span>or use a one-time code</span></div>
+      <div className="or"><span>or get a one-time code</span></div>
       <div className="seg small" role="tablist">
         <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
         <Link role="tab" aria-selected={kind === "phone"} href={back(as, { kind: "phone" })}>Phone</Link>
       </div>
       <form action={sendCode} className="sheet-form">
         <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="next" value={next} />
-        {as === "dancer" && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
+        {as === "dancer" && <label className="field">Your name (if you're new here)<input name="name" autoComplete="name" /></label>}
         {kind === "phone"
           ? <label className="field">Mobile number<input name="to" type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" required /></label>
           : <label className="field">Email<input name="to" type="email" autoComplete="email" required /></label>}
-        <button className="btn big" type="submit">Send code</button>
+        <button className="btn big" type="submit">Send the code</button>
       </form>
     </>
   );
 
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1><p className="meta-line">Dancers and studios sign in here.</p></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Log <span>in</span></h1><p className="meta-line">Dancers and studios, this way.</p></div></section>
       <main className="wrap">
         <div className="panel narrow">
           {as === "admin" ? <h1>Site admin</h1> : (
-            <div className="seg" role="tablist" aria-label="Who is signing in">
+            <div className="seg" role="tablist" aria-label="Who is logging in">
               <Link role="tab" aria-selected={as === "dancer"} href="/login">Dancer</Link>
               <Link role="tab" aria-selected={as === "studio"} href="/login?as=studio">Studio</Link>
             </div>
@@ -167,31 +167,31 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {!supabaseConfigured && <p className="err">{ERR.config}</p>}
           {err && <p className="err" role="alert">{err}</p>}
 
-          {as === "dancer" && <><p>Optional. Booking a workshop never needs an account.</p>{otp}</>}
+          {as === "dancer" && <><p>Totally optional. You can book a workshop without an account.</p>{otp}</>}
 
-          {as === "admin" && <><p>For the Dancers WKND team. Sign in with the Google account or email that has admin access.</p>{otp}</>}
+          {as === "admin" && <><p>Dancers WKND team only. Log in with the Google account or email that has admin access.</p>{otp}</>}
 
           {as === "studio" && (
             <>
-              <p>Each studio has its own login and sees only its own workshops, registrations and payouts.</p>
+              <p>Every studio gets its own login and only sees its own workshops, registrations and payouts.</p>
               {sp.reset && <p className="ok">If that studio exists, a reset link is on its way to the studio&apos;s email.</p>}
               <form action={studioSignIn} className="sheet-form">
                 <label className="field">Username (studio name)<input name="username" autoComplete="username" required /></label>
                 <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
-                <button className="btn big" type="submit">Sign in to studio</button>
+                <button className="btn big" type="submit">Log in to studio</button>
               </form>
               <details>
-                <summary className="fine" style={{ cursor: "pointer" }}>Forgot password?</summary>
+                <summary className="fine" style={{ cursor: "pointer" }}>Forgot your password? It happens</summary>
                 <form action={studioForgot} className="sheet-form" style={{ marginTop: 10 }}>
                   <label className="field">Studio name<input name="username" required /></label>
                   <button className="btn ghost" type="submit">Email me a reset link</button>
                 </form>
               </details>
-              <p className="fine">New studio? Ask the Dancers WKND team to set up your login.</p>
+              <p className="fine">New studio? Slide into the Dancers WKND team&apos;s DMs to get set up.</p>
             </>
           )}
           <p className="fine" style={{ textAlign: "center", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-            {as === "admin" ? <Link href="/login">Back to dancer and studio sign-in</Link> : <Link href="/login?as=admin">Site admin sign-in</Link>}
+            {as === "admin" ? <Link href="/login">Back to dancer and studio log-in</Link> : <Link href="/login?as=admin">Site admin log-in</Link>}
           </p>
         </div>
       </main>

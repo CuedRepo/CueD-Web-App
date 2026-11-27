@@ -28,20 +28,20 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const studios = profile?.role === "admin" ? await getStudios() : [];
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>New <span>workshop</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Drop a <span>workshop</span></h1></div></section>
       <main className="wrap">
         {!canSubmit ? (
-          <div className="panel narrow"><p>This account isn&apos;t linked to a studio yet. Ask the Dancers WKND team to link it.</p></div>
+          <div className="panel narrow"><p>This account isn&apos;t linked to a studio yet. Hit up the Dancers WKND team to link it.</p></div>
         ) : (
           <form action={submitWorkshop} className="panel grid">
-            {sp.error && <p className="err w4">That didn&apos;t save. Check the fields and try again.</p>}
+            {sp.error && <p className="err w4">That didn&apos;t save. Check the fields and run it back.</p>}
             {studios.length > 0 && (
               <label className="field w4">Studio
                 <select id="studio_id" name="studio_id" required>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             )}
-            <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" /></label>
-            <label className="field w2">Song<input id="song" name="song" placeholder="Track for the choreo" /></label>
+            <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching?" /></label>
+            <label className="field w2">Song<input id="song" name="song" placeholder="The track for the choreo" /></label>
             <label className="field w2">Title<input id="title" name="title" required placeholder="Heels to a Bollywood remix" /></label>
             <label className="field">Style<input id="style" name="style" required list="styles" placeholder="Heels" /></label>
             <label className="field">Level<select id="level" name="level" defaultValue="Open level">{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></label>
@@ -53,7 +53,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue="0" /></label>
             <label className="field w2">Booking link<input id="registration_url" name="registration_url" type="url" placeholder="https://" /></label>
             <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" /></label>
-            <div className="row w4"><button className="btn" type="submit">Publish</button><Link className="btn ghost" href="/studio">Cancel</Link></div>
+            <div className="row w4"><button className="btn" type="submit">Drop it</button><Link className="btn ghost" href="/studio">Nvm</Link></div>
             <datalist id="styles">{STYLES.map((s) => <option key={s} value={s} />)}</datalist>
           </form>
         )}

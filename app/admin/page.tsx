@@ -32,12 +32,12 @@ export default async function AdminPage() {
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Platform <span>overview</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>The <span>tea</span> ☕</h1><p className="meta-line">Everything happening on Dancers WKND, at a glance.</p></div></section>
       <main className="wrap">
         {!o ? <p className="err" style={{ marginTop: 20 }}>Add SUPABASE_SERVICE_ROLE_KEY to see platform numbers.</p> : (
           <>
             <div className="tiles">
-              {([[o.totals.live_workshops, "live workshops"], [o.totals.bookings, "bookings"], [inr(o.totals.booked_value_inr), "booked value"], [inr(o.totals.platform_earnings_inr), `your earnings at ${o.fee_percent}%`], [inr(o.totals.convenience_fees_inr), "convenience fees (cover gateway charges)"], [o.totals.dancers, "dancers"], [o.totals.studios, "studios"]] as [string | number, string][]).map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
+              {([[o.totals.live_workshops, "workshops live rn"], [o.totals.bookings, "bookings"], [inr(o.totals.booked_value_inr), "booked value"], [inr(o.totals.platform_earnings_inr), `your earnings at ${o.fee_percent}%`], [inr(o.totals.convenience_fees_inr), "convenience fees (cover gateway charges)"], [o.totals.dancers, "dancers"], [o.totals.studios, "studios"]] as [string | number, string][]).map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
             </div>
             <div className="agrid">
               <section className="panel"><div className="sechead"><h2>Bookings by platform</h2><span>{o.totals.bookings} total</span></div>
@@ -49,11 +49,11 @@ export default async function AdminPage() {
                   {o.last_14_days.map((d, i) => <div className="c" key={d.day} title={`${fmtDay(d.day)}: ${d.bookings} bookings, ${inr(d.value_inr)}`}><i style={{ height: `${Math.max(4, (d.bookings / maxDay) * 100)}%` }} /><span>{i % 2 ? "" : Number(d.day.slice(8))}</span></div>)}
                 </div>
               </section>
-              <section className="panel"><div className="sechead"><h2>Top studios</h2><span>by revenue</span></div>
+              <section className="panel"><div className="sechead"><h2>Top studios 🏆</h2><span>by revenue</span></div>
                 {o.studios.map((r, i) => <div className="hrow" key={r.id}><span>{i + 1}. {r.name}</span><div className="hbar"><i style={{ width: `${pct(r.revenue_inr, maxStudio)}%`, background: gradient(r.name) }} /></div><b>{inr(r.revenue_inr)}</b></div>)}
               </section>
-              <section className="panel"><div className="sechead"><h2>Top artists</h2><span>by bookings</span></div>
-                {o.top_artists.length ? o.top_artists.map((a) => <div className="hrow" key={a.name}><span>{a.name}</span><span className="fine">{a.styles.join(", ")}</span><b>{a.bookings} · {inr(a.revenue_inr)}</b></div>) : <p className="fine">No paid bookings yet.</p>}
+              <section className="panel"><div className="sechead"><h2>Artists eating rn</h2><span>by bookings</span></div>
+                {o.top_artists.length ? o.top_artists.map((a) => <div className="hrow" key={a.name}><span>{a.name}</span><span className="fine">{a.styles.join(", ")}</span><b>{a.bookings} · {inr(a.revenue_inr)}</b></div>) : <p className="fine">No paid bookings yet. Soon, manifesting.</p>}
               </section>
             </div>
 

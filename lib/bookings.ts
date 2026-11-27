@@ -36,9 +36,9 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   const phone = (input.phone ?? "").replace(/[^\d+]/g, "");
   const email = input.email?.trim().toLowerCase() ?? "";
   if (!input.workshopId || !name || phone.length < 10 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    return bad(400, "invalid_details", "Please enter your name, a 10-digit phone number and a valid email.");
+    return bad(400, "invalid_details", "Fill in your name, a 10-digit phone number and a real email, bestie.");
   }
-  if (!Number.isInteger(age) || age < 5 || age > 100) return bad(400, "invalid_age", "Please enter your age (5–100).");
+  if (!Number.isInteger(age) || age < 5 || age > 100) return bad(400, "invalid_age", "Pop in your age (5–100).");
   const db = getAdminSupabase();
   if (!db) return { ok: true, mode: "preview" };
 
@@ -51,8 +51,8 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
     id: string; title: string; choreographer_name: string; price_inr: number | null; capacity: number | null;
     seats_filled: number; status: string; starts_at: string; studio: { id: string; name: string; payout_account_id: string | null };
   } | null;
-  if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't open for booking.");
-  if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
+  if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't taking bookings rn.");
+  if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sold out, sorry bestie. Tap Interested to catch the next one.");
 
   const amount = w.price_inr ?? 0;
   const fee = convenienceFee(amount); // paid by the dancer on top of the price
@@ -60,13 +60,13 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   // On the live site, a paid workshop whose studio can't take payments yet is not bookable
   // (otherwise a dancer would get a seat without paying). Set ALLOW_TEST_BOOKINGS=true on a preview/test site.
   const canPay = providerReady && Boolean(w.studio.payout_account_id);
-  if (amount > 0 && !canPay && !testBookingsAllowed) return bad(409, "booking_not_open", "Online booking for this studio opens soon. Tap Interested to hear first.");
+  if (amount > 0 && !canPay && !testBookingsAllowed) return bad(409, "booking_not_open", "Online booking for this studio drops soon. Tap Interested to hear first.");
   const { data: booking, error } = await db
     .from("bookings")
     .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, fee_inr: fee, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
     .select("id")
     .single();
-  if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Please try again.");
+  if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Give it another go.");
 
   const money = { amount_inr: amount, fee_inr: fee, total_inr: total };
   if (amount === 0) return { ok: true, mode: "free", bookingId: booking.id, amount_inr: 0, fee_inr: 0, total_inr: 0 };
@@ -130,14 +130,14 @@ export async function confirmBooking(
   if (b.provider_order_id && b.provider === "cashfree") {
     // Never trust the client: ask Cashfree directly.
     const r = await cashfreeOrderPaid(b.provider_order_id);
-    if (!r.paid) return bad(400, "payment_unverified", "Payment isn't complete yet.");
+    if (!r.paid) return bad(400, "payment_unverified", "Payment isn't done yet. You haven't been booked.");
     status = "paid";
     paymentId = r.paymentId;
   } else if (b.provider_order_id) {
     const valid =
       payment.razorpay_order_id === b.provider_order_id && !!payment.razorpay_payment_id && !!payment.razorpay_signature &&
       verifyPaymentSignature(b.provider_order_id, payment.razorpay_payment_id, payment.razorpay_signature);
-    if (!valid) return bad(400, "payment_unverified", "Payment couldn't be verified.");
+    if (!valid) return bad(400, "payment_unverified", "We couldn't verify that payment. If money left your account, it'll be refunded.");
     status = "paid";
     paymentId = payment.razorpay_payment_id!;
   } else {

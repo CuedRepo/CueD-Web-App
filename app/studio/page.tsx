@@ -79,8 +79,8 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
   if (profile?.role !== "studio" || !profile.studio_id) {
     return (
       <>
-        <section className="stage"><div className="wrap hero small"><h1>For <span>studios</span></h1></div></section>
-        <main className="wrap"><div className="panel narrow"><h1>Studio tools</h1><p>This account isn&apos;t a studio login. Studios sign in with their studio name under Sign in → Studio.</p><Link className="btn ghost" href="/me">Go to my profile</Link></div></main>
+        <section className="stage"><div className="wrap hero small"><h1>Studio <span>HQ</span></h1></div></section>
+        <main className="wrap"><div className="panel narrow"><h1>Studio tools</h1><p>This account isn&apos;t a studio login. Studios log in with their studio name under Log in → Studio.</p><Link className="btn ghost" href="/me">Go to my profile</Link></div></main>
       </>
     );
   }
@@ -97,27 +97,27 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
   const filled = live.reduce((n, w) => n + w.seats_filled, 0);
   const capacity = live.reduce((n, w) => n + (w.capacity ?? 0), 0);
   const tiles: [string | number, string][] = [
-    [live.length, "upcoming"],
-    [bookings.length, "registrations"],
+    [live.length, "coming up"],
+    [bookings.length, "dancers booked"],
     [`₹${revenue.toLocaleString("en-IN")}`, "paid to you"],
-    [live.reduce((n, w) => n + w.interested, 0), "interested"],
+    [live.reduce((n, w) => n + w.interested, 0), "lowkey interested"],
     [filled, "spots filled"],
     [capacity ? `${Math.round((filled / capacity) * 100)}%` : "–", "avg fill"],
   ];
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>For <span>studios</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Studio <span>HQ</span></h1></div></section>
       <main className="wrap">
         <div className="dashhead">
           <h1><span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>{name}</h1>
-          <Link className="btn" href="/submit">+ New workshop</Link>
+          <Link className="btn" href="/submit">+ Drop a workshop</Link>
         </div>
         <div className="tiles">{tiles.map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
-        {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
-        {sp.saved && <p className="ok">Studio details saved</p>}
-        {sp.password && <p className="ok">Password updated</p>}
+        {sp.added && <p className="ok">It&apos;s live on Workshops. Let&apos;s gooo 🚀</p>}
+        {sp.saved && <p className="ok">Studio details saved ✓</p>}
+        {sp.password && <p className="ok">Password updated ✓</p>}
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on" : "test mode · payments not set up yet"}</span></div>
+        <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on ✓" : "test mode · payments not set up yet"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>Booked</th><th>Dancer</th><th>Contact</th><th>Workshop</th><th>Paid</th></tr></thead>
@@ -131,7 +131,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
                   <td>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
                 </tr>
               ))}
-              {bookings.length === 0 && <tr><td colSpan={5} className="sub">No registrations yet. They appear here the moment a dancer pays.</td></tr>}
+              {bookings.length === 0 && <tr><td colSpan={5} className="sub">No bookings yet. They pop up here the second a dancer pays.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -139,7 +139,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
         <div className="sechead" style={{ marginTop: 28 }}><h2>Workshops</h2></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
-            <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Filled / capacity</th><th></th></tr></thead>
+            <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Spots filled / total</th><th></th></tr></thead>
             <tbody>
               {workshops.map((w) => (
                 <tr key={w.id}>
@@ -157,7 +157,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
                   <td>{w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}</td>
                 </tr>
               ))}
-              {workshops.length === 0 && <tr><td colSpan={5} className="sub">No workshops yet.</td></tr>}
+              {workshops.length === 0 && <tr><td colSpan={5} className="sub">No workshops yet. Drop your first one!</td></tr>}
             </tbody>
           </table>
         </div>

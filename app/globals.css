@@ -179,6 +179,8 @@ footer.site { color: var(--muted); font-size: 12px; padding-block: 48px 32px; te
 /* The nav floats over each page's dark band. */
 .topnav { position: absolute; inset: 0 0 auto; z-index: 6; color: var(--stage-ink); }
 .stage { padding-top: 72px; }
+/* On phones the nav wraps to two lines, so it sits above the band instead of floating over the headline. */
+@media (max-width: 560px) { .topnav { position: relative; background: var(--stage); } .stage { padding-top: 0; } .nav { padding-block: 14px 6px; } }
 
 /* Video + booking sheet */
 .video video { display: block; width: 100%; height: 420px; object-fit: cover; background: #000; }

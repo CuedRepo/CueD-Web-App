@@ -54,7 +54,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
     setStep("working");
     const res = await fetch(`/api/v1/bookings/${bookingId}/confirm`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(extra) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
+    if (!res.ok) { setMsg(data.error?.message ?? "Something glitched. Try again?"); setStep("error"); return; }
     setStep("done");
   }
 
@@ -70,7 +70,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
       body: JSON.stringify({ workshop_id: w.id, name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"), age: Number(fd.get("age")) }),
     });
     const data = (await res.json().catch(() => ({}))) as StartResponse;
-    if (!res.ok || data.error) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
+    if (!res.ok || data.error) { setMsg(data.error?.message ?? "Something glitched. Try again?"); setStep("error"); return; }
     setBooking(data);
     if (data.mode === "preview") { setStep("done"); return; }
     if (data.mode === "free") { await confirm({}, data.booking_id); return; }
@@ -80,7 +80,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
         await loadScript("https://sdk.cashfree.com/js/v3/cashfree.js", () => !!window.Cashfree);
         const cf = window.Cashfree!({ mode: data.cashfree!.environment });
         const result = await cf.checkout({ paymentSessionId: data.cashfree!.payment_session_id, redirectTarget: "_modal" });
-        if (result.error) { setMsg(result.error.message ?? "The payment didn't go through. You haven't been charged."); setStep("error"); return; }
+        if (result.error) { setMsg(result.error.message ?? "Payment didn't go through. Chill, you haven't been charged."); setStep("error"); return; }
         await confirm({}, data.booking_id); // the server checks with Cashfree that it's paid
       } catch (err) {
         setMsg((err as Error).message); setStep("error");
@@ -102,7 +102,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
         handler: (r: RazorpayResult) => confirm(r, data.booking_id),
         modal: { ondismiss: () => setStep("form") },
       });
-      rzp.on("payment.failed", () => { setMsg("The payment didn't go through. You haven't been charged."); setStep("error"); });
+      rzp.on("payment.failed", () => { setMsg("Payment didn't go through. Chill, you haven't been charged."); setStep("error"); });
       rzp.open();
     } catch (err) {
       setMsg((err as Error).message); setStep("error");
@@ -128,36 +128,36 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
             <label className="field">Email<input name="email" type="email" required autoComplete="email" defaultValue={me?.email ?? ""} /></label>
             {fee > 0 && (
               <dl className="paysum">
-                <div><dt>Workshop</dt><dd>{fmtINR(w.price_inr)}</dd></div>
-                <div><dt>Convenience fee</dt><dd>{fmtINR(fee)}</dd></div>
-                <div className="tot"><dt>You pay</dt><dd>{fmtINR(total)}</dd></div>
+                <div><dt>Workshop price</dt><dd>{fmtINR(w.price_inr)}</dd></div>
+                <div><dt>Convenience fee (covers payment charges)</dt><dd>{fmtINR(fee)}</dd></div>
+                <div className="tot"><dt>Total you pay</dt><dd>{fmtINR(total)}</dd></div>
               </dl>
             )}
-            <button className="btn big" type="submit">Pay {fmtINR(fee > 0 ? total : w.price_inr)}</button>
-            <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
-              {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : window.location.pathname)}`}>sign in</a> to save it to your profile.</>}
+            <button className="btn big" type="submit">Secure my spot · Pay {fmtINR(fee > 0 ? total : w.price_inr)}</button>
+            <p className="fine">UPI, cards or netbanking. Your details only go to {w.studio.name}, no spam, pinky promise.{" "}
+              {me ? "Booking as you, main character." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : window.location.pathname)}`}>log in</a> to save it to your profile.</>}
             </p>
           </form>
         )}
-        {step === "working" && <p className="fine center">One moment…</p>}
+        {step === "working" && <p className="fine center">Hold up, cooking…</p>}
         {step === "test-pay" && (
           <div className="sheet-form">
-            <p className="testnote">Test mode: payments aren&apos;t switched on for this studio yet, so no money is taken.</p>
-            <button className="btn big" type="button" onClick={() => confirm()}>Complete test booking</button>
+            <p className="testnote">Test mode: payments aren&apos;t on for this studio yet, so no money is taken. Zero rupees, fr.</p>
+            <button className="btn big" type="button" onClick={() => confirm()}>Finish test booking</button>
           </div>
         )}
         {step === "done" && (
           <div className="done">
             <div className="tick" aria-hidden="true">✓</div>
-            <h3>You&apos;re in{name ? `, ${name.split(" ")[0]}` : ""}!</h3>
-            <p>{booking?.mode === "preview" ? "Sample listing: nothing was booked or charged." : `${w.studio.name} has your booking. See you on the floor.`}</p>
-            <button className="btn ghost" type="button" onClick={() => dialog.current?.close()}>Done</button>
+            <h3>You&apos;re in{name ? `, ${name.split(" ")[0]}` : ""}! Slay 💅</h3>
+            <p>{booking?.mode === "preview" ? "Sample listing, so nothing was booked or charged. Just vibes." : `${w.studio.name} has your booking. See you on the floor, it's gonna eat.`}</p>
+            <button className="btn ghost" type="button" onClick={() => dialog.current?.close()}>Bet</button>
           </div>
         )}
         {step === "error" && (
           <div className="sheet-form">
             <p className="err">{msg}</p>
-            <button className="btn ghost" type="button" onClick={() => setStep("form")}>Try again</button>
+            <button className="btn ghost" type="button" onClick={() => setStep("form")}>Run it back</button>
           </div>
         )}
       </div>

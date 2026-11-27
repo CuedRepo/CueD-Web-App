@@ -61,7 +61,7 @@ async function deleteAccount(formData: FormData) {
   redirect("/?deleted=1");
 }
 
-const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the Dancers WKND team." };
+const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm. Just making sure.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the Dancers WKND team." };
 
 type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 
@@ -93,7 +93,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
 
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Hey, <span>{name.split(" ")[0]}</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Hey <span>{name.split(" ")[0]}</span>, it&apos;s your era</h1></div></section>
       <main className="wrap">
         <div className="dashhead">
           <h1>
@@ -104,13 +104,13 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           </h1>
           <div className="row">
             {profile?.role === "studio" && <Link className="btn ghost" href="/studio">Studio dashboard</Link>}
-            <Link className="btn ghost" href="/auth/signout">Sign out</Link>
+            <Link className="btn ghost" href="/auth/signout">Log out</Link>
           </div>
         </div>
         <div className="tiles">
-          <div className="tile"><b>{upcoming.length}</b><span>upcoming</span></div>
-          <div className="tile"><b>{past.length}</b><span>danced</span></div>
-          <div className="tile"><b>{new Set(bookings.map((b) => b.workshop.choreographer_name)).size}</b><span>artists</span></div>
+          <div className="tile"><b>{upcoming.length}</b><span>coming up</span></div>
+          <div className="tile"><b>{past.length}</b><span>already ate</span></div>
+          <div className="tile"><b>{new Set(bookings.map((b) => b.workshop.choreographer_name)).size}</b><span>artists learned from</span></div>
         </div>
 
         <div className="sechead" style={{ marginTop: 28 }}><h2>My workshops</h2></div>
@@ -121,12 +121,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
               {upcoming.map(row)}
               {past.length > 0 && <tr><td colSpan={3} className="sub">Past</td></tr>}
               {past.map(row)}
-              {bookings.length === 0 && <tr><td colSpan={3} className="sub">No bookings yet. <Link href="/">Find a workshop</Link></td></tr>}
+              {bookings.length === 0 && <tr><td colSpan={3} className="sub">No bookings yet, it&apos;s giving empty. <Link href="/">Find a workshop</Link></td></tr>}
             </tbody>
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>Profile</h2>{sp.saved && <span className="ok">Saved</span>}</div>
+        <div className="sechead" style={{ marginTop: 28 }}><h2>Profile</h2>{sp.saved && <span className="ok">Saved ✓</span>}</div>
         <form action={saveProfile} className="panel grid">
           <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
           <label className="field">Phone<input id="phone" name="phone" type="tel" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
@@ -138,28 +138,28 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
               ))}
             </div>
           </div>
-          <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
+          <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">We&apos;ll auto-fill these when you book. Less typing, more dancing.</span></div>
         </form>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="security"><h2>Sign-in and security</h2>{sp.link === "failed" && <span className="err">Couldn&apos;t connect that account</span>}</div>
+        <div className="sechead" style={{ marginTop: 28 }} id="security"><h2>Log-in and security</h2>{sp.link === "failed" && <span className="err">Couldn&apos;t connect that account, try again</span>}</div>
         <div className="mapwrap" style={{ marginTop: 0 }}>
           <div className="panel sheet-form">
-            <h2 className="formhead">Ways to sign in</h2>
+            <h2 className="formhead">Ways to log in</h2>
             {[["google", "Google"], ["apple", "Apple"], ["email", "Email code"], ["phone", "Phone code"]].map(([k, label]) => (
               <div key={k} className="row" style={{ justifyContent: "space-between" }}>
                 <span>{label}{k === "email" && user.email ? <span className="sub">{user.email}</span> : k === "phone" && user.phone ? <span className="sub">+{user.phone}</span> : null}</span>
                 {providers.has(k) ? <span className="pill live">Connected</span>
                   : k === "google" || k === "apple" ? <form action={linkProvider}><input type="hidden" name="provider" value={k} /><button className="btn ghost" type="submit">Connect</button></form>
-                  : <span className="fine">Add on the sign-in page</span>}
+                  : <span className="fine">Add it on the log-in page</span>}
               </div>
             ))}
-            <p className="fine">Connect more than one so you can always get back in.</p>
+            <p className="fine">Connect more than one so you never get locked out.</p>
           </div>
           <div className="panel sheet-form">
             <h2 className="formhead">Account</h2>
-            <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
+            <form action={signOutEverywhere}><button className="btn ghost" type="submit">Log out everywhere</button></form>
             <form action={deleteAccount} className="sheet-form">
-              <p className="fine">Delete your account and profile. Your past bookings stay with the studios.</p>
+              <p className="fine">Delete your account and profile for good. Your past bookings stay with the studios.</p>
               {sp.del && <p className="err" role="alert">{DEL_ERR[sp.del] ?? DEL_ERR.failed}</p>}
               <label className="field">Type DELETE to confirm<input name="confirm" autoComplete="off" /></label>
               <div><button className="btn ghost" type="submit">Delete my account</button></div>

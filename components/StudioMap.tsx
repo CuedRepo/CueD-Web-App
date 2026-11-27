@@ -34,7 +34,7 @@ export function StudioMap({ studios, height = 360 }: { studios: Studio[]; height
         });
         L.marker([s.lat!, s.lng!], { icon, title: s.name })
           .addTo(map)
-          .bindPopup(`<b>${s.name}</b><br>${s.address ?? ""}<br><a href="${directions(s)}" target="_blank" rel="noopener">Directions ↗</a>`);
+          .bindPopup(`<b>${s.name}</b><br>${s.address ?? ""}<br><a href="${directions(s)}" target="_blank" rel="noopener">Take me there ↗</a>`);
       }
       if (pins.length > 1) map.fitBounds(L.latLngBounds(pins.map((s) => [s.lat!, s.lng!] as [number, number])).pad(0.4));
     });
