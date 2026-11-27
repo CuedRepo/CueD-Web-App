@@ -11,7 +11,7 @@ export default async function StudiosPage() {
   const [studios, workshops] = await Promise.all([getStudios(), getUpcomingWorkshops()]);
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Studios <span>near you</span> 📍</h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Studios <span>near you</span></h1></div></section>
       <main className="wrap">
         <div className="mapwrap">
           <StudioMap studios={studios} height={480} />
@@ -23,8 +23,8 @@ export default async function StudiosPage() {
                   <span className="mono" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
                   <span>
                     <Link href={`/studios/${s.slug}`} style={{ color: "inherit" }}><b>{s.name}</b></Link>
-                    <span>{s.area ?? "Location dropping soon"} · {n} coming up</span>
-                    <small><a href={directions(s)} target="_blank" rel="noopener noreferrer">Take me there ↗</a></small>
+                    <span>{s.area ?? "Location coming soon"} · {n} upcoming</span>
+                    <small><a href={directions(s)} target="_blank" rel="noopener noreferrer">Directions ↗</a></small>
                   </span>
                 </div>
               );

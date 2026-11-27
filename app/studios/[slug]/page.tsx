@@ -13,7 +13,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   const workshops = (await getUpcomingWorkshops()).filter((w) => w.studio.slug === slug);
   const links = [
     studio.address ?? studio.area,
-    <a key="dir" href={directions(studio)} target="_blank" rel="noopener noreferrer">Take me there ↗</a>,
+    <a key="dir" href={directions(studio)} target="_blank" rel="noopener noreferrer">Directions ↗</a>,
     studio.instagram && <a key="ig" href={`https://instagram.com/${studio.instagram}`} target="_blank" rel="noopener noreferrer">@{studio.instagram}</a>,
     studio.website && <a key="web" href={studio.website} target="_blank" rel="noopener noreferrer">Website ↗</a>,
   ].filter(Boolean);

@@ -28,8 +28,8 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
   return (
     <div className="fill">
       <div className="fillrow">
-        <span>{filled}/{capacity} spots gone</span>
-        <span className={tone}>{left === 0 ? "Sold out" : left <= 5 ? `only ${left} left 👀` : `${pct}% full`}</span>
+        <span>{filled}/{capacity} filled</span>
+        <span className={tone}>{left === 0 ? "Full" : left <= 5 ? `${left} left` : `${pct}%`}</span>
       </div>
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={filled} aria-label="Spots filled">
         <i className={tone} style={{ width: `${pct}%` }} />
@@ -103,12 +103,12 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           <span className="price">{fmtINR(w.price_inr)}</span>
           {children ?? (
             <>
-              <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" title="Lowkey interested" onClick={toggleInterest}><HeartIcon />{count}</button>
-              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Stop and close video" : "Watch the choreo"} title={showVideo ? "Stop" : "Watch the choreo"} onClick={() => setShowVideo((v) => !v)}>{showVideo ? <StopIcon /> : <PlayIcon />}</button>
+              <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
+              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Stop and close video" : "Watch choreo"} title={showVideo ? "Stop" : "Play choreo"} onClick={() => setShowVideo((v) => !v)}>{showVideo ? <StopIcon /> : <PlayIcon />}</button>
               {full ? (
-                <span className="book" aria-disabled="true">Sold out</span>
+                <span className="book" aria-disabled="true">Full</span>
               ) : (
-                <button type="button" className="book" onClick={() => setBooking(true)}>Book it</button>
+                <button type="button" className="book" onClick={() => setBooking(true)}>Book</button>
               )}
             </>
           )}

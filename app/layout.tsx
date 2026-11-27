@@ -11,7 +11,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["500", "700"], variab
 
 export const metadata: Metadata = {
   title: "Dancers WKND · Bengaluru dance workshops",
-  description: "Every dance workshop in Bengaluru in one spot, no cap. Who's teaching, the song, the studio, and how fast it's filling up.",
+  description: "Find your main character moment. Every dance workshop in Bengaluru, week by week: artists, songs, studios, and how full each class is.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -28,16 +28,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="pills" aria-label="Main">
               <Link href="/">Workshops</Link>
               <Link href="/studios">Studios</Link>
-              {!user ? <Link href="/login">Log in</Link>
+              {!user ? <Link href="/login">Sign in</Link>
                 : profile?.role === "admin" ? <Link href="/admin">Admin</Link>
                 : profile?.role === "studio" ? <Link href="/studio">My studio</Link>
-                : <Link href="/me">My era</Link>}
+                : <Link href="/me">Me</Link>}
               <ThemeToggle />
             </nav>
           </div>
         </header>
         {children}
-        <footer className="site wrap">Dancers WKND · made in Bengaluru for the movers, fr</footer>
+        <footer className="site wrap">Dancers WKND · Bengaluru</footer>
       </body>
     </html>
   );

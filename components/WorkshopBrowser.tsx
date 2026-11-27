@@ -9,10 +9,10 @@ import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 
 const WHEN = [
-  ["all", "Whenever"],
-  ["weekend", "This wknd"],
+  ["all", "Any day"],
+  ["weekend", "This weekend"],
   ["week", "Next 7 days"],
-  ["month", "This month-ish"],
+  ["month", "Next 30 days"],
 ] as const;
 type When = (typeof WHEN)[number][0];
 type Filters = { q: string; when: When; styles: string[]; level: string; studio: string; choreo: string };
@@ -89,19 +89,19 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     <>
       <section className="stage">
         <div className="wrap hero">
-          {hero ?? <h1>Where we <span>dancing</span> this wknd, bestie?</h1>}
+          {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
             <label className="search" htmlFor="q">
               <SearchIcon />
-              <input id="q" type="search" placeholder="Find an artist, style or song" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+              <input id="q" type="search" placeholder="Search artists, styles, songs" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
             </label>
-            {workshops.some((w) => w.is_sample) && <span className="samplepill" title="The studios are real. The workshops, artists, songs and numbers are placeholders for now.">Sample drops, not real yet</span>}
+            {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
           <div className="stats">
-            <div><b>{workshops.length}</b>workshops dropping</div>
-            <div><b>{artists.length}</b>artists teaching</div>
-            {!lockStudio && <div><b>{studios.length}</b>studios on here</div>}
-            <div><b>{weekendCount}</b>this wknd</div>
+            <div><b>{workshops.length}</b>workshops</div>
+            <div><b>{artists.length}</b>artists</div>
+            {!lockStudio && <div><b>{studios.length}</b>studios</div>}
+            <div><b>{weekendCount}</b>this weekend</div>
           </div>
         </div>
       </section>
@@ -121,19 +121,19 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
           <span className="sep" aria-hidden="true" />
           {!lockStudio && (
             <select id="studio" aria-label="Studio" value={f.studio} onChange={(e) => setF({ ...f, studio: e.target.value })}>
-              <option value="">Every studio</option>
+              <option value="">All studios</option>
               {studios.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
             </select>
           )}
           <select id="artist" aria-label="Artist" value={f.choreo} onChange={(e) => setF({ ...f, choreo: e.target.value })}>
-            <option value="">Every artist</option>
+            <option value="">All artists</option>
             {artists.map((c) => <option key={c}>{c}</option>)}
           </select>
           <select id="level" aria-label="Level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
-            <option value="">Any skill level</option>
+            <option value="">Any level</option>
             {LEVELS.map((l) => <option key={l}>{l}</option>)}
           </select>
-          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Reset filters</button>}
+          {filtersOn && <button type="button" className="clear" onClick={() => setF(EMPTY)}>Clear</button>}
         </div>
       </div>
 
@@ -141,7 +141,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
         {top}
         {!filtersOn && trending.length > 0 && (
           <section className="sect" aria-label="Trending">
-            <div className="sechead"><h2>Trending rn 🔥</h2><span>most hyped + filling fast</span></div>
+            <div className="sechead"><h2>Trending now</h2><span>most loved this week</span></div>
             <div className="trend">
               {trending.map((w, i) => (
                 <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.style) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
@@ -153,16 +153,16 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             </div>
           </section>
         )}
-        {list.length === 0 && <div className="empty">Nothing here rn. Try fewer filters, bestie.</div>}
+        {list.length === 0 && <div className="empty">Nothing matches yet. Try fewer filters.</div>}
         {[...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
-          const label = diff === 0 ? "This week's lineup" : diff === 1 ? "Next week, plan ahead" : `Week of ${fmtShort(wk)}`;
+          const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : `Week of ${fmtShort(wk)}`;
           const names = [...new Set(ws.map((w) => w.choreographer_name))];
           return (
             <section className="week" key={wk}>
               <div className="weekhead">
                 <h2>{label}</h2>
-                <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"} dropping</span>
+                <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"}</span>
                 <span className="faces" aria-label={`Artists: ${names.join(", ")}`}>
                   {names.slice(0, 6).map((n) => (
                     <span key={n} className="face" title={n} style={{ background: gradient(ws.find((w) => w.choreographer_name === n)!.style) }}>{initials(n)}</span>

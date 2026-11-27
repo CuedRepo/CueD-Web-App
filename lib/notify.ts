@@ -24,10 +24,10 @@ export async function notifyStudioOfBooking(bookingId: string) {
   } | null;
   if (!booking?.studio.notify_email) return;
   const when = new Date(booking.workshop.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
-  const subject = `New booking 🎉 ${booking.name} for ${booking.workshop.choreographer_name} (${when})`;
+  const subject = `New booking: ${booking.name} for ${booking.workshop.choreographer_name} (${when})`;
   const html = `<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
 <p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>Paid: ₹${booking.amount_inr}${booking.status === "test" ? " (test mode, no money taken)" : ""}</p>
-<p>Another one! Every booking is on your Dancers WKND studio dashboard.</p>`;
+<p>All registrations are on your Dancers WKND studio dashboard.</p>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
