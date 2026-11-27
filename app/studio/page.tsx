@@ -40,11 +40,23 @@ export default async function StudioDashboard() {
     getStudios().then((all) => all.find((s) => s.id === profile.studio_id)),
     getStudioWorkshops(profile.studio_id),
   ]);
+  const filled = workshops.reduce((n, w) => n + w.seats_filled, 0);
+  const capacity = workshops.reduce((n, w) => n + (w.capacity ?? 0), 0);
   return (
     <div style={{ paddingBottom: 60 }}>
       <h1 className="page">{studio?.name ?? "Your studio"}</h1>
       <p className="tag">Add upcoming workshops and keep the spots-filled count up to date. Dancers see changes within a minute.</p>
-      <p style={{ marginTop: 14 }}><Link className="btn" href="/submit">Add a workshop</Link></p>
+      <p style={{ marginTop: 14 }}><Link className="btn" href="/submit">+ Add a workshop</Link></p>
+      <div className="tiles">
+        {[
+          [workshops.filter((w) => w.status === "approved").length, "upcoming workshops"],
+          [workshops.reduce((n, w) => n + w.interested, 0), "dancers interested"],
+          [filled, "spots filled"],
+          [capacity ? `${Math.round((filled / capacity) * 100)}%` : "–", "average fill"],
+        ].map(([v, label]) => (
+          <div className="tile" key={label}><b>{v}</b><span>{label}</span></div>
+        ))}
+      </div>
       <div className="tablewrap">
         <table className="dash">
           <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Spots filled / capacity</th><th>Status</th></tr></thead>
