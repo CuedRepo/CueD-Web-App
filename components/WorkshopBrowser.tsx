@@ -103,6 +103,23 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             {!lockStudio && <div><b>{studios.length}</b>studios</div>}
             <div><b>{weekendCount}</b>this weekend</div>
           </div>
+          {!lockStudio && studios.length > 0 && (
+            <nav className="studiorow" aria-label="Studios">
+              <span className="studiorow-label">Studios</span>
+              <div className="studiorow-list">
+                {studios.map((s) => {
+                  const n = workshops.filter((w) => w.studio.slug === s.slug).length;
+                  return (
+                    <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
+                      <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
+                      <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{n} upcoming</small></span>
+                    </a>
+                  );
+                })}
+                <a className="studiochip all" href="/studios">Map of all studios →</a>
+              </div>
+            </nav>
+          )}
         </div>
       </section>
 

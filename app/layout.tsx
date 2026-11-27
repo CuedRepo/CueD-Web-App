@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NavLinks } from "@/components/NavLinks";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-display" });
@@ -26,12 +27,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap nav">
             <Link href="/" className="logo">Dancers <em>WKND</em> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
-              <Link href="/">Workshops</Link>
-              <Link href="/studios">Studios</Link>
-              {!user ? <Link href="/login">Sign in</Link>
-                : profile?.role === "admin" ? <Link href="/admin">Admin</Link>
-                : profile?.role === "studio" ? <Link href="/studio">My studio</Link>
-                : <Link href="/me">Me</Link>}
+              <NavLinks links={[
+                ["/", "Workshops"],
+                ["/studios", "Studios"],
+                !user ? ["/login", "Sign in"] : profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "studio" ? ["/studio", "My studio"] : ["/me", "Me"],
+              ]} />
               <ThemeToggle />
             </nav>
           </div>
