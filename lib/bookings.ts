@@ -6,6 +6,8 @@ import { cashfreeConfigured, cashfreeMode, cashfreeOrderPaid, createCashfreeOrde
 /** Which gateway takes payments: PAYMENT_PROVIDER=cashfree or razorpay (default). */
 export const provider = process.env.PAYMENT_PROVIDER === "cashfree" ? "cashfree" : "razorpay";
 const providerReady = provider === "cashfree" ? cashfreeConfigured : razorpayConfigured;
+/** Test bookings (no money taken) are allowed in development, or anywhere ALLOW_TEST_BOOKINGS=true. */
+export const testBookingsAllowed = process.env.ALLOW_TEST_BOOKINGS === "true" || process.env.NODE_ENV !== "production";
 const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
 import { notifyStudioOfBooking } from "./notify";
 
@@ -48,6 +50,10 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
 
   const amount = w.price_inr ?? 0;
+  // On the live site, a paid workshop whose studio can't take payments yet is not bookable
+  // (otherwise a dancer would get a seat without paying). Set ALLOW_TEST_BOOKINGS=true on a preview/test site.
+  const canPay = providerReady && Boolean(w.studio.payout_account_id);
+  if (amount > 0 && !canPay && !testBookingsAllowed) return bad(409, "booking_not_open", "Online booking for this studio opens soon. Tap Interested to hear first.");
   const { data: booking, error } = await db
     .from("bookings")
     .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })

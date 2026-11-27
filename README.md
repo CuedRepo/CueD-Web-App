@@ -113,3 +113,9 @@ delete from workshops where is_sample;
 | `/studio` | Studio dashboard: registrations, workshops, spots filled, studio details, password |
 | `/submit` | Add a workshop (artist, song, date, time, capacity, video link) |
 | `/admin` | Site admin: platform overview and all listings |
+
+## Going live: checks and settings
+
+- `GET /api/v1/health` tells you whether the database answers, and whether payments, email and sign-in are configured. It never returns keys. Point an uptime monitor at it.
+- `ADMIN_EMAILS` (comma-separated): these emails become site admin the first time they sign in. Set it in Vercel, not in the repo.
+- On the live site a paid workshop is only bookable once payments are configured and its studio has a payout account; until then Book shows "opens soon". Set `ALLOW_TEST_BOOKINGS=true` only on a preview/test deployment.

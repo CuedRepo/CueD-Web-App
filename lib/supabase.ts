@@ -44,5 +44,14 @@ export async function getViewer() {
     .select("role, studio_id, display_name, full_name, phone, age, avatar_url, favourite_styles")
     .eq("id", user.id)
     .maybeSingle();
+  // ADMIN_EMAILS (comma-separated) get the site-admin role the first time they sign in.
+  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (profile && profile.role !== "admin" && user.email && admins.includes(user.email.toLowerCase())) {
+    const { getAdminSupabase } = await import("./admin");
+    const db = getAdminSupabase();
+    if (db && !(await db.from("profiles").update({ role: "admin", studio_id: null }).eq("id", user.id)).error) {
+      return { user, profile: { ...(profile as Profile), role: "admin" as const, studio_id: null } };
+    }
+  }
   return { user, profile: profile as Profile | null };
 }
