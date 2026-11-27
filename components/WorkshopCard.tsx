@@ -5,7 +5,7 @@ import type { Workshop } from "@/lib/types";
 import { dayParts, fmtHours, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
 import { gradient } from "@/lib/styles";
-import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
+import { HeartIcon, NoteIcon, PinIcon, PlayIcon, StopIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 
 const KEY = "wknd-interested";
@@ -104,7 +104,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           {children ?? (
             <>
               <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
-              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Hide choreo" : "Watch choreo"} onClick={() => setShowVideo((v) => !v)}><PlayIcon /></button>
+              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Stop and close video" : "Watch choreo"} title={showVideo ? "Stop" : "Play choreo"} onClick={() => setShowVideo((v) => !v)}>{showVideo ? <StopIcon /> : <PlayIcon />}</button>
               {full ? (
                 <span className="book" aria-disabled="true">Full</span>
               ) : (
