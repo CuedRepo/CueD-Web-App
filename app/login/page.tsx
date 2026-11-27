@@ -4,7 +4,7 @@ import { getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
 import { studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sign in · Dancers WKND" };
+export const metadata = { title: "Sign in · cueD" };
 
 type Tab = "dancer" | "studio" | "admin";
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -169,7 +169,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           {as === "dancer" && <><p>Optional. Booking a workshop never needs an account.</p>{otp}</>}
 
-          {as === "admin" && <><p>For the Dancers WKND team. Sign in with the Google account or email that has admin access.</p>{otp}</>}
+          {as === "admin" && <><p>For the cueD team. Sign in with the Google account or email that has admin access.</p>{otp}</>}
 
           {as === "studio" && (
             <>
@@ -187,7 +187,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                   <button className="btn ghost" type="submit">Email me a reset link</button>
                 </form>
               </details>
-              <p className="fine">New studio? Ask the Dancers WKND team to set up your login.</p>
+              <p className="fine">New studio? Ask the cueD team to set up your login.</p>
             </>
           )}
           <p className="fine" style={{ textAlign: "center", borderTop: "1px solid var(--line)", paddingTop: 12 }}>

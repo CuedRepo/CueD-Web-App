@@ -5,7 +5,7 @@ export const OPTIONS = preflight;
 
 /**
  * POST /api/v1/auth/google  { id_token, nonce? } — for the Android/iOS apps.
- * Sign in with the native Google SDK, send its ID token here, get Dancers WKND tokens back.
+ * Sign in with the native Google SDK, send its ID token here, get cueD tokens back.
  */
 export async function POST(req: Request) {
   const { id_token, nonce } = await readJson<{ id_token: string; nonce: string }>(req);

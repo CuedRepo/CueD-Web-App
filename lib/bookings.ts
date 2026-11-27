@@ -103,7 +103,7 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
       order_id: order.id,
       amount: order.amount,
       currency: order.currency,
-      name: "Dancers WKND",
+      name: "cueD",
       description: `${w.choreographer_name} · ${w.studio.name}`,
       prefill: { name, email, contact: phone },
     },

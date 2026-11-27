@@ -7,7 +7,7 @@ import { gradient, initials } from "@/lib/styles";
 import { getAdminSupabase } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "My profile · Dancers WKND" };
+export const metadata = { title: "My profile · cueD" };
 const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
 
 async function saveProfile(formData: FormData) {
@@ -61,7 +61,7 @@ async function deleteAccount(formData: FormData) {
   redirect("/?deleted=1");
 }
 
-const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the Dancers WKND team." };
+const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the cueD team." };
 
 type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 

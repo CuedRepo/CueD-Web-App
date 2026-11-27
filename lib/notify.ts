@@ -27,7 +27,7 @@ export async function notifyStudioOfBooking(bookingId: string) {
   const subject = `New booking: ${booking.name} for ${booking.workshop.choreographer_name} (${when})`;
   const html = `<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
 <p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>Paid: ₹${booking.amount_inr}${booking.status === "test" ? " (test mode, no money taken)" : ""}</p>
-<p>All registrations are on your Dancers WKND studio dashboard.</p>`;
+<p>All registrations are on your cueD studio dashboard.</p>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

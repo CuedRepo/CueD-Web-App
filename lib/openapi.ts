@@ -7,10 +7,10 @@ const auth = [{ bearer: [] }];
 export const openapi = {
   openapi: "3.1.0",
   info: {
-    title: "Dancers WKND API",
+    title: "cueD API",
     version: "1.0.0",
     description:
-      "Workshops, studios and bookings for the Dancers WKND website and Android/iOS apps. Public endpoints need no sign-in. /me and /studio/* need an access token from /auth/google or /auth/verify, sent as `Authorization: Bearer <token>`.",
+      "Workshops, studios and bookings for the cueD website and Android/iOS apps. Public endpoints need no sign-in. /me and /studio/* need an access token from /auth/google or /auth/verify, sent as `Authorization: Bearer <token>`.",
   },
   servers: [{ url: "/api/v1" }],
   components: {

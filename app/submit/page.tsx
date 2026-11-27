@@ -5,7 +5,7 @@ import { getStudios } from "@/lib/data";
 import { LEVELS } from "@/lib/types";
 import { parseWorkshop } from "@/lib/workshop-input";
 
-export const metadata = { title: "New workshop · Dancers WKND" };
+export const metadata = { title: "New workshop · cueD" };
 const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
 
 async function submitWorkshop(formData: FormData) {
@@ -31,7 +31,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
       <section className="stage"><div className="wrap hero small"><h1>New <span>workshop</span></h1></div></section>
       <main className="wrap">
         {!canSubmit ? (
-          <div className="panel narrow"><p>This account isn&apos;t linked to a studio yet. Ask the Dancers WKND team to link it.</p></div>
+          <div className="panel narrow"><p>This account isn&apos;t linked to a studio yet. Ask the cueD team to link it.</p></div>
         ) : (
           <form action={submitWorkshop} className="panel grid">
             {sp.error && <p className="err w4">That didn&apos;t save. Check the fields and try again.</p>}

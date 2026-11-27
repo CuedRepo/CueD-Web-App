@@ -3,7 +3,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { studioAuthPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Set a new password · Dancers WKND" };
+export const metadata = { title: "Set a new password · cueD" };
 
 async function setPassword(formData: FormData) {
   "use server";

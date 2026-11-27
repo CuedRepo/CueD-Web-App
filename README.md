@@ -1,4 +1,4 @@
-# Dancers WKND
+# cueD
 
 API docs for the website and Android/iOS apps: [docs/API.md](docs/API.md)
 

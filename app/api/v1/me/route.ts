@@ -42,7 +42,7 @@ export async function DELETE(req: Request) {
   const { confirm } = await readJson<{ confirm: string }>(req);
   if (confirm !== "DELETE") return fail(400, "confirm_required", 'Send { "confirm": "DELETE" }.');
   const { data: profile } = await r.db.from("profiles").select("role").eq("id", r.user.id).maybeSingle();
-  if (profile?.role !== "dancer") return fail(403, "forbidden", "Studio and admin accounts are removed by the Dancers WKND team.");
+  if (profile?.role !== "dancer") return fail(403, "forbidden", "Studio and admin accounts are removed by the cueD team.");
   const admin = getAdminSupabase();
   if (!admin) return fail(503, "not_configured", "The database isn't connected yet.");
   await admin.from("bookings").update({ user_id: null }).eq("user_id", r.user.id);

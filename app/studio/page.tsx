@@ -8,7 +8,7 @@ import { gradient, initials } from "@/lib/styles";
 import { anonClient, studioAuthPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Studio dashboard · Dancers WKND" };
+export const metadata = { title: "Studio dashboard · cueD" };
 
 async function updateSpots(formData: FormData) {
   "use server";

@@ -1,4 +1,4 @@
-# Dancers WKND API (v1)
+# cueD API (v1)
 
 One REST API serves the website and the Android and iOS apps.
 

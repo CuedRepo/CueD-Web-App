@@ -5,7 +5,7 @@ import { StudioMap } from "@/components/StudioMap";
 import { directions } from "@/lib/maps";
 
 export const revalidate = 60;
-export const metadata = { title: "Studios · Dancers WKND" };
+export const metadata = { title: "Studios · cueD" };
 
 export default async function StudiosPage() {
   const [studios, workshops] = await Promise.all([getStudios(), getUpcomingWorkshops()]);

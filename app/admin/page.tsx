@@ -11,7 +11,7 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Admin · Dancers WKND" };
+export const metadata = { title: "Admin · cueD" };
 
 async function setStatus(formData: FormData) {
   "use server";

@@ -4,6 +4,7 @@ import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
+import { Wordmark } from "@/components/Wordmark";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-display" });
@@ -11,7 +12,7 @@ const body = Inter({ subsets: ["latin"], variable: "--font-body" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Dancers WKND · Bengaluru dance workshops",
+  title: "cueD · Bengaluru dance workshops",
   description: "Find your main character moment. Every dance workshop in Bengaluru, week by week: artists, songs, studios, and how full each class is.",
 };
 
@@ -25,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="topnav">
           <div className="wrap nav">
-            <Link href="/" className="logo">Dancers <em>WKND</em> <small>BLR</small></Link>
+            <Link href="/" className="logo" aria-label="cueD home"><Wordmark /> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
               <NavLinks links={[
                 ["/", "Workshops", "hide-sm"],
@@ -39,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         {children}
-        <footer className="site wrap">Dancers WKND · Bengaluru</footer>
+        <footer className="site wrap">cueD · Bengaluru</footer>
       </body>
     </html>
   );
