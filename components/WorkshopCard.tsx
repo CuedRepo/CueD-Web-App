@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtHours, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
-import { gradient } from "@/lib/styles";
+import { toneFor } from "@/lib/styles";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
+import { BookingSheet } from "./BookingSheet";
 
 const KEY = "wknd-interested";
 function readLiked(): string[] {
@@ -40,10 +41,12 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
 export function WorkshopCard({ w, children }: { w: Workshop; children?: React.ReactNode }) {
   const embed = instagramEmbedUrl(w.video_url);
   const [showVideo, setShowVideo] = useState(false);
+  const [booking, setBooking] = useState(false);
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(w.interested);
   useEffect(() => setLiked(readLiked().includes(w.id)), [w.id]);
   const d = dayParts(w.starts_at);
+  const full = w.capacity != null && w.seats_filled >= w.capacity;
 
   async function toggleInterest() {
     const next = !liked;
@@ -54,7 +57,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       localStorage.setItem(KEY, JSON.stringify(next ? [...ids, w.id] : ids));
     } catch {}
     if (w.is_sample) return; // sample listings only count on this device
-    const res = await fetch("/api/interest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: w.id, client: clientId() }) }).catch(() => null);
+    const res = await fetch(`/api/v1/workshops/${w.id}/interest`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: clientId() }) }).catch(() => null);
     if (!res?.ok) { setLiked(!next); setCount((c) => c + (next ? -1 : 1)); }
   }
 
@@ -66,12 +69,13 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
             <iframe src={embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
           </div>
         ) : (
-          <div className="video none">Reel appears here once the studio adds it.</div>
+          // Placeholder until the studio adds the artist's Instagram reel.
+          <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" /></div>
         )
       ) : (
-        <div className="poster" style={{ background: gradient(w.style) }}>
+        <div className="poster">
           <div className="ptop">
-            <span className="stylelbl">{w.style}</span>
+            <span className="stylelbl"><i className="dot" style={{ background: toneFor(w.style) }} />{w.style}</span>
             <span className="tags">
               {w.trending && <span className="tag hot">Trending</span>}
               {w.is_sample && <span className="tag">Sample</span>}
@@ -101,15 +105,16 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
             <>
               <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
               <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Hide choreo" : "Watch choreo"} onClick={() => setShowVideo((v) => !v)}><PlayIcon /></button>
-              {w.registration_url ? (
-                <a className="book" href={w.registration_url} target="_blank" rel="noopener noreferrer">Book ↗</a>
+              {full ? (
+                <span className="book" aria-disabled="true">Full</span>
               ) : (
-                <span className="book" aria-disabled="true" title="Booking link coming soon">Book</span>
+                <button type="button" className="book" onClick={() => setBooking(true)}>Book</button>
               )}
             </>
           )}
         </div>
       </div>
+      {booking && <BookingSheet w={w} onClose={() => setBooking(false)} />}
     </article>
   );
 }

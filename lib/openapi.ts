@@ -1,0 +1,136 @@
+// OpenAPI 3.1 description of the public v1 API, served at /api/v1/openapi.json.
+// Import it into Postman/Insomnia, or generate Kotlin/Swift clients with openapi-generator.
+const err = { $ref: "#/components/responses/Error" };
+const json = (schema: object) => ({ content: { "application/json": { schema } } });
+const auth = [{ bearer: [] }];
+
+export const openapi = {
+  openapi: "3.1.0",
+  info: {
+    title: "Dancers WKND API",
+    version: "1.0.0",
+    description:
+      "Workshops, studios and bookings for the Dancers WKND website and Android/iOS apps. Public endpoints need no sign-in. /me and /studio/* need an access token from /auth/google or /auth/verify, sent as `Authorization: Bearer <token>`.",
+  },
+  servers: [{ url: "/api/v1" }],
+  components: {
+    securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+    responses: { Error: { description: "Error", ...json({ type: "object", properties: { error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } } } } }) } },
+    schemas: {
+      Workshop: {
+        type: "object",
+        properties: {
+          id: { type: "string" }, title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: ["string", "null"] },
+          style: { type: "string" }, level: { enum: ["Beginner", "Intermediate", "Advanced", "Open level"] },
+          starts_at: { type: "string", format: "date-time" }, duration_minutes: { type: "integer" }, price_inr: { type: ["integer", "null"] },
+          capacity: { type: ["integer", "null"] }, seats_filled: { type: "integer" }, interested: { type: "integer" }, trending: { type: "boolean" },
+          video_url: { type: ["string", "null"], description: "Instagram post or reel" }, registration_url: { type: ["string", "null"] },
+          is_sample: { type: "boolean" }, studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] } } },
+        },
+      },
+      Studio: {
+        type: "object",
+        properties: {
+          id: { type: "string" }, slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, address: { type: ["string", "null"] },
+          lat: { type: ["number", "null"] }, lng: { type: ["number", "null"] }, instagram: { type: ["string", "null"] }, website: { type: ["string", "null"] },
+          directions_url: { type: "string" }, upcoming_count: { type: "integer" },
+        },
+      },
+      WorkshopInput: {
+        type: "object",
+        required: ["title", "choreographer_name", "style", "starts_at"],
+        properties: {
+          title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: "string" }, style: { type: "string" },
+          level: { enum: ["Beginner", "Intermediate", "Advanced", "Open level"] },
+          starts_at: { type: "string", format: "date-time", description: "Or send date (YYYY-MM-DD) + time (HH:MM, IST)" },
+          duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
+          registration_url: { type: "string" }, video_url: { type: "string" },
+        },
+      },
+      Booking: {
+        type: "object",
+        properties: {
+          id: { type: "string" }, name: { type: "string" }, age: { type: ["integer", "null"] }, phone: { type: "string" }, email: { type: "string" }, amount_inr: { type: "integer" },
+          status: { enum: ["paid", "test"] }, created_at: { type: "string", format: "date-time" },
+          workshop: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, choreographer_name: { type: "string" }, starts_at: { type: "string" } } },
+        },
+      },
+    },
+  },
+  paths: {
+    "/workshops": {
+      get: {
+        summary: "Upcoming workshops",
+        parameters: ["from", "to", "style", "studio", "artist", "level", "q", "trending"].map((name) => ({ name, in: "query", schema: { type: "string" } })),
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Workshop" } }, count: { type: "integer" } } }) } },
+      },
+    },
+    "/workshops/{id}": {
+      get: { summary: "One workshop", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { $ref: "#/components/schemas/Workshop" } } }) }, 404: err } },
+    },
+    "/workshops/{id}/interest": {
+      post: {
+        summary: "Toggle Interested for this device",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", required: ["client_id"], properties: { client_id: { type: "string", description: "Random id stored on the device" } } }),
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { interested: { type: "boolean" } } }) }, 400: err },
+      },
+    },
+    "/studios": { get: { summary: "All studios with location", responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
+    "/studios/{slug}": { get: { summary: "One studio and its workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
+    "/bookings": {
+      post: {
+        summary: "Start a booking (no sign-in)",
+        description: "mode=razorpay: open Razorpay Checkout (web) or the Razorpay Android/iOS SDK with the returned options, then call /bookings/{id}/confirm. mode=test or free: call confirm with {}.",
+        requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" } } }),
+        responses: {
+          201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"] }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
+          400: err, 404: err, 409: err,
+        },
+      },
+    },
+    "/bookings/{id}/confirm": {
+      post: {
+        summary: "Confirm a booking after payment",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", properties: { razorpay_order_id: { type: "string" }, razorpay_payment_id: { type: "string" }, razorpay_signature: { type: "string" } } }),
+        responses: { 200: { description: "Confirmed", ...json({ type: "object", properties: { status: { enum: ["paid", "test"] } } }) }, 400: err, 402: err, 404: err },
+      },
+    },
+    "/auth/google": {
+      post: {
+        summary: "Sign in with a Google ID token (native apps)",
+        requestBody: json({ type: "object", required: ["id_token"], properties: { id_token: { type: "string" }, nonce: { type: "string" } } }),
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { access_token: { type: "string" }, refresh_token: { type: "string" }, expires_at: { type: "integer" } } }) }, 401: err },
+      },
+    },
+    "/me": {
+      get: { summary: "Signed-in user's profile", security: auth, responses: { 200: { description: "OK" }, 401: err } },
+      patch: { summary: "Update profile", security: auth, requestBody: json({ type: "object", properties: { full_name: { type: "string" }, phone: { type: "string" }, age: { type: "integer" }, favourite_styles: { type: "array", items: { type: "string" } } } }), responses: { 200: { description: "Saved" }, 401: err } },
+    },
+    "/me/bookings": { get: { summary: "Signed-in dancer's bookings", security: auth, responses: { 200: { description: "OK" }, 401: err } } },
+    "/auth/otp": { post: { summary: "Email a 6-digit sign-in code (new emails get a dancer account)", requestBody: json({ type: "object", required: ["email"], properties: { email: { type: "string" } } }), responses: { 200: { description: "Sent" }, 403: err } } },
+    "/auth/verify": {
+      post: {
+        summary: "Exchange the code for tokens",
+        requestBody: json({ type: "object", required: ["email", "code"], properties: { email: { type: "string" }, code: { type: "string" } } }),
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { access_token: { type: "string" }, refresh_token: { type: "string" }, expires_at: { type: "integer" } } }) }, 401: err },
+      },
+    },
+    "/auth/refresh": { post: { summary: "Refresh tokens", requestBody: json({ type: "object", required: ["refresh_token"], properties: { refresh_token: { type: "string" } } }), responses: { 200: { description: "OK" }, 401: err } } },
+    "/studio/me": {
+      get: { summary: "Signed-in studio's details", security: auth, responses: { 200: { description: "OK" }, 401: err, 403: err } },
+      patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" } } }), responses: { 200: { description: "Saved" }, 401: err } },
+    },
+    "/studio/workshops": {
+      get: { summary: "This studio's workshops", security: auth, responses: { 200: { description: "OK" }, 401: err } },
+      post: { summary: "Publish a workshop", security: auth, requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 201: { description: "Created" }, 400: err, 401: err } },
+    },
+    "/studio/workshops/{id}": {
+      patch: { summary: "Update a workshop (e.g. seats_filled)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 200: { description: "Saved" }, 404: err } },
+    },
+    "/studio/bookings": {
+      get: { summary: "Confirmed registrations", security: auth, parameters: [{ name: "workshop_id", in: "query", schema: { type: "string" } }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Booking" } } } }) }, 401: err } },
+    },
+  },
+} as const;

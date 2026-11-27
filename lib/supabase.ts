@@ -23,6 +23,17 @@ export async function getSupabase() {
   });
 }
 
+export type Profile = {
+  role: "dancer" | "studio" | "admin";
+  studio_id: string | null;
+  display_name: string | null;
+  full_name: string | null;
+  phone: string | null;
+  age: number | null;
+  avatar_url: string | null;
+  favourite_styles: string[];
+};
+
 export async function getViewer() {
   const supabase = await getSupabase();
   if (!supabase) return { user: null, profile: null };
@@ -30,8 +41,8 @@ export async function getViewer() {
   if (!user) return { user: null, profile: null };
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, studio_id, display_name")
+    .select("role, studio_id, display_name, full_name, phone, age, avatar_url, favourite_styles")
     .eq("id", user.id)
     .maybeSingle();
-  return { user, profile: profile as { role: "dancer" | "studio" | "admin"; studio_id: string | null; display_name: string | null } | null };
+  return { user, profile: profile as Profile | null };
 }

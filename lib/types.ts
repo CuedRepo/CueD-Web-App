@@ -9,6 +9,21 @@ export type Studio = {
   instagram: string | null;
   website: string | null;
   description: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+export type Booking = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  age: number | null;
+  amount_inr: number;
+  status: "pending" | "paid" | "test" | "failed";
+  created_at: string;
+  workshop: { title: string; choreographer_name: string; starts_at: string };
 };
 
 export type Workshop = {

@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getSupabase, getViewer } from "@/lib/supabase";
+import { fmtDay, fmtRange, istDay } from "@/lib/format";
+import { toneFor, initials } from "@/lib/styles";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "My profile · Dancers WKND" };
+const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
+
+async function saveProfile(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  if (!supabase) redirect("/login");
+  const s = (k: string) => String(formData.get(k) ?? "").trim();
+  const age = Number(s("age"));
+  await supabase.rpc("update_my_profile", {
+    p_full_name: s("full_name") || null,
+    p_phone: s("phone").replace(/[^\d+]/g, "") || null,
+    p_age: Number.isInteger(age) && age >= 5 && age <= 100 ? age : null,
+    p_favourite_styles: formData.getAll("styles").map(String).filter((x) => STYLES.includes(x)),
+  });
+  revalidatePath("/me");
+  redirect("/me?saved=1");
+}
+
+type MyBooking = { id: string; amount_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
+
+export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const { user, profile } = await getViewer();
+  if (!user) redirect("/login?next=/me");
+  const supabase = (await getSupabase())!;
+  const { data } = await supabase
+    .from("bookings")
+    .select("id, amount_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(name))")
+    .eq("user_id", user.id)
+    .in("status", ["paid", "test"])
+    .order("created_at", { ascending: false });
+  const bookings = (data ?? []) as unknown as MyBooking[];
+  const now = Date.now();
+  const upcoming = bookings.filter((b) => Date.parse(b.workshop.starts_at) >= now);
+  const past = bookings.filter((b) => Date.parse(b.workshop.starts_at) < now);
+  const name = profile?.full_name || user.email?.split("@")[0] || "Dancer";
+
+  const row = (b: MyBooking) => (
+    <tr key={b.id}>
+      <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
+      <td><span className="swatch" style={{ background: toneFor(b.workshop.style) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
+      <td>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
+    </tr>
+  );
+
+  return (
+    <>
+      <section className="stage"><div className="wrap hero small"><h1>Hey, <span>{name.split(" ")[0]}</span></h1></div></section>
+      <main className="wrap">
+        <div className="dashhead">
+          <h1>
+            {profile?.avatar_url
+              ? <img className="avatar" src={profile.avatar_url} alt="" width={44} height={44} style={{ width: 44, height: 44 }} />
+              : <span className="mono">{initials(name)}</span>}
+            {name}
+          </h1>
+          <div className="row">
+            {profile?.role === "studio" && <Link className="btn ghost" href="/studio">Studio dashboard</Link>}
+            <Link className="btn ghost" href="/auth/signout">Sign out</Link>
+          </div>
+        </div>
+        <div className="tiles">
+          <div className="tile"><b>{upcoming.length}</b><span>upcoming</span></div>
+          <div className="tile"><b>{past.length}</b><span>danced</span></div>
+          <div className="tile"><b>{new Set(bookings.map((b) => b.workshop.choreographer_name)).size}</b><span>artists</span></div>
+        </div>
+
+        <div className="sechead" style={{ marginTop: 28 }}><h2>My workshops</h2></div>
+        <div className="tablewrap" style={{ marginTop: 0 }}>
+          <table>
+            <thead><tr><th>When</th><th>Workshop</th><th>Paid</th></tr></thead>
+            <tbody>
+              {upcoming.map(row)}
+              {past.length > 0 && <tr><td colSpan={3} className="sub">Past</td></tr>}
+              {past.map(row)}
+              {bookings.length === 0 && <tr><td colSpan={3} className="sub">No bookings yet. <Link href="/">Find a workshop</Link></td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="sechead" style={{ marginTop: 28 }}><h2>Profile</h2>{sp.saved && <span className="ok">Saved</span>}</div>
+        <form action={saveProfile} className="panel grid">
+          <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
+          <label className="field">Phone<input id="phone" name="phone" type="tel" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
+          <label className="field">Age<input id="age" name="age" type="number" min="5" max="100" defaultValue={profile?.age ?? ""} /></label>
+          <div className="field w4">Favourite styles
+            <div className="chips-wrap">
+              {STYLES.map((s) => (
+                <label key={s}><input type="checkbox" name="styles" value={s} defaultChecked={profile?.favourite_styles?.includes(s)} />{s}</label>
+              ))}
+            </div>
+          </div>
+          <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
+        </form>
+      </main>
+    </>
+  );
+}

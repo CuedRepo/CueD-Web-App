@@ -1,6 +1,6 @@
 import { getSupabase } from "./supabase";
 import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
-import type { Studio, Workshop } from "./types";
+import type { Booking, Studio, Workshop } from "./types";
 
 const WORKSHOP_FIELDS =
   "id, title, choreographer_name, style, level, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
@@ -53,7 +53,7 @@ export async function getStudios(): Promise<Studio[]> {
   if (!supabase) return SAMPLE_STUDIOS;
   const { data, error } = await supabase
     .from("studios")
-    .select("id, slug, name, area, instagram, website, description")
+    .select("id, slug, name, area, instagram, website, description, address, lat, lng")
     .order("name");
   if (error) throw error;
   return data as Studio[];
@@ -74,4 +74,28 @@ export async function getAllWorkshopsForAdmin(): Promise<Workshop[]> {
     .order("starts_at");
   if (error) throw error;
   return withStats(data as unknown as Row[]);
+}
+
+/** Recent bookings for one studio (newest first), readable by that studio's members. */
+export async function getStudioBookings(studioId: string): Promise<Booking[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("id, name, phone, email, age, amount_inr, status, created_at, workshop:workshops!inner(title, choreographer_name, starts_at)")
+    .eq("studio_id", studioId)
+    .in("status", ["paid", "test"])
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data as unknown as Booking[];
+}
+
+/** One approved workshop by id (sample data when no database). */
+export async function getWorkshop(id: string): Promise<Workshop | null> {
+  const supabase = await getSupabase();
+  if (!supabase) return SAMPLE_WORKSHOPS.find((w) => w.id === id) ?? null;
+  const { data } = await supabase.from("workshops").select(WORKSHOP_FIELDS).eq("id", id).eq("status", "approved").maybeSingle();
+  if (!data) return null;
+  return (await withStats([data as unknown as Row]))[0];
 }

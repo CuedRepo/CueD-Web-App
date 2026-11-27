@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
 import { LEVELS } from "@/lib/types";
+import { parseWorkshop } from "@/lib/workshop-input";
 
 export const metadata = { title: "New workshop · Dancers WKND" };
 const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
@@ -12,26 +13,10 @@ async function submitWorkshop(formData: FormData) {
   const supabase = await getSupabase();
   const { user, profile } = await getViewer();
   if (!supabase || !user) redirect("/login?next=/submit");
-  const s = (k: string) => String(formData.get(k) ?? "").trim();
-  const url = (k: string) => (/^https?:\/\//.test(s(k)) ? s(k) : null);
-  const studio_id = profile?.role === "admin" ? s("studio_id") : profile?.studio_id;
-  const { error } = await supabase.from("workshops").insert({
-    title: s("title"),
-    studio_id,
-    choreographer_name: s("choreographer_name"),
-    song: s("song") || null,
-    style: s("style"),
-    level: s("level") || "Open level",
-    starts_at: new Date(`${s("date")}T${s("time")}:00+05:30`).toISOString(),
-    duration_minutes: Number(s("duration_minutes")) || 120,
-    price_inr: s("price_inr") === "" ? null : Number(s("price_inr")),
-    capacity: s("capacity") === "" ? null : Math.max(1, Number(s("capacity"))),
-    seats_filled: Math.max(0, Number(s("seats_filled")) || 0),
-    registration_url: url("registration_url"),
-    video_url: url("video_url"),
-    status: "approved",
-    submitted_by: user.id,
-  });
+  const parsed = parseWorkshop(Object.fromEntries(formData));
+  if ("error" in parsed) redirect("/submit?error=1");
+  const studio_id = profile?.role === "admin" ? String(formData.get("studio_id")) : profile?.studio_id;
+  const { error } = await supabase.from("workshops").insert({ ...parsed.data, studio_id, status: "approved", submitted_by: user.id });
   redirect(error ? "/submit?error=1" : "/studio?added=1");
 }
 

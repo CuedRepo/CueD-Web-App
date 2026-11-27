@@ -49,3 +49,7 @@ from (values
   ('Locking fundamentals', 'Sample: 70s funk', 30, 8)
 ) as v(title, song, cap, filled)
 where workshops.title = v.title and workshops.is_sample;
+
+-- Approximate locations (0003). Vins Dance Co and Rtribe are listed in Koramangala; pins are area-level, not exact.
+update public.studios set address = 'Koramangala, Bengaluru', lat = 12.9352, lng = 77.6245 where slug = 'vins-dance-co';
+update public.studios set area = 'Koramangala', address = 'Koramangala, Bengaluru', lat = 12.9279, lng = 77.6271 where slug = 'rtribe';

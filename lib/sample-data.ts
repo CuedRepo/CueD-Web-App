@@ -3,10 +3,10 @@
 import type { Studio, Workshop, Level } from "./types";
 
 export const SAMPLE_STUDIOS: Studio[] = [
-  { id: "s1", slug: "vins-dance-co", name: "Vins Dance Co", area: "Koramangala", instagram: null, website: "https://tribe.best/p/vinsdanceco/regular-dance-classes", description: "Regular weekend workshops with local and visiting choreographers." },
-  { id: "s2", slug: "dna", name: "DNA", area: null, instagram: null, website: null, description: null },
-  { id: "s3", slug: "dance-in", name: "Dance-In", area: null, instagram: null, website: null, description: null },
-  { id: "s4", slug: "rtribe", name: "Rtribe", area: null, instagram: null, website: null, description: null },
+  { id: "s1", slug: "vins-dance-co", name: "Vins Dance Co", area: "Koramangala", instagram: null, website: "https://tribe.best/p/vinsdanceco/regular-dance-classes", description: "Regular weekend workshops with local and visiting choreographers.", address: "Koramangala, Bengaluru", lat: 12.9352, lng: 77.6245 },
+  { id: "s2", slug: "dna", name: "DNA", area: null, instagram: null, website: null, description: null, address: null, lat: null, lng: null },
+  { id: "s3", slug: "dance-in", name: "Dance-In", area: null, instagram: null, website: null, description: null, address: null, lat: null, lng: null },
+  { id: "s4", slug: "rtribe", name: "Rtribe", area: "Koramangala", instagram: null, website: null, description: null, address: "Koramangala, Bengaluru", lat: 12.9279, lng: 77.6271 },
 ];
 
 // title, studio, choreographer, style, level, start, minutes, price, song, capacity, filled, interested (48h)

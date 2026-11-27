@@ -1,0 +1,98 @@
+# Dancers WKND API (v1)
+
+One REST API serves the website and the Android and iOS apps.
+
+- **Base URL:** `https://<your-domain>/api/v1`
+- **Format:** JSON in, JSON out. Errors look like `{ "error": { "code": "full", "message": "Sorry, this workshop is full." } }`.
+- **CORS:** open, so other sites and app webviews can call it.
+- **Machine-readable spec:** `GET /api/v1/openapi.json` (OpenAPI 3.1). Import it into Postman, or generate Kotlin and Swift clients with [openapi-generator](https://openapi-generator.tech).
+
+## Who needs to sign in
+
+| Caller | Sign-in | Endpoints |
+| --- | --- | --- |
+| Dancers (guest) | None | `/workshops`, `/studios`, `/bookings` |
+| Dancers (signed in) | Google or email code, then `Authorization: Bearer <access_token>` | everything above, plus `/me`, `/me/bookings`. Their bookings are saved to their profile. |
+| Studios | Same sign-in. The account must be linked to a studio by an admin. | `/studio/*` |
+
+There's one sign-in for everyone. Anyone can create a dancer account, but only accounts an admin has linked to a studio can use `/studio/*`.
+
+## Dancer endpoints
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/workshops` | Upcoming workshops, soonest first. Filters: `from`, `to` (YYYY-MM-DD), `style` (comma list), `studio` (slug), `artist`, `level`, `q`, `trending=true` |
+| GET | `/workshops/{id}` | One workshop |
+| POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
+| GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
+| GET | `/studios/{slug}` | One studio and its upcoming workshops |
+| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in. |
+| POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
+
+Each workshop includes the artist, song, style, level, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
+
+### Booking and payment flow
+
+1. Call `POST /bookings`. The response's `mode` decides what happens next:
+   - `razorpay` (default): open Razorpay with the returned `razorpay` options (`key_id`, `order_id`, `amount` in paise, `prefill`).
+     - Web: Razorpay Checkout.js
+     - Android: `com.razorpay:checkout`
+     - iOS: `razorpay-pod`
+   - `cashfree` (only if `PAYMENT_PROVIDER=cashfree`): open Cashfree with `cashfree.payment_session_id` and `order_id`.
+     - Web: Cashfree JS v3
+     - Android and iOS: the Cashfree PG SDKs
+   - `test`: payments aren't switched on for this studio yet. Show a "test booking" step.
+   - `free`: nothing to pay.
+2. Call `POST /bookings/{id}/confirm`:
+   - After a Razorpay payment, send `{ razorpay_order_id, razorpay_payment_id, razorpay_signature }`. The server checks the signature.
+   - For `cashfree`, `test` or `free` bookings, send `{}`. For Cashfree, the server checks the order status with Cashfree itself.
+3. Once confirmed, the seat is taken, the booking appears on the studio dashboard, and the studio gets an email.
+
+If the app closes right after payment, the Razorpay webhook (`POST /api/razorpay/webhook`) still confirms the booking.
+
+The money goes through Razorpay Route: the studio's share is transferred to its linked account automatically. Set `PLATFORM_FEE_PERCENT` to keep a commission.
+
+## Sign-in (dancers and studios)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| POST | `/auth/google` | `{ id_token, nonce? }` from the native Google Sign-In SDK (Android Credential Manager, iOS GoogleSignIn). Returns tokens. |
+| POST | `/auth/otp` | `{ email }` emails a 6-digit code. Creates a dancer account if the email is new. |
+| POST | `/auth/verify` | `{ email, code }` returns `{ access_token, refresh_token, expires_at }` |
+| POST | `/auth/refresh` | `{ refresh_token }` returns new tokens. Access tokens last 1 hour. |
+
+On the website, `/login` offers "Continue with Google" or an email link.
+
+## Dancer profile
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/me` | Profile: `full_name`, `phone`, `age`, `avatar_url`, `favourite_styles`, `role` |
+| PATCH | `/me` | `{ full_name, phone, age, favourite_styles }` |
+| GET | `/me/bookings` | The dancer's confirmed bookings |
+
+## Studio endpoints
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/studio/me` | Studio details, booking email, and whether payments are on |
+| PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }` |
+| GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
+| POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `choreographer_name`, `song`, `style`, `level`, `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
+| PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
+| GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
+
+## Examples
+
+```bash
+# Heels workshops in December
+curl "$BASE/workshops?style=heels&from=2026-12-01&to=2026-12-31"
+
+# Start a booking
+curl -X POST "$BASE/bookings" -H 'content-type: application/json' \
+  -d '{"workshop_id":"…","name":"Asha Rao","age":24,"phone":"9876543210","email":"asha@example.com"}'
+
+# Studio: update spots filled
+curl -X PATCH "$BASE/studio/workshops/…" -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"seats_filled":22}'
+```
