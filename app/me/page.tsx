@@ -63,7 +63,7 @@ async function deleteAccount(formData: FormData) {
 
 const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the Dancers WKND team." };
 
-type MyBooking = { id: string; amount_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
+type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 
 export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -72,7 +72,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const supabase = (await getSupabase())!;
   const { data } = await supabase
     .from("bookings")
-    .select("id, amount_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(name))")
+    .select("id, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(name))")
     .eq("user_id", user.id)
     .in("status", ["paid", "test"])
     .order("created_at", { ascending: false });
@@ -87,7 +87,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
     <tr key={b.id}>
       <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
       <td><span className="swatch" style={{ background: gradient(b.workshop.style) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
-      <td>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
+      <td>₹{(b.amount_inr + (b.fee_inr ?? 0)).toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
     </tr>
   );
 

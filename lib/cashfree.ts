@@ -19,7 +19,7 @@ const headers = () => ({
 
 /** Creates a Cashfree order. With a vendor id, Easy Split sends the studio's share to that vendor. */
 export async function createCashfreeOrder(opts: {
-  orderId: string; amountInr: number; vendorId: string | null; feePercent: number;
+  orderId: string; amountInr: number; vendorId: string | null; studioShareInr: number;
   customer: { id: string; name: string; email: string; phone: string }; note: string;
 }) {
   const body: Record<string, unknown> = {
@@ -30,7 +30,7 @@ export async function createCashfreeOrder(opts: {
     customer_details: { customer_id: opts.customer.id, customer_name: opts.customer.name, customer_email: opts.customer.email, customer_phone: opts.customer.phone.slice(-10) },
   };
   if (opts.vendorId) {
-    body.order_splits = [{ vendor_id: opts.vendorId, percentage: 100 - opts.feePercent }];
+    body.order_splits = [{ vendor_id: opts.vendorId, amount: opts.studioShareInr }];
   }
   const res = await fetch(`${BASE}/orders`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`Cashfree order failed: ${res.status} ${await res.text()}`);

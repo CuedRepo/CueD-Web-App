@@ -193,6 +193,12 @@ footer.site { color: var(--muted); font-size: 12px; padding-block: 48px 32px; te
 .btn.big { padding: 13px 18px; font-size: 15px; width: 100%; }
 .fine { margin: 0; font-size: 12.5px; color: var(--muted); }
 .center { text-align: center; padding: 24px 0; }
+.paysum { margin: 0; display: grid; gap: 6px; font-size: 14px; }
+.paysum div { display: flex; justify-content: space-between; gap: 12px; }
+.paysum dt { color: var(--muted); }
+.paysum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.paysum .tot { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; }
+.paysum .tot dt { color: inherit; }
 .testnote { margin: 0; font-size: 13.5px; background: var(--sample-bg); color: var(--sample); border-radius: 10px; padding: 10px 12px; }
 .done { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0; }
 .done h3 { margin: 0; font-family: var(--f-display); font-size: 24px; }

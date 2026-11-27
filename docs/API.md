@@ -34,7 +34,7 @@ Each workshop includes the artist, song, style, level, `starts_at` (ISO, UTC), d
 
 ### Booking and payment flow
 
-1. Call `POST /bookings`. The response's `mode` decides what happens next:
+1. Call `POST /bookings`. The response has `amount_inr` (workshop price), `fee_inr` (convenience fee the dancer pays) and `total_inr` (what is charged). Show all three before payment. The response's `mode` decides what happens next:
    - `razorpay` (default): open Razorpay with the returned `razorpay` options (`key_id`, `order_id`, `amount` in paise, `prefill`).
      - Web: Razorpay Checkout.js
      - Android: `com.razorpay:checkout`

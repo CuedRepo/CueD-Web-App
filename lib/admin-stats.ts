@@ -5,7 +5,7 @@ import { istDay } from "./format";
 export type Overview = {
   generated_at: string;
   fee_percent: number;
-  totals: { live_workshops: number; workshops: number; bookings: number; booked_value_inr: number; platform_earnings_inr: number; dancers: number; dancer_accounts: number; studios: number };
+  totals: { live_workshops: number; workshops: number; bookings: number; booked_value_inr: number; platform_earnings_inr: number; convenience_fees_inr: number; dancers: number; dancer_accounts: number; studios: number };
   by_platform: { web: number; android: number; ios: number };
   signups_by_platform: { web: number; android: number; ios: number };
   last_14_days: { day: string; bookings: number; value_inr: number }[];
@@ -14,7 +14,7 @@ export type Overview = {
   recent_bookings: { id: string; name: string; age: number | null; amount_inr: number; source: string; created_at: string; workshop: string; artist: string; studio: string }[];
 };
 
-type B = { id: string; name: string; age: number | null; email: string; amount_inr: number; status: string; source: string | null; created_at: string; studio_id: string; workshop_id: string };
+type B = { id: string; name: string; age: number | null; email: string; amount_inr: number; fee_inr: number | null; status: string; source: string | null; created_at: string; studio_id: string; workshop_id: string };
 type W = { id: string; title: string; studio_id: string; choreographer_name: string; style: string; status: string; starts_at: string; capacity: number | null; seats_filled: number };
 
 /** Whole-platform numbers for the site admin. Reads with the service role; callers must check the admin role first. */
@@ -23,7 +23,7 @@ export async function getOverview(): Promise<Overview | null> {
   if (!db) return null;
   const fee = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
   const [bk, ws, st, stats, prof] = await Promise.all([
-    db.from("bookings").select("id, name, age, email, amount_inr, status, source, created_at, studio_id, workshop_id").eq("status", "paid").order("created_at", { ascending: false }).limit(20000),
+    db.from("bookings").select("id, name, age, email, amount_inr, fee_inr, status, source, created_at, studio_id, workshop_id").eq("status", "paid").order("created_at", { ascending: false }).limit(20000),
     db.from("workshops").select("id, title, studio_id, choreographer_name, style, status, starts_at, capacity, seats_filled"),
     db.from("studios").select("id, name, payout_account_id, login_email"),
     db.from("workshop_stats").select("workshop_id, interested"),
@@ -78,6 +78,7 @@ export async function getOverview(): Promise<Overview | null> {
     totals: {
       live_workshops: live.length, workshops: workshops.length, bookings: bookings.length, booked_value_inr: value,
       platform_earnings_inr: Math.round((value * fee) / 100),
+      convenience_fees_inr: bookings.reduce((n, b) => n + (b.fee_inr ?? 0), 0),
       dancers: new Set(bookings.map((b) => b.email.toLowerCase())).size,
       dancer_accounts: profiles.filter((p) => p.role === "dancer").length,
       studios: studios.length,

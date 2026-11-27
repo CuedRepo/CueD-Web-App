@@ -17,5 +17,5 @@ export async function POST(req: Request) {
   const userId = db ? (await db.auth.getUser()).data.user?.id ?? null : null;
   const r = await startBooking({ workshopId: b.workshop_id, name: b.name, phone: b.phone, email: b.email, age: b.age, userId, source: platformOf(req, b.source) });
   if (!r.ok) return fail(r.status, r.code, r.message);
-  return ok({ mode: r.mode, booking_id: r.bookingId ?? null, amount_inr: r.amount_inr ?? null, razorpay: r.razorpay ?? null, cashfree: r.cashfree ?? null }, 201);
+  return ok({ mode: r.mode, booking_id: r.bookingId ?? null, amount_inr: r.amount_inr ?? null, fee_inr: r.fee_inr ?? null, total_inr: r.total_inr ?? null, razorpay: r.razorpay ?? null, cashfree: r.cashfree ?? null }, 201);
 }

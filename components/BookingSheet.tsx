@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
+import { convenienceFee } from "@/lib/fees";
 
 type Step = "form" | "test-pay" | "working" | "done" | "error";
 type StartResponse = {
@@ -39,6 +40,8 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
   const [booking, setBooking] = useState<StartResponse | null>(null);
   const [name, setName] = useState("");
   const d = dayParts(w.starts_at);
+  const fee = convenienceFee(w.price_inr);
+  const total = (w.price_inr ?? 0) + fee;
 
   const [me, setMe] = useState<{ full_name?: string; phone?: string; email?: string; age?: number } | null>(null);
   useEffect(() => {
@@ -123,7 +126,14 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
             </div>
             <label className="field">Phone<input name="phone" type="tel" required inputMode="tel" autoComplete="tel" pattern="[0-9+ ]{10,15}" placeholder="10-digit mobile" defaultValue={me?.phone ?? ""} /></label>
             <label className="field">Email<input name="email" type="email" required autoComplete="email" defaultValue={me?.email ?? ""} /></label>
-            <button className="btn big" type="submit">Pay {fmtINR(w.price_inr)}</button>
+            {fee > 0 && (
+              <dl className="paysum">
+                <div><dt>Workshop</dt><dd>{fmtINR(w.price_inr)}</dd></div>
+                <div><dt>Convenience fee</dt><dd>{fmtINR(fee)}</dd></div>
+                <div className="tot"><dt>You pay</dt><dd>{fmtINR(total)}</dd></div>
+              </dl>
+            )}
+            <button className="btn big" type="submit">Pay {fmtINR(fee > 0 ? total : w.price_inr)}</button>
             <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
               {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : window.location.pathname)}`}>sign in</a> to save it to your profile.</>}
             </p>

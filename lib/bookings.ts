@@ -9,7 +9,10 @@ const providerReady = provider === "cashfree" ? cashfreeConfigured : razorpayCon
 /** Test bookings (no money taken) are allowed in development, or anywhere ALLOW_TEST_BOOKINGS=true. */
 export const testBookingsAllowed = process.env.ALLOW_TEST_BOOKINGS === "true" || process.env.NODE_ENV !== "production";
 const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
+/** What the studio receives for one booking: the workshop price minus the platform commission. The convenience fee never goes to the studio. */
+export const studioShare = (priceInr: number) => Math.round(priceInr * (1 - FEE_PERCENT / 100) * 100) / 100;
 import { notifyStudioOfBooking } from "./notify";
+import { convenienceFee } from "./fees";
 
 export type StartResult =
   | { ok: false; status: number; code: string; message: string }
@@ -18,6 +21,8 @@ export type StartResult =
       mode: "preview" | "free" | "test" | "razorpay" | "cashfree";
       bookingId?: string;
       amount_inr?: number;
+      fee_inr?: number;
+      total_inr?: number;
       cashfree?: { order_id: string; payment_session_id: string; environment: "sandbox" | "production" };
       razorpay?: { key_id: string; order_id: string; amount: number; currency: string; name: string; description: string; prefill: Record<string, string> };
     };
@@ -50,35 +55,39 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
 
   const amount = w.price_inr ?? 0;
+  const fee = convenienceFee(amount); // paid by the dancer on top of the price
+  const total = amount + fee;
   // On the live site, a paid workshop whose studio can't take payments yet is not bookable
   // (otherwise a dancer would get a seat without paying). Set ALLOW_TEST_BOOKINGS=true on a preview/test site.
   const canPay = providerReady && Boolean(w.studio.payout_account_id);
   if (amount > 0 && !canPay && !testBookingsAllowed) return bad(409, "booking_not_open", "Online booking for this studio opens soon. Tap Interested to hear first.");
   const { data: booking, error } = await db
     .from("bookings")
-    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
+    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, fee_inr: fee, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
     .select("id")
     .single();
   if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Please try again.");
 
-  if (amount === 0) return { ok: true, mode: "free", bookingId: booking.id, amount_inr: 0 };
-  if (!providerReady || !w.studio.payout_account_id) return { ok: true, mode: "test", bookingId: booking.id, amount_inr: amount };
+  const money = { amount_inr: amount, fee_inr: fee, total_inr: total };
+  if (amount === 0) return { ok: true, mode: "free", bookingId: booking.id, amount_inr: 0, fee_inr: 0, total_inr: 0 };
+  if (!providerReady || !w.studio.payout_account_id) return { ok: true, mode: "test", bookingId: booking.id, ...money };
 
   if (provider === "cashfree") {
     const order = await createCashfreeOrder({
       orderId: `bk-${booking.id}`,
-      amountInr: amount,
+      amountInr: total,
       vendorId: w.studio.payout_account_id,
-      feePercent: FEE_PERCENT,
+      studioShareInr: studioShare(amount),
       customer: { id: booking.id, name, email, phone },
       note: `${w.choreographer_name} · ${w.studio.name}`,
     });
     await db.from("bookings").update({ provider_order_id: order.order_id }).eq("id", booking.id);
-    return { ok: true, mode: "cashfree", bookingId: booking.id, amount_inr: amount, cashfree: { order_id: order.order_id, payment_session_id: order.payment_session_id, environment: cashfreeMode } };
+    return { ok: true, mode: "cashfree", bookingId: booking.id, ...money, cashfree: { order_id: order.order_id, payment_session_id: order.payment_session_id, environment: cashfreeMode } };
   }
 
   const order = await createOrder({
-    amountInr: amount,
+    amountInr: total,
+    studioShareInr: studioShare(amount),
     receipt: booking.id,
     payoutAccount: w.studio.payout_account_id,
     notes: { booking_id: booking.id, workshop: w.title, studio: w.studio.name },
@@ -88,7 +97,7 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
     ok: true,
     mode: "razorpay",
     bookingId: booking.id,
-    amount_inr: amount,
+    ...money,
     razorpay: {
       key_id: razorpayKeyId,
       order_id: order.id,

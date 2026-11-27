@@ -3,19 +3,18 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const KEY_ID = process.env.RAZORPAY_KEY_ID;
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
-/** Platform commission kept before paying the studio, in percent (0 by default). */
-const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
 
 export const razorpayConfigured = Boolean(KEY_ID && KEY_SECRET);
 export const razorpayKeyId = KEY_ID ?? "";
 
 /**
- * Creates a Razorpay order. With a studio payout account, Razorpay Route transfers
- * the studio's share to that account automatically once the payment is captured.
+ * Creates a Razorpay order for the full amount the dancer pays. With a studio payout account,
+ * Razorpay Route transfers the studio's share to that account automatically once the payment is captured;
+ * the commission and the convenience fee stay in the platform account (and pay Razorpay's charges).
  */
-export async function createOrder(opts: { amountInr: number; receipt: string; payoutAccount: string | null; notes: Record<string, string> }) {
-  const amount = opts.amountInr * 100; // paise
-  const studioShare = Math.round(amount * (1 - FEE_PERCENT / 100));
+export async function createOrder(opts: { amountInr: number; studioShareInr: number; receipt: string; payoutAccount: string | null; notes: Record<string, string> }) {
+  const amount = opts.amountInr * 100; // paise: workshop price + convenience fee, what the dancer pays
+  const studioShare = Math.round(opts.studioShareInr * 100); // price minus commission; you keep the rest
   const body: Record<string, unknown> = { amount, currency: "INR", receipt: opts.receipt, notes: opts.notes };
   if (opts.payoutAccount) {
     body.transfers = [{ account: opts.payoutAccount, amount: studioShare, currency: "INR", notes: opts.notes, on_hold: 0 }];

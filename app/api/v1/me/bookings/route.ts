@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if (!user) return fail(401, "unauthorized", "Sign in first.");
   const { data, error } = await db
     .from("bookings")
-    .select("id, amount_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(slug, name))")
+    .select("id, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(slug, name))")
     .eq("user_id", user.id)
     .in("status", ["paid", "test"])
     .order("created_at", { ascending: false });
