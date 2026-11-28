@@ -36,7 +36,7 @@ from (values
   ('Groove foundations + 32-count combo', 'Sample: old-school hip-hop', 40, 34),
   ('Heels choreo to a slow R&B track', 'Sample: slow R&B', 25, 23),
   ('Floorwork and release basics', 'Sample: ambient piano', 30, 12),
-  ('Bollywood remix choreography', 'Sample: Bollywood remix', 50, 18),
+  ('Bollywood remix choreography', 'Sample: film-song remix', 50, 18),
   ('Guest masterclass: commercial choreo', 'Sample: pop single', 60, 57),
   ('Popping drills + musicality', 'Sample: funk', 30, 15),
   ('Krump character and stomps', 'Sample: krump beat', 30, 9),
@@ -44,7 +44,7 @@ from (values
   ('Heels basics: walks, turns, floor', 'Sample: pop R&B', 25, 22),
   ('Hip-hop choreography, 2 tracks', 'Sample: two hip-hop songs', 40, 21),
   ('Partnering and lifts lab', 'Sample: contemporary instrumental', 20, 11),
-  ('Year-end Bollywood intensive', 'Sample: Bollywood medley', 80, 41),
+  ('Year-end Bollywood intensive', 'Sample: film-song medley', 80, 41),
   ('Dancehall steps and vibes', 'Sample: dancehall', 40, 16),
   ('Locking fundamentals', 'Sample: 70s funk', 30, 8)
 ) as v(title, song, cap, filled)

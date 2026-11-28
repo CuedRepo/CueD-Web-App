@@ -14,7 +14,7 @@ const rows: [string, string, string, string, string, number, number, string, num
   ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
   ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
   ["Floorwork and release basics", "rtribe", "Kabir R.", "Contemporary", "2026-11-29T10:30:00+05:30", 120, 800, "Sample: ambient piano", 30, 12, 3],
-  ["Bollywood remix choreography", "dance-in", "Ishita P.", "Bollywood", "2026-11-29T17:00:00+05:30", 90, 600, "Sample: Bollywood remix", 50, 18, 6],
+  ["Bollywood remix choreography", "dance-in", "Ishita P.", "Bollywood", "2026-11-29T17:00:00+05:30", 90, 600, "Sample: film-song remix", 50, 18, 6],
   ["Guest masterclass: commercial choreo", "vins-dance-co", "Visiting artist (TBA)", "Commercial", "2026-12-05T12:00:00+05:30", 120, 1500, "Sample: pop single", 60, 57, 31],
   ["Popping drills + musicality", "dna", "Rohan D.", "Popping", "2026-12-05T18:00:00+05:30", 90, 800, "Sample: funk", 30, 15, 4],
   ["Krump character and stomps", "rtribe", "Tara N.", "Krump", "2026-12-06T11:00:00+05:30", 120, 700, "Sample: krump beat", 30, 9, 2],
@@ -22,7 +22,7 @@ const rows: [string, string, string, string, string, number, number, string, num
   ["Heels basics: walks, turns, floor", "vins-dance-co", "Meera K.", "Heels", "2026-12-12T16:30:00+05:30", 120, 900, "Sample: pop R&B", 25, 22, 12],
   ["Hip-hop choreography, 2 tracks", "dna", "Aarav S.", "Hip-hop", "2026-12-13T11:00:00+05:30", 90, 800, "Sample: two hip-hop songs", 40, 21, 7],
   ["Partnering and lifts lab", "rtribe", "Kabir R.", "Contemporary", "2026-12-13T17:30:00+05:30", 120, 1000, "Sample: contemporary instrumental", 20, 11, 3],
-  ["Year-end Bollywood intensive", "dance-in", "Visiting artist (TBA)", "Bollywood", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample: Bollywood medley", 80, 41, 18],
+  ["Year-end Bollywood intensive", "dance-in", "Visiting artist (TBA)", "Bollywood", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample: film-song medley", 80, 41, 18],
   ["Dancehall steps and vibes", "vins-dance-co", "Tara N.", "Dancehall", "2026-12-20T16:00:00+05:30", 120, 700, "Sample: dancehall", 40, 16, 5],
   ["Locking fundamentals", "dna", "Rohan D.", "Locking", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
 ];
