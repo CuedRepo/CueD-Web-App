@@ -1,5 +1,3 @@
-export type Level = "Beginner" | "Intermediate" | "Advanced" | "Open level";
-export const LEVELS: Level[] = ["Beginner", "Intermediate", "Advanced", "Open level"];
 
 export type Studio = {
   id: string;
@@ -32,7 +30,6 @@ export type Workshop = {
   studio: Pick<Studio, "slug" | "name" | "area">;
   choreographer_name: string;
   style: string;
-  level: Level;
   starts_at: string; // ISO
   duration_minutes: number;
   price_inr: number | null;

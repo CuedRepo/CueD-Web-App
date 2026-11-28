@@ -1,11 +1,8 @@
-import { LEVELS, type Level } from "./types";
-
 export type WorkshopInput = {
   title: string;
   choreographer_name: string;
   song: string | null;
   style: string;
-  level: Level;
   starts_at: string;
   duration_minutes: number;
   price_inr: number | null;
@@ -35,11 +32,6 @@ export function parseWorkshop(raw: Record<string, unknown>, partial = false): { 
     }
   }
   if (has("song")) out.song = str(raw.song).slice(0, 160) || null;
-  if (has("level") || !partial) {
-    const level = (str(raw.level) || "Open level") as Level;
-    if (!LEVELS.includes(level)) return { error: `level must be one of ${LEVELS.join(", ")}` };
-    out.level = level;
-  }
   if (has("starts_at") || has("date") || !partial) {
     const iso = has("starts_at") ? str(raw.starts_at) : `${str(raw.date)}T${str(raw.time) || "00:00"}:00+05:30`;
     const t = Date.parse(iso);

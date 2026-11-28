@@ -94,7 +94,6 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         </div>
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
-          <span>{w.level}</span>
           <span>{fmtHours(w.duration_minutes)}</span>
         </div>
         {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}

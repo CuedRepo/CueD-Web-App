@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
-import { LEVELS } from "@/lib/types";
 import { parseWorkshop } from "@/lib/workshop-input";
 
 export const metadata = { title: "New workshop · cueD" };
@@ -44,7 +43,6 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <label className="field w2">Song<input id="song" name="song" placeholder="Track for the choreo" /></label>
             <label className="field w2">Title<input id="title" name="title" required placeholder="Heels to a Bollywood remix" /></label>
             <label className="field">Style<input id="style" name="style" required list="styles" placeholder="Heels" /></label>
-            <label className="field">Level<select id="level" name="level" defaultValue="Open level">{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></label>
             <label className="field">Date<input id="date" name="date" type="date" required /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required /></label>
             <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" step="15" defaultValue="120" /></label>

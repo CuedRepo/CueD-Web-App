@@ -6,7 +6,7 @@ export const OPTIONS = preflight;
 
 /**
  * GET /api/v1/workshops — upcoming workshops, soonest first.
- * Query: from, to (YYYY-MM-DD, Bengaluru), style, studio (slug), artist, level, q, trending=true
+ * Query: from, to (YYYY-MM-DD, Bengaluru), style, studio (slug), artist, q, trending=true
  */
 export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
@@ -19,7 +19,6 @@ export async function GET(req: Request) {
     if (styles && !styles.includes(w.style.toLowerCase())) return false;
     if (p.get("studio") && w.studio.slug !== p.get("studio")) return false;
     if (p.get("artist") && w.choreographer_name.toLowerCase() !== p.get("artist")!.toLowerCase()) return false;
-    if (p.get("level") && w.level !== p.get("level")) return false;
     if (p.get("trending") === "true" && !w.trending) return false;
     const hay = `${w.title} ${w.choreographer_name} ${w.style} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
     return q.every((t) => hay.includes(t));

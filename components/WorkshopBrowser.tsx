@@ -14,8 +14,8 @@ const WHEN = [
   ["month", "30 days"],
 ] as const;
 type When = (typeof WHEN)[number][0];
-type Filters = { q: string; when: When; styles: string[]; level: string; studio: string; choreo: string };
-const EMPTY: Filters = { q: "", when: "all", styles: [], level: "", studio: "", choreo: "" };
+type Filters = { q: string; when: When; styles: string[]; studio: string; choreo: string };
+const EMPTY: Filters = { q: "", when: "all", styles: [], studio: "", choreo: "" };
 
 /** True if the day falls in this weekend (Fri–Sun), or the coming one on a weekday. */
 function inThisWeekend(day: string) {
@@ -33,7 +33,6 @@ function readUrl(): Filters {
     q: p.get("q") ?? "",
     when: WHEN.some(([v]) => v === when) ? when : "all",
     styles: p.get("style") ? p.get("style")!.split(",") : [],
-    level: p.get("level") ?? "",
     studio: p.get("studio") ?? "",
     choreo: p.get("artist") ?? "",
   };
@@ -47,7 +46,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     if (f.q) p.set("q", f.q);
     if (f.when !== "all") p.set("when", f.when);
     if (f.styles.length) p.set("style", f.styles.join(","));
-    if (f.level) p.set("level", f.level);
     if (f.studio && !lockStudio) p.set("studio", f.studio);
     if (f.choreo) p.set("artist", f.choreo);
     const qs = p.toString();
@@ -55,7 +53,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
   }, [f, lockStudio]);
 
   const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
-  const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.level || f.studio || f.choreo);
+  const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
     const day = istDay(w.starts_at);
@@ -64,7 +62,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     if (f.when === "week" && d > 7) return false;
     if (f.when === "month" && d > 30) return false;
     if (f.styles.length && !f.styles.includes(w.style)) return false;
-    if (f.level && w.level !== f.level) return false;
     if (f.studio && w.studio.slug !== f.studio) return false;
     if (f.choreo && w.choreographer_name !== f.choreo) return false;
     if (f.q) {
