@@ -111,10 +111,10 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
 
   return (
     <dialog ref={dialog} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
-      <div className="sheet-head" style={{ background: gradient(w.style) }}>
+      <div className="sheet-head" style={{ background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
-        <span className="stylelbl">{w.style}</span>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
+        {w.song && <p>♪ {w.song}</p>}
         <p>{d.weekday} {d.date} {d.month} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>
       <div className="sheet-body">

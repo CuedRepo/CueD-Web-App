@@ -8,7 +8,6 @@ import { getAdminSupabase } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile · cueD" };
-const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
 
 async function saveProfile(formData: FormData) {
   "use server";
@@ -20,7 +19,7 @@ async function saveProfile(formData: FormData) {
     p_full_name: s("full_name") || null,
     p_phone: s("phone").replace(/[^\d+]/g, "") || null,
     p_age: Number.isInteger(age) && age >= 5 && age <= 100 ? age : null,
-    p_favourite_styles: formData.getAll("styles").map(String).filter((x) => STYLES.includes(x)),
+    p_favourite_styles: [],
   });
   revalidatePath("/me");
   redirect("/me?saved=1");
@@ -63,7 +62,7 @@ async function deleteAccount(formData: FormData) {
 
 const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the cueD team." };
 
-type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; style: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
+type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 
 export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -72,7 +71,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const supabase = (await getSupabase())!;
   const { data } = await supabase
     .from("bookings")
-    .select("id, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, style, starts_at, duration_minutes, studio:studios(name))")
+    .select("id, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, starts_at, duration_minutes, studio:studios(name))")
     .eq("user_id", user.id)
     .in("status", ["paid", "test"])
     .order("created_at", { ascending: false });
@@ -86,7 +85,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const row = (b: MyBooking) => (
     <tr key={b.id}>
       <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
-      <td><span className="swatch" style={{ background: gradient(b.workshop.style) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
+      <td><span className="swatch" style={{ background: gradient(b.workshop.choreographer_name) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
       <td>₹{(b.amount_inr + (b.fee_inr ?? 0)).toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
     </tr>
   );
@@ -131,13 +130,6 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
           <label className="field">Phone<input id="phone" name="phone" type="tel" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
           <label className="field">Age<input id="age" name="age" type="number" min="5" max="100" defaultValue={profile?.age ?? ""} /></label>
-          <div className="field w4">Favourite styles
-            <div className="chips-wrap">
-              {STYLES.map((s) => (
-                <label key={s}><input type="checkbox" name="styles" value={s} defaultChecked={profile?.favourite_styles?.includes(s)} />{s}</label>
-              ))}
-            </div>
-          </div>
           <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
         </form>
 

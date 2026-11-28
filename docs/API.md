@@ -22,7 +22,7 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/workshops` | Upcoming workshops, soonest first. Filters: `from`, `to` (YYYY-MM-DD), `style` (comma list), `studio` (slug), `artist`, `q`, `trending=true` |
+| GET | `/workshops` | Upcoming workshops, soonest first. Filters: `from`, `to` (YYYY-MM-DD), `studio` (slug), `artist`, `q`, `trending=true` |
 | GET | `/workshops/{id}` | One workshop |
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
 | GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
@@ -30,7 +30,7 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 | POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 
-Each workshop includes the artist, song, style, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
+Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
 
 ### Booking and payment flow
 
@@ -85,7 +85,7 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | GET | `/studio/me` | Studio details, booking email, and whether payments are on |
 | PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }` |
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
-| POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `choreographer_name`, `song`, `style`, `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
+| POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
 | GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
 | POST | `/studio/password` | `{ current_password, new_password }` (8+ characters) |
@@ -102,7 +102,7 @@ Every studio endpoint is scoped to the signed-in studio. One studio can never re
 
 ```bash
 # Heels workshops in December
-curl "$BASE/workshops?style=heels&from=2026-12-01&to=2026-12-31"
+curl "$BASE/workshops?q=heels&from=2026-12-01&to=2026-12-31"
 
 # Start a booking
 curl -X POST "$BASE/bookings" -H 'content-type: application/json' \

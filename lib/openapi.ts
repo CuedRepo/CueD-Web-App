@@ -21,7 +21,6 @@ export const openapi = {
         type: "object",
         properties: {
           id: { type: "string" }, title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: ["string", "null"] },
-          style: { type: "string" },
           starts_at: { type: "string", format: "date-time" }, duration_minutes: { type: "integer" }, price_inr: { type: ["integer", "null"] },
           capacity: { type: ["integer", "null"] }, seats_filled: { type: "integer" }, interested: { type: "integer" }, trending: { type: "boolean" },
           video_url: { type: ["string", "null"], description: "Instagram post or reel" }, registration_url: { type: ["string", "null"] },
@@ -38,9 +37,9 @@ export const openapi = {
       },
       WorkshopInput: {
         type: "object",
-        required: ["title", "choreographer_name", "style", "starts_at"],
+        required: ["choreographer_name", "starts_at"],
         properties: {
-          title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: "string" }, style: { type: "string" },
+          title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: "string" },
           starts_at: { type: "string", format: "date-time", description: "Or send date (YYYY-MM-DD) + time (HH:MM, IST)" },
           duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
           registration_url: { type: "string" }, video_url: { type: "string" },
@@ -60,7 +59,7 @@ export const openapi = {
     "/workshops": {
       get: {
         summary: "Upcoming workshops",
-        parameters: ["from", "to", "style", "studio", "artist", "q", "trending"].map((name) => ({ name, in: "query", schema: { type: "string" } })),
+        parameters: ["from", "to", "studio", "artist", "q", "trending"].map((name) => ({ name, in: "query", schema: { type: "string" } })),
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Workshop" } }, count: { type: "integer" } } }) } },
       },
     },

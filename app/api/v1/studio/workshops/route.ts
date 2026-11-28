@@ -3,7 +3,7 @@ import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
 import { parseWorkshop } from "@/lib/workshop-input";
 
 export const OPTIONS = preflight;
-const FIELDS = "id, title, choreographer_name, song, style, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
+const FIELDS = "id, title, choreographer_name, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
 
 /** GET /api/v1/studio/workshops — this studio's workshops from the last week onwards, any status. */
 export async function GET(req: Request) {

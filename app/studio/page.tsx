@@ -144,7 +144,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
               {workshops.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}<span className="sub">{fmtRange(w.starts_at, w.duration_minutes)}</span></td>
-                  <td><span className="swatch" style={{ background: gradient(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
                   <td>♥ {w.interested} {w.trending && <span className="pill trend">Trending</span>}</td>
                   <td>
                     <form action={updateSpots} className="seat">

@@ -34,7 +34,6 @@ export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, styl
     title,
     studio: { slug: s.slug, name: s.name, area: s.area },
     choreographer_name: choreo,
-    style,
     starts_at,
     duration_minutes: mins,
     price_inr: price,

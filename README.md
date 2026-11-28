@@ -2,7 +2,7 @@
 
 API docs for the website and Android/iOS apps: [docs/API.md](docs/API.md)
 
-Every dance workshop in Bengaluru in one place. Dancers filter by date, style, studio and choreographer, then book on the studio's official registration page. Studios sign in to add workshops (artist, song, date, time, capacity, choreography video) and keep spots filled up to date. Listings go live straight away, and an admin can hide any that look wrong.
+Every dance workshop in Bengaluru in one place. Dancers search by song, artist and studio, then book on the studio's official registration page. Studios sign in to add workshops (artist, song, date, time, capacity, choreography video) and keep spots filled up to date. Listings go live straight away, and an admin can hide any that look wrong.
 
 ## Stack
 
@@ -84,7 +84,7 @@ update profiles set role = 'admin' where id = (select id from auth.users where e
 - **Maps:** the Studios page shows every studio on a map with directions. Studios set their own pin from the dashboard.
 
 - Workshops grouped **by week** (This week, Next week, Week of …), with the week's artists and studios summarised at the top of each week.
-- Each card shows the artist, **song**, studio, style, price, and **how full it is** (spots filled out of capacity).
+- Each card shows the artist, **song**, studio, time, price, and **how full it is** (spots filled out of capacity).
 - **Interested** button: dancers tap it without signing in; one count per device.
 - **Trending**: 10+ dancers marked interested in the last 48 hours, or 80%+ full within a week of the date. The top 5 show in a "Trending now" box.
 - **Watch choreo**: plays the artist's Instagram post or reel right on the card. Until a studio adds one, a sample video (`public/choreo-sample.mp4`) plays.

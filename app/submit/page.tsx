@@ -5,7 +5,6 @@ import { getStudios } from "@/lib/data";
 import { parseWorkshop } from "@/lib/workshop-input";
 
 export const metadata = { title: "New workshop · cueD" };
-const STYLES = ["Hip-hop", "Heels", "Contemporary", "Bollywood", "Commercial", "Popping", "Locking", "Krump", "Dancehall", "Semi-classical"];
 
 async function submitWorkshop(formData: FormData) {
   "use server";
@@ -39,10 +38,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
                 <select id="studio_id" name="studio_id" required>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             )}
+            <label className="field w2">Song<input id="song" name="song" required placeholder="Track for the choreo" /></label>
             <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" /></label>
-            <label className="field w2">Song<input id="song" name="song" placeholder="Track for the choreo" /></label>
-            <label className="field w2">Title<input id="title" name="title" required placeholder="Heels to a Bollywood remix" /></label>
-            <label className="field">Style<input id="style" name="style" required list="styles" placeholder="Heels" /></label>
             <label className="field">Date<input id="date" name="date" type="date" required /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required /></label>
             <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" step="15" defaultValue="120" /></label>
@@ -52,7 +49,6 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <label className="field w2">Booking link<input id="registration_url" name="registration_url" type="url" placeholder="https://" /></label>
             <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" /></label>
             <div className="row w4"><button className="btn" type="submit">Publish</button><Link className="btn ghost" href="/studio">Cancel</Link></div>
-            <datalist id="styles">{STYLES.map((s) => <option key={s} value={s} />)}</datalist>
           </form>
         )}
       </main>

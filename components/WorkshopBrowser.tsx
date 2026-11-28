@@ -14,8 +14,8 @@ const WHEN = [
   ["month", "30 days"],
 ] as const;
 type When = (typeof WHEN)[number][0];
-type Filters = { q: string; when: When; styles: string[]; studio: string; choreo: string };
-const EMPTY: Filters = { q: "", when: "all", styles: [], studio: "", choreo: "" };
+type Filters = { q: string; when: When; studio: string; choreo: string };
+const EMPTY: Filters = { q: "", when: "all", studio: "", choreo: "" };
 
 /** True if the day falls in this weekend (Fri–Sun), or the coming one on a weekday. */
 function inThisWeekend(day: string) {
@@ -32,7 +32,6 @@ function readUrl(): Filters {
   return {
     q: p.get("q") ?? "",
     when: WHEN.some(([v]) => v === when) ? when : "all",
-    styles: p.get("style") ? p.get("style")!.split(",") : [],
     studio: p.get("studio") ?? "",
     choreo: p.get("artist") ?? "",
   };
@@ -45,7 +44,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     const p = new URLSearchParams();
     if (f.q) p.set("q", f.q);
     if (f.when !== "all") p.set("when", f.when);
-    if (f.styles.length) p.set("style", f.styles.join(","));
     if (f.studio && !lockStudio) p.set("studio", f.studio);
     if (f.choreo) p.set("artist", f.choreo);
     const qs = p.toString();
@@ -53,7 +51,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
   }, [f, lockStudio]);
 
   const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
-  const filtersOn = Boolean(f.q || f.when !== "all" || f.styles.length || f.studio || f.choreo);
+  const filtersOn = Boolean(f.q || f.when !== "all" || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
     const day = istDay(w.starts_at);
@@ -61,11 +59,10 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     if (f.when === "weekend" && !inThisWeekend(day)) return false;
     if (f.when === "week" && d > 7) return false;
     if (f.when === "month" && d > 30) return false;
-    if (f.styles.length && !f.styles.includes(w.style)) return false;
     if (f.studio && w.studio.slug !== f.studio) return false;
     if (f.choreo && w.choreographer_name !== f.choreo) return false;
     if (f.q) {
-      const hay = `${w.title} ${w.choreographer_name} ${w.style} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
+      const hay = `${w.title} ${w.choreographer_name} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
       if (!f.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
     }
     return true;
@@ -88,7 +85,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
           <div className="searchrow">
             <label className="search" htmlFor="q">
               <SearchIcon />
-              <input id="q" type="search" placeholder="Search artists, styles, songs" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+              <input id="q" type="search" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
             </label>
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
@@ -125,10 +122,10 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             <div className="sechead"><h2>Trending now</h2><span>most loved this week</span></div>
             <div className="trend">
               {trending.map((w, i) => (
-                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.style) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
+                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.choreographer_name) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
                   <span className="heat">♥ {w.interested}</span>
                   <span className="rank">{i + 1}</span>
-                  <span><b>{w.choreographer_name}</b><small>{w.style} · {w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
+                  <span><b>{w.choreographer_name}</b><small>{w.song ? `♪ ${w.song} · ` : ""}{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
                 </button>
               ))}
             </div>
@@ -146,7 +143,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
                 <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"}</span>
                 <span className="faces" aria-label={`Artists: ${names.join(", ")}`}>
                   {names.slice(0, 6).map((n) => (
-                    <span key={n} className="face" title={n} style={{ background: gradient(ws.find((w) => w.choreographer_name === n)!.style) }}>{initials(n)}</span>
+                    <span key={n} className="face" title={n} style={{ background: gradient(n) }}>{initials(n)}</span>
                   ))}
                 </span>
               </div>

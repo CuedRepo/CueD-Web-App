@@ -2,7 +2,6 @@ export type WorkshopInput = {
   title: string;
   choreographer_name: string;
   song: string | null;
-  style: string;
   starts_at: string;
   duration_minutes: number;
   price_inr: number | null;
@@ -25,13 +24,15 @@ export function parseWorkshop(raw: Record<string, unknown>, partial = false): { 
   const has = (k: string) => raw[k] !== undefined;
   const need = (k: string) => !partial || has(k);
 
-  for (const k of ["title", "choreographer_name", "style"] as const) {
-    if (need(k)) {
-      if (!str(raw[k])) return { error: `${k} is required` };
-      out[k] = str(raw[k]).slice(0, 160);
-    }
+  if (need("choreographer_name")) {
+    if (!str(raw.choreographer_name)) return { error: "choreographer_name is required" };
+    out.choreographer_name = str(raw.choreographer_name).slice(0, 160);
   }
   if (has("song")) out.song = str(raw.song).slice(0, 160) || null;
+  // Title is optional now: listings lead with the song and artist.
+  if (has("title") || !partial) {
+    out.title = (str(raw.title) || out.song || `Workshop with ${out.choreographer_name ?? "guest artist"}`).slice(0, 160);
+  }
   if (has("starts_at") || has("date") || !partial) {
     const iso = has("starts_at") ? str(raw.starts_at) : `${str(raw.date)}T${str(raw.time) || "00:00"}:00+05:30`;
     const t = Date.parse(iso);

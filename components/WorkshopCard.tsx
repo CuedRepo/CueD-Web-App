@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Workshop } from "@/lib/types";
-import { dayParts, fmtHours, fmtINR, fmtRange } from "@/lib/format";
+import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
 import { gradient } from "@/lib/styles";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon, StopIcon } from "./Icons";
@@ -73,9 +73,8 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" /></div>
         )
       ) : (
-        <div className="poster" style={{ background: gradient(w.style) }}>
+        <div className="poster" style={{ background: gradient(w.choreographer_name) }}>
           <div className="ptop">
-            <span className="stylelbl">{w.style}</span>
             <span className="tags">
               {w.trending && <span className="tag hot">Trending</span>}
               {w.is_sample && <span className="tag">Sample</span>}
@@ -88,15 +87,11 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         </div>
       )}
       <div className="cbody">
-        <div>
-          <p className="artist">{w.choreographer_name}</p>
-          <p className="ttl">{w.title}</p>
-        </div>
+        {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
+        <p className="artist">{w.choreographer_name}</p>
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
-          <span>{fmtHours(w.duration_minutes)}</span>
         </div>
-        {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
         <FillBar filled={w.seats_filled} capacity={w.capacity} />
         <div className="cfoot">
           <span className="price">{fmtINR(w.price_inr)}</span>

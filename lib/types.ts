@@ -29,7 +29,6 @@ export type Workshop = {
   title: string;
   studio: Pick<Studio, "slug" | "name" | "area">;
   choreographer_name: string;
-  style: string;
   starts_at: string; // ISO
   duration_minutes: number;
   price_inr: number | null;

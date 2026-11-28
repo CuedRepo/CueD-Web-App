@@ -53,7 +53,7 @@ export default async function AdminPage() {
                 {o.studios.map((r, i) => <div className="hrow" key={r.id}><span>{i + 1}. {r.name}</span><div className="hbar"><i style={{ width: `${pct(r.revenue_inr, maxStudio)}%`, background: gradient(r.name) }} /></div><b>{inr(r.revenue_inr)}</b></div>)}
               </section>
               <section className="panel"><div className="sechead"><h2>Top artists</h2><span>by bookings</span></div>
-                {o.top_artists.length ? o.top_artists.map((a) => <div className="hrow" key={a.name}><span>{a.name}</span><span className="fine">{a.styles.join(", ")}</span><b>{a.bookings} · {inr(a.revenue_inr)}</b></div>) : <p className="fine">No paid bookings yet.</p>}
+                {o.top_artists.length ? o.top_artists.map((a) => <div className="hrow" key={a.name}><span>{a.name}</span><b>{a.bookings} · {inr(a.revenue_inr)}</b></div>) : <p className="fine">No paid bookings yet.</p>}
               </section>
             </div>
 
@@ -89,7 +89,7 @@ export default async function AdminPage() {
               {all.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}</td>
-                  <td><span className="swatch" style={{ background: gradient(w.style) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
                   <td>{w.studio.name}</td>
                   <td>{w.capacity ? `${w.seats_filled}/${w.capacity}` : "–"}</td>
                   <td>♥ {w.interested}</td>
