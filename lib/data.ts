@@ -1,0 +1,101 @@
+import { getSupabase } from "./supabase";
+import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
+import type { Booking, Studio, Workshop } from "./types";
+
+const WORKSHOP_FIELDS =
+  "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
+
+type Row = Omit<Workshop, "interested" | "trending">;
+
+/** Adds interest counts and the trending flag from the workshop_stats view. */
+async function withStats(rows: Row[]): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, interested: 0, trending: false }));
+  const { data } = await supabase
+    .from("workshop_stats")
+    .select("workshop_id, interested, trending")
+    .in("workshop_id", rows.map((r) => r.id));
+  const stats = new Map((data ?? []).map((s) => [s.workshop_id as string, s as { interested: number; trending: boolean }]));
+  return rows.map((r) => ({ ...r, interested: stats.get(r.id)?.interested ?? 0, trending: stats.get(r.id)?.trending ?? false }));
+}
+
+/** Approved workshops that haven't finished yet, soonest first. */
+export async function getUpcomingWorkshops(): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+  if (!supabase) return SAMPLE_WORKSHOPS.filter((w) => w.starts_at >= since);
+  const { data, error } = await supabase
+    .from("workshops")
+    .select(WORKSHOP_FIELDS)
+    .eq("status", "approved")
+    .gte("starts_at", since)
+    .order("starts_at");
+  if (error) throw error;
+  return withStats(data as unknown as Row[]);
+}
+
+/** Every workshop of one studio (any status), for the studio dashboard. */
+export async function getStudioWorkshops(studioId: string): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("workshops")
+    .select(WORKSHOP_FIELDS)
+    .eq("studio_id", studioId)
+    .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .order("starts_at");
+  if (error) throw error;
+  return withStats(data as unknown as Row[]);
+}
+
+export async function getStudios(): Promise<Studio[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return SAMPLE_STUDIOS;
+  const { data, error } = await supabase
+    .from("studios")
+    .select("id, slug, name, area, instagram, website, description, address, lat, lng")
+    .order("name");
+  if (error) throw error;
+  return data as Studio[];
+}
+
+export async function getStudio(slug: string): Promise<Studio | null> {
+  return (await getStudios()).find((s) => s.slug === slug) ?? null;
+}
+
+/** All workshops from the last week onwards, any status, for the admin page. */
+export async function getAllWorkshopsForAdmin(): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("workshops")
+    .select(WORKSHOP_FIELDS)
+    .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .order("starts_at");
+  if (error) throw error;
+  return withStats(data as unknown as Row[]);
+}
+
+/** Recent bookings for one studio (newest first), readable by that studio's members. */
+export async function getStudioBookings(studioId: string): Promise<Booking[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("id, name, phone, email, age, amount_inr, status, created_at, workshop:workshops!inner(title, choreographer_name, starts_at)")
+    .eq("studio_id", studioId)
+    .in("status", ["paid", "test"])
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data as unknown as Booking[];
+}
+
+/** One approved workshop by id (sample data when no database). */
+export async function getWorkshop(id: string): Promise<Workshop | null> {
+  const supabase = await getSupabase();
+  if (!supabase) return SAMPLE_WORKSHOPS.find((w) => w.id === id) ?? null;
+  const { data } = await supabase.from("workshops").select(WORKSHOP_FIELDS).eq("id", id).eq("status", "approved").maybeSingle();
+  if (!data) return null;
+  return (await withStats([data as unknown as Row]))[0];
+}

@@ -1,0 +1,25 @@
+import { getUpcomingWorkshops } from "@/lib/data";
+import { istDay } from "@/lib/format";
+import { ok, preflight } from "@/lib/api";
+
+export const OPTIONS = preflight;
+
+/**
+ * GET /api/v1/workshops — upcoming workshops, soonest first.
+ * Query: from, to (YYYY-MM-DD, Bengaluru), studio (slug), artist, q, trending=true
+ */
+export async function GET(req: Request) {
+  const p = new URL(req.url).searchParams;
+  const q = p.get("q")?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+  const list = (await getUpcomingWorkshops()).filter((w) => {
+    const day = istDay(w.starts_at);
+    if (p.get("from") && day < p.get("from")!) return false;
+    if (p.get("to") && day > p.get("to")!) return false;
+    if (p.get("studio") && w.studio.slug !== p.get("studio")) return false;
+    if (p.get("artist") && w.choreographer_name.toLowerCase() !== p.get("artist")!.toLowerCase()) return false;
+    if (p.get("trending") === "true" && !w.trending) return false;
+    const hay = `${w.title} ${w.choreographer_name} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
+    return q.every((t) => hay.includes(t));
+  });
+  return ok({ data: list, count: list.length });
+}

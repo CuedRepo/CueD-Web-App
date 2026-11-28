@@ -1,0 +1,27 @@
+import { fail, ok, preflight, readJson } from "@/lib/api";
+import { anonClient } from "@/lib/auth";
+
+export const OPTIONS = preflight;
+
+/**
+ * POST /api/v1/auth/otp  { email } or { phone, name? } — sends a 6-digit sign-in code by email or SMS.
+ * Creates a dancer account if it's new. SMS needs a phone provider set up in Supabase.
+ */
+export async function POST(req: Request) {
+  const { email, phone, name } = await readJson<{ email: string; phone: string; name: string }>(req);
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return fail(503, "not_configured", "The database isn't connected yet.");
+  const data = name?.trim() ? { full_name: name.trim().slice(0, 80) } : undefined;
+  const db = anonClient();
+  if (phone) {
+    const d = String(phone).replace(/\D/g, "");
+    const e164 = d.length === 10 ? `+91${d}` : d.length === 12 && d.startsWith("91") ? `+${d}` : "";
+    if (!e164) return fail(400, "invalid_phone", "Enter a 10-digit Indian mobile number.");
+    const { error } = await db.auth.signInWithOtp({ phone: e164, options: { data, shouldCreateUser: true } });
+    if (error) return fail(429, "otp_failed", "Couldn't send the code. Wait a minute and try again.");
+    return ok({ sent: true, channel: "sms", to: e164 });
+  }
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, "invalid_email", "Enter a valid email or phone.");
+  const { error } = await db.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { data, shouldCreateUser: true } });
+  if (error) return fail(429, "otp_failed", "Couldn't send the code. Wait a minute and try again.");
+  return ok({ sent: true, channel: "email" });
+}

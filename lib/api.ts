@@ -1,0 +1,47 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabase } from "./supabase";
+
+/** Mobile apps and other sites call the API directly, so every v1 response allows cross-origin use. */
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
+  "access-control-allow-headers": "authorization, content-type",
+  "access-control-max-age": "86400",
+};
+
+export const ok = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: CORS });
+export const fail = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message } }, { status, headers: CORS });
+export const preflight = () => new NextResponse(null, { status: 204, headers: CORS });
+
+export async function readJson<T>(req: Request): Promise<Partial<T>> {
+  return (await req.json().catch(() => ({}))) as Partial<T>;
+}
+
+/**
+ * The caller's Supabase client. Apps send `Authorization: Bearer <access_token>` (from /api/v1/auth/verify);
+ * the website uses its sign-in cookie. Row-level security then applies as that user.
+ */
+export async function clientFor(req: Request): Promise<SupabaseClient | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anon) return null;
+  const token = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (token) {
+    return createClient(url, anon, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+  }
+  return (await getSupabase()) as unknown as SupabaseClient;
+}
+
+export type StudioCaller = { db: SupabaseClient; userId: string; studioId: string };
+
+/** Resolves a signed-in studio account, or returns the error response to send. */
+export async function requireStudio(req: Request): Promise<StudioCaller | NextResponse> {
+  const db = await clientFor(req);
+  if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return fail(401, "unauthorized", "Sign in as a studio first.");
+  const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "studio" || !profile.studio_id) return fail(403, "not_a_studio", "This account isn't linked to a studio.");
+  return { db, userId: user.id, studioId: profile.studio_id as string };
+}
