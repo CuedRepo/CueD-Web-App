@@ -20,12 +20,23 @@ export const metadata = { title: "Admin · cueD" };
 async function setStatus(formData: FormData) {
   "use server";
   const { profile } = await getViewer();
-  const supabase = await getSupabase();
-  if (!supabase || profile?.role !== "admin") redirect("/");
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  // Service-role client, like the studio actions: the admin check is done above. With the signed-in
+  // client, row security could reject the update without an error, so Show/Hide did nothing.
+  const db = getAdminSupabase() ?? (await getSupabase());
+  if (!db) redirect("/admin?listing=failed#listings");
   const status = formData.get("status") === "approved" ? "approved" : "rejected";
-  await supabase.from("workshops").update({ status }).eq("id", String(formData.get("id")));
+  const { data, error } = await db.from("workshops").update({ status }).eq("id", String(formData.get("id"))).select("id");
   revalidatePath("/admin");
   revalidatePath("/");
+  if (error || !data?.length) redirect("/admin?listing=failed#listings");
+}
+
+async function signOutEverywhere() {
+  "use server";
+  const supabase = await getSupabase();
+  await supabase?.auth.signOut({ scope: "global" });
+  redirect("/login?as=admin");
 }
 
 /** Adds a studio, or saves one's details (including the private booking email and payout account). */
@@ -33,7 +44,7 @@ async function saveStudio(formData: FormData) {
   "use server";
   const { profile } = await getViewer();
   const db = getAdminSupabase();
-  if (profile?.role !== "admin") redirect("/");
+  if (profile?.role !== "admin") redirect("/login?as=admin");
   if (!db) redirect("/admin?studio=config#studios");
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   const id = s("id");
@@ -61,7 +72,7 @@ async function saveStudio(formData: FormData) {
 async function studioLogin(formData: FormData) {
   "use server";
   const { profile } = await getViewer();
-  if (profile?.role !== "admin") redirect("/");
+  if (profile?.role !== "admin") redirect("/login?as=admin");
   const r = await setStudioLogin(String(formData.get("id") ?? ""), String(formData.get("login_email") ?? ""));
   redirect(r.ok ? `/admin?login=${encodeURIComponent(r.name)}#studios` : `/admin?studio=login-${r.error}#studios`);
 }
@@ -86,6 +97,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <>
       <section className="stage"><div className="wrap hero small"><h1>Platform <span>overview</span></h1></div></section>
       <main className="wrap">
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+          <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
+          <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
+        </div>
         {!o ? <p className="err" style={{ marginTop: 20 }}>Add SUPABASE_SERVICE_ROLE_KEY to see platform numbers.</p> : (
           <>
             <div className="tiles">
@@ -199,6 +214,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span>edit, hide or show any workshop · <Link href="/submit">+ New workshop</Link></span></div>
+        {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}
         <div className="tablewrap">
           <table>
             <thead><tr><th>Date</th><th>Workshop</th><th>Studio</th><th>Filled</th><th>Interested</th><th></th></tr></thead>
@@ -213,7 +229,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>
                     <form action={setStatus} className="row">
                       <input type="hidden" name="id" value={w.id} />
-                      {w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
+                      {Date.parse(w.starts_at) < Date.now() - 3 * 3600_000
+                        ? <span className="pill off" title="Already happened. Only upcoming workshops appear on the site, even when shown.">Past</span>
+                        : w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
                       {w.status === "approved"
                         ? <button className="btn ghost" name="status" value="rejected" type="submit">Hide</button>
                         : <button className="btn" name="status" value="approved" type="submit">Show</button>}

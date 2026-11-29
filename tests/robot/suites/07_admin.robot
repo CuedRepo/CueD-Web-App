@@ -25,6 +25,8 @@ D-01c Admin reaches /admin
     Open Signed In Page    ${ADMIN_STATE}    /admin
     Get Url    contains    /admin
     Get Element Count    h1:has-text("Platform")    >    0
+    Get Element States    button:text-is("Sign out")    contains    visible
+    Get Element States    button:text-is("Sign out of all devices")    contains    visible
 
 D-02 Overview numbers show
     [Documentation]    Checks every tile shows a value. Comparing them with the database stays a manual check.
@@ -46,8 +48,9 @@ D-03 Dancer accounts show with email
     Get Text    id=dancers >> h2    ==    Dancer accounts
     ${note}=    Get Text    id=dancers >> span
     Should Not Contain    ${note}    run migration 0010    Migration 0010 hasn't been run in Supabase yet
-    ${table}=    Set Variable    #dancers + .tablewrap
-    Get Text    ${table} >> thead    contains    Email
+    # A leading "#" starts a comment in Robot, so it has to be escaped.
+    ${table}=    Set Variable    \#dancers + .tablewrap
+    Get Text    ${table} >> thead    matches    (?i)email    # headers are shown in capitals by CSS
     ${rows}=    Get Element Count    ${table} >> tbody tr:has(a[href^="mailto:"])
     Should Be True    ${rows} >= 1    No dancer account shows an email
 
