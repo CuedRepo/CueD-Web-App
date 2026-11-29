@@ -5,9 +5,9 @@
   --accent: #FF4D2E; --accent-ink: #FFFFFF; --violet: #6C3BFF;
   --ok: #0E8A5F; --ok-bg: #DCF5EA; --warm: #C77700; --hot: #E5372A;
   --sample: #8A5A00; --sample-bg: #FFF1CC;
-  --f-display: var(--font-display), "Segoe UI", system-ui, sans-serif;
-  --f-body: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: var(--font-mono), ui-monospace, Menlo, monospace;
+  --f-display: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

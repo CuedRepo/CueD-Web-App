@@ -2,7 +2,7 @@ import { getSupabase } from "./supabase";
 import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
 import type { Booking, Studio, Workshop } from "./types";
 
-const WORKSHOP_FIELDS =
+export const WORKSHOP_FIELDS =
   "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
 
 type Row = Omit<Workshop, "interested" | "trending">;
