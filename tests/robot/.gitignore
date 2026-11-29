@@ -1,0 +1,4 @@
+# Saved sign-in sessions: these are live logins, never commit them
+.auth/
+results/
+.venv/
