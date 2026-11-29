@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
 import { gradient, initials } from "@/lib/styles";
+import { normalizePolicy } from "@/lib/policy";
+import { PolicyEditor } from "@/components/PolicyEditor";
 import { anonClient, passwordProblem, PASSWORD_HINT, PW_MESSAGES, studioAuthPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +30,19 @@ async function updateProfile(formData: FormData) {
   revalidatePath("/studio");
   revalidatePath("/studios");
   redirect("/studio?saved=1");
+}
+
+async function savePolicy(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { profile } = await getViewer();
+  if (!supabase || profile?.role !== "studio" || !profile.studio_id) redirect("/login?next=/studio");
+  const p = normalizePolicy(formData.get("refund_policy_preset"), formData.get("refund_policy"));
+  const { error } = await supabase.rpc("update_my_studio_policy", { p_preset: p.refund_policy_preset, p_text: p.refund_policy });
+  revalidatePath("/studio");
+  revalidatePath("/studios", "layout");
+  revalidatePath("/");
+  redirect(error ? "/studio?policy=err#policy" : "/studio?policy=1#policy");
 }
 
 async function changePassword(formData: FormData) {
@@ -94,6 +109,15 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           <label className="field w2">Map pin<input id="location" name="location" defaultValue={studio?.lat != null ? `${studio.lat}, ${studio.lng}` : ""} placeholder="Paste a Google Maps link or 12.93, 77.62" /></label>
           <label className="field w2">Email for new bookings<input id="notify_email" name="notify_email" type="email" defaultValue={extra.notify_email ?? ""} /></label>
           <div className="row w4"><button className="btn" type="submit">Save details</button></div>
+        </form>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="policy"><h2>Refund policy</h2>
+          {sp.policy === "1" && <span className="ok">Policy saved</span>}
+          {sp.policy === "err" && <span className="err" role="alert">Couldn&apos;t save the policy. Try again.</span>}</div>
+        <form action={savePolicy} className="panel grid" style={{ marginTop: 0 }}>
+          <PolicyEditor idPrefix="policy" preset={studio?.refund_policy_preset} text={studio?.refund_policy} />
+          <p className="fine w4">Refunds are handled by you and cueD outside the app for now. Bookings keep the policy the dancer agreed to, even if you change it later.</p>
+          <div className="row w4"><button className="btn" type="submit">Save policy</button></div>
         </form>
 
         <div className="sechead" style={{ marginTop: 28 }} id="account"><h2>Account &amp; security</h2><span>signed in as {name}</span></div>

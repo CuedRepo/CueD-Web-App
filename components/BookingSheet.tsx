@@ -5,6 +5,8 @@ import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
 import { convenienceFee } from "@/lib/fees";
+import { policyText } from "@/lib/policy";
+import { PolicyText } from "./PolicyText";
 
 type Step = "form" | "test-pay" | "working" | "done" | "error";
 type StartResponse = {
@@ -43,6 +45,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [msg, setMsg] = useState("");
   const [booking, setBooking] = useState<StartResponse | null>(null);
   const [name, setName] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const d = dayParts(w.starts_at);
   const fee = convenienceFee(w.price_inr);
   const total = (w.price_inr ?? 0) + fee;
@@ -72,7 +75,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
     const res = await fetch("/api/v1/bookings", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ workshop_id: w.id, name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"), age: Number(fd.get("age")) }),
+      body: JSON.stringify({ workshop_id: w.id, name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"), age: Number(fd.get("age")), accept_policy: agreed }),
     });
     const data = (await res.json().catch(() => ({}))) as StartResponse;
     if (!res.ok || data.error) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
@@ -152,7 +155,12 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
                 <div className="tot"><dt>Total</dt><dd>{fmtINR(total)}</dd></div>
               </dl>
             )}
-            <button className="btn big" type="submit">Secure your spot · {fmtINR(fee > 0 ? total : w.price_inr)}</button>
+            <PolicyText studio={w.studio.name} text={policyText(w.studio)} />
+            <label className="agree">
+              <input type="checkbox" name="accept_policy" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
+            </label>
+            <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(fee > 0 ? total : w.price_inr)}</button>
             <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
               {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>sign in</a> to save it to your profile.</>}
             </p>

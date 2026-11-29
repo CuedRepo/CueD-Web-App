@@ -35,6 +35,24 @@ S-05 Change password
     [Tags]    pending    writes
     Pending    Changes the studio's real password. Run by hand.
 
+S-07 Refund policy settings with live preview
+    [Documentation]    Only changes the picker on screen to check the preview. Nothing is saved.
+    [Tags]    policy
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/studio
+    Wait For Page
+    Get Text    id=policy    contains    Refund policy
+    Select Options By    id=policy-preset    value    24h_full
+    Get Text    form:has(#policy-preset) .policy p    contains    24 hours before the workshop
+    Select Options By    id=policy-preset    value    custom
+    Wait For Elements State    id=policy-text    visible
+    Fill Text    id=policy-text    Robot preview text, not saved.
+    Get Text    form:has(#policy-preset) .policy p    ==    Robot preview text, not saved.
+
+S-08 Save a refund policy
+    [Tags]    pending    writes    policy
+    Pending    Changes the studio's live policy. Run by hand: pick "Full refund up to 24 hours before", save, then check a booking sheet shows that text.
+
 S-06 Studio stays signed in, then signs out
     [Documentation]    Sign out ends every session of this studio login, so it only runs with "run.bat signout".
     [Tags]    signout

@@ -10,6 +10,9 @@ export type Studio = {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  /** no_refunds | 24h_full | 48h_full | custom, or null for the cueD default. Use policyText() from lib/policy.ts. */
+  refund_policy_preset?: string | null;
+  refund_policy?: string | null;
 };
 
 export type Booking = {
@@ -27,7 +30,7 @@ export type Booking = {
 export type Workshop = {
   id: string;
   title: string;
-  studio: Pick<Studio, "slug" | "name" | "area">;
+  studio: Pick<Studio, "slug" | "name" | "area" | "refund_policy_preset" | "refund_policy">;
   choreographer_name: string;
   starts_at: string; // ISO
   duration_minutes: number;

@@ -13,6 +13,7 @@ const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
 export const studioShare = (priceInr: number) => Math.round(priceInr * (1 - FEE_PERCENT / 100) * 100) / 100;
 import { notifyStudioOfBooking } from "./notify";
 import { convenienceFee } from "./fees";
+import { policyText } from "./policy";
 
 export type StartResult =
   | { ok: false; status: number; code: string; message: string }
@@ -29,8 +30,11 @@ export type StartResult =
 
 const bad = (status: number, code: string, message: string) => ({ ok: false as const, status, code, message });
 
-/** Holds a pending booking and, when payments are on, a Razorpay order routed to the studio. */
-export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null; source?: "web" | "android" | "ios" }): Promise<StartResult> {
+/**
+ * Holds a pending booking. `acceptPolicy` says the dancer ticked "I agree" to the studio's refund policy;
+ * the API route decides whether a missing tick is allowed (old app builds). The policy text is stored on the booking.
+ */
+export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null; source?: "web" | "android" | "ios"; acceptPolicy?: boolean }): Promise<StartResult> {
   const name = input.name?.trim() ?? "";
   const age = Number(input.age);
   const phone = (input.phone ?? "").replace(/[^\d+]/g, "");
@@ -45,12 +49,12 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
 
   const { data } = await db
     .from("workshops")
-    .select("id, title, choreographer_name, price_inr, capacity, seats_filled, status, starts_at, studio:studios(id, name, payout_account_id)")
+    .select("id, title, choreographer_name, price_inr, capacity, seats_filled, status, starts_at, studio:studios(id, name, payout_account_id, refund_policy_preset, refund_policy)")
     .eq("id", input.workshopId)
     .maybeSingle();
   const w = data as unknown as {
     id: string; title: string; choreographer_name: string; price_inr: number | null; capacity: number | null;
-    seats_filled: number; status: string; starts_at: string; studio: { id: string; name: string; payout_account_id: string | null };
+    seats_filled: number; status: string; starts_at: string; studio: { id: string; name: string; payout_account_id: string | null; refund_policy_preset: string | null; refund_policy: string | null };
   } | null;
   if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't open for booking.");
   if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
@@ -64,7 +68,9 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   if (amount > 0 && !canPay && !testBookingsAllowed) return bad(409, "booking_not_open", "Online booking for this studio opens soon. Tap Interested to hear first.");
   const { data: booking, error } = await db
     .from("bookings")
-    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, fee_inr: fee, provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
+    .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, fee_inr: fee,
+      policy_text: policyText(w.studio), policy_accepted_at: input.acceptPolicy ? new Date().toISOString() : null,
+      provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
     .select("id")
     .single();
   if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Please try again.");

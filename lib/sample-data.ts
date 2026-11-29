@@ -3,7 +3,7 @@
 import type { Studio, Workshop } from "./types";
 
 export const SAMPLE_STUDIOS: Studio[] = [
-  { id: "s1", slug: "vins-dance-co", name: "Vins Dance Co", area: "Koramangala", instagram: null, website: "https://tribe.best/p/vinsdanceco/regular-dance-classes", description: "Regular weekend workshops with local and visiting choreographers.", address: "Koramangala, Bengaluru", lat: 12.9352, lng: 77.6245 },
+  { id: "s1", slug: "vins-dance-co", name: "Vins Dance Co", area: "Koramangala", instagram: null, website: "https://tribe.best/p/vinsdanceco/regular-dance-classes", description: "Regular weekend workshops with local and visiting choreographers.", address: "Koramangala, Bengaluru", lat: 12.9352, lng: 77.6245, refund_policy_preset: "24h_full", refund_policy: null },
   { id: "s2", slug: "dna", name: "DNA", area: null, instagram: null, website: null, description: null, address: null, lat: null, lng: null },
   { id: "s3", slug: "dance-in", name: "Dance-In", area: null, instagram: null, website: null, description: null, address: null, lat: null, lng: null },
   { id: "s4", slug: "rtribe", name: "Rtribe", area: "Koramangala", instagram: null, website: null, description: null, address: "Koramangala, Bengaluru", lat: 12.9279, lng: 77.6271 },
@@ -32,7 +32,7 @@ export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, styl
   return {
     id: `sample-${i}`,
     title,
-    studio: { slug: s.slug, name: s.name, area: s.area },
+    studio: { slug: s.slug, name: s.name, area: s.area, refund_policy_preset: s.refund_policy_preset ?? null, refund_policy: s.refund_policy ?? null },
     choreographer_name: choreo,
     starts_at,
     duration_minutes: mins,

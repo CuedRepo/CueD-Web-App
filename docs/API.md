@@ -27,10 +27,26 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
 | GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
 | GET | `/studios/{slug}` | One studio and its upcoming workshops |
-| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
+| POST | `/bookings` | `{ workshop_id, name, phone, email, age, accept_policy: true }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 
-Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
+Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio (`slug`, `name`, `area`, `refund_policy_preset`, `refund_policy`).
+
+### Refund policy
+
+Every studio has a refund policy. Before payment, show it and a required tick: "I agree to {studio}'s refund policy and cueD's terms." Work out the text from the studio's `refund_policy_preset`:
+
+| `refund_policy_preset` | Text to show |
+| --- | --- |
+| `no_refunds` | Bookings can't be refunded or transferred once confirmed. |
+| `24h_full` | Cancel at least 24 hours before the workshop for a full refund of the workshop price. No refunds after that or for no-shows. |
+| `48h_full` | Same, with 48 hours. |
+| `custom` | The studio's own `refund_policy` text (if empty, use the default below). |
+| `null` | cueD default: Bookings can't be refunded or transferred once confirmed. The convenience fee isn't refundable. |
+
+`POST /bookings` needs `accept_policy: true`, otherwise `400 policy_not_accepted`. Older Android/iOS builds that don't send the field at all (with `X-Client-Platform: android` or `ios`) are still accepted for now; this will become required after the next app release. The exact policy text is saved on the booking with the time the dancer agreed.
+
+Refunds are handled by the studio and cueD outside the app. There is no refund endpoint.
 
 ### Booking and payment flow
 
@@ -82,8 +98,8 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/studio/me` | Studio details, booking email, and whether payments are on |
-| PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }` |
+| GET | `/studio/me` | Studio details, booking email, whether payments are on, the refund policy (`refund_policy_preset`, `refund_policy`) and `refund_policy_text` (what dancers see) |
+| PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }`. Optional `{ refund_policy_preset, refund_policy }` (`no_refunds`, `24h_full`, `48h_full`, `custom` with up to 1,500 characters of text, or `null` for the cueD default). A body with only the policy fields leaves the other details unchanged. |
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |

@@ -24,7 +24,8 @@ export const openapi = {
           starts_at: { type: "string", format: "date-time" }, duration_minutes: { type: "integer" }, price_inr: { type: ["integer", "null"] },
           capacity: { type: ["integer", "null"] }, seats_filled: { type: "integer" }, interested: { type: "integer" }, trending: { type: "boolean" },
           video_url: { type: ["string", "null"], description: "Instagram post or reel" }, registration_url: { type: ["string", "null"] },
-          is_sample: { type: "boolean" }, studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] } } },
+          is_sample: { type: "boolean" },
+          studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"] } } },
         },
       },
       Studio: {
@@ -33,8 +34,10 @@ export const openapi = {
           id: { type: "string" }, slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, address: { type: ["string", "null"] },
           lat: { type: ["number", "null"] }, lng: { type: ["number", "null"] }, instagram: { type: ["string", "null"] }, website: { type: ["string", "null"] },
           directions_url: { type: "string" }, upcoming_count: { type: "integer" },
+          refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"], maxLength: 1500, description: "Only used when the preset is custom" },
         },
       },
+      PolicyPreset: { enum: ["no_refunds", "24h_full", "48h_full", "custom", null], description: "Refund policy preset; null means the cueD default. See docs/API.md for the wording." },
       WorkshopInput: {
         type: "object",
         required: ["choreographer_name", "starts_at"],
@@ -79,8 +82,8 @@ export const openapi = {
     "/bookings": {
       post: {
         summary: "Start a booking (no sign-in)",
-        description: "mode=razorpay: open Razorpay Checkout (web) or the Razorpay Android/iOS SDK with the returned options, then call /bookings/{id}/confirm. mode=test or free: call confirm with {}.",
-        requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" } } }),
+        description: "Show the studio's refund policy first; accept_policy must be true (400 policy_not_accepted otherwise; older Android/iOS builds that omit it are still accepted for now). mode=razorpay: open Razorpay Checkout (web) or the Razorpay Android/iOS SDK with the returned options, then call /bookings/{id}/confirm. mode=test or free: call confirm with {}.",
+        requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age", "accept_policy"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" }, accept_policy: { const: true, description: "The dancer ticked I agree to the studio's refund policy" } } }),
         responses: {
           201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"], description: "workshop price" }, fee_inr: { type: ["integer", "null"], description: "convenience fee paid by the dancer" }, total_inr: { type: ["integer", "null"], description: "what the dancer pays" }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
           400: err, 403: err, 404: err, 409: err,
@@ -124,7 +127,7 @@ export const openapi = {
     "/auth/refresh": { post: { summary: "Refresh tokens", requestBody: json({ type: "object", required: ["refresh_token"], properties: { refresh_token: { type: "string" } } }), responses: { 200: { description: "OK" }, 401: err } } },
     "/studio/me": {
       get: { summary: "Signed-in studio's details", security: auth, responses: { 200: { description: "OK" }, 401: err, 403: err } },
-      patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" } } }), responses: { 200: { description: "Saved" }, 401: err } },
+      patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: "string", maxLength: 1500 } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
     },
     "/studio/workshops": {
       get: { summary: "This studio's workshops", security: auth, responses: { 200: { description: "OK" }, 401: err } },

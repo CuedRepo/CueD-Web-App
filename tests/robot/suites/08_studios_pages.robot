@@ -44,3 +44,13 @@ P-03 Unknown studio shows not found
     ${status}=    Go To    ${BASE_URL}/studios/does-not-exist
     Should Be Equal As Integers    ${status}    404
     Get Text    body    contains    could not be found
+
+P-04 Studio page shows its refund policy
+    [Tags]    policy
+    Open Guest Page    /studios
+    Click    .scard >> nth=0 >> a:has(b)
+    Wait For Condition    Url    contains    /studios/
+    Wait For Page
+    Click    .policysect summary
+    ${text}=    Get Text    .policysect .policy p
+    Should Not Be Empty    ${text}    Every studio page should show a refund policy (the cueD default if the studio set none)

@@ -16,6 +16,7 @@ B-01 Sample listing booking
     Fill Text    dialog.sheet input[name="age"]    ${T_AGE}
     Fill Text    dialog.sheet input[name="phone"]    ${T_PHONE}
     Fill Text    dialog.sheet input[name="email"]    ${T_EMAIL}
+    Check Checkbox    dialog.sheet input[name="accept_policy"]
     Click    dialog.sheet button[type="submit"]
     Get Text    dialog.sheet .done h3    contains    You're in
     Get Text    dialog.sheet .done p    ==    Sample listing: nothing was booked or charged.
@@ -103,6 +104,29 @@ B-05 Signed-in details fill in
     ${name}=    Get Property    dialog.sheet input[name="name"]    value
     Log    Name filled in: ${name}
     Click    dialog.sheet .sheet-x
+
+B-09 Refund policy must be ticked before paying
+    [Tags]    guest    policy
+    Open Guest Page    /
+    Open Booking Sheet On Sample
+    Get Text    dialog.sheet .policy b    contains    refund policy
+    ${text}=    Get Text    dialog.sheet .policy p
+    Should Not Be Empty    ${text}    The studio's refund policy should be shown above the pay button
+    Get Text    dialog.sheet label.agree    contains    I agree to
+    Get Element States    dialog.sheet button[type="submit"]    contains    disabled
+    Check Checkbox    dialog.sheet input[name="accept_policy"]
+    Get Element States    dialog.sheet button[type="submit"]    contains    enabled
+    Uncheck Checkbox    dialog.sheet input[name="accept_policy"]
+    Get Element States    dialog.sheet button[type="submit"]    contains    disabled
+    Click    dialog.sheet .sheet-x
+
+B-10 The API refuses a booking without the policy tick
+    [Documentation]    Refused before anything is saved, so this is safe on the live site.
+    [Tags]    guest    policy
+    Open Guest Page    /
+    ${r}=    Evaluate JavaScript    ${None}
+    ...    async () => { const r = await fetch('/api/v1/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workshop_id: 'sample-check', name: 'Robot Test', phone: '9876543210', email: 'robot@example.com', age: 22 }) }); const j = await r.json(); return r.status + ' ' + (j.error ? j.error.code : ''); }
+    Should Be Equal    ${r}    400 policy_not_accepted
 
 B-06 Real workshop before payments are on
     [Tags]    pending
