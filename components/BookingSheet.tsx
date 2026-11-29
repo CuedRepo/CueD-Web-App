@@ -135,7 +135,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
             )}
             <button className="btn big" type="submit">Secure your spot · {fmtINR(fee > 0 ? total : w.price_inr)}</button>
             <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
-              {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : window.location.pathname)}`}>sign in</a> to save it to your profile.</>}
+              {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>sign in</a> to save it to your profile.</>}
             </p>
           </form>
         )}

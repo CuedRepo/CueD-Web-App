@@ -308,3 +308,18 @@ details summary { list-style: none; }
 @keyframes wm-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wordmark .caret { display: none; } }
 @media (max-width: 560px) { .logo { font-size: 19px; } }
+
+/* Card button when the studio isn't taking online bookings yet. */
+.book.soon { background: var(--chip); color: var(--muted); cursor: help; font-size: 12.5px; }
+/* Clear button inside the search box. */
+.search .clear { flex: none; border: 0; background: rgba(255,255,255,.16); color: var(--stage-ink); width: 26px; height: 26px; border-radius: 999px; cursor: pointer; font-size: 16px; line-height: 1; }
+.search .clear:hover { background: rgba(255,255,255,.26); }
+
+/* Admin: one collapsible panel per studio. */
+.studioadmin { display: grid; gap: 10px; }
+.studioadmin summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none; }
+.studioadmin summary::-webkit-details-marker { display: none; }
+.studioadmin summary::before { content: "▸"; color: var(--muted); margin-right: 4px; }
+.studioadmin details[open] > summary::before { content: "▾"; }
+.studioadmin summary > b { margin-right: auto; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

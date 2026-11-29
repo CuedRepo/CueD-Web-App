@@ -11,7 +11,8 @@ export type Overview = {
   last_14_days: { day: string; bookings: number; value_inr: number }[];
   studios: { id: string; name: string; live_workshops: number; bookings: number; revenue_inr: number; platform_earnings_inr: number; avg_fill_percent: number | null; interested: number; payouts_linked: boolean; has_login: boolean }[];
   top_artists: { name: string; bookings: number; revenue_inr: number; styles: string[] }[];
-  recent_bookings: { id: string; name: string; age: number | null; amount_inr: number; source: string; created_at: string; workshop: string; artist: string; studio: string }[];
+  /** Newest paid and test bookings (test = taken while payments are off, no money moved). */
+  recent_bookings: { id: string; name: string; age: number | null; amount_inr: number; source: string; status: string; created_at: string; workshop: string; artist: string; studio: string }[];
 };
 
 type B = { id: string; name: string; age: number | null; email: string; amount_inr: number; fee_inr: number | null; status: string; source: string | null; created_at: string; studio_id: string; workshop_id: string };
@@ -23,13 +24,15 @@ export async function getOverview(): Promise<Overview | null> {
   if (!db) return null;
   const fee = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
   const [bk, ws, st, stats, prof] = await Promise.all([
-    db.from("bookings").select("id, name, age, email, amount_inr, fee_inr, status, source, created_at, studio_id, workshop_id").eq("status", "paid").order("created_at", { ascending: false }).limit(20000),
+    db.from("bookings").select("id, name, age, email, amount_inr, fee_inr, status, source, created_at, studio_id, workshop_id").in("status", ["paid", "test"]).order("created_at", { ascending: false }).limit(20000),
     db.from("workshops").select("id, title, studio_id, choreographer_name, style, status, starts_at, capacity, seats_filled"),
     db.from("studios").select("id, name, payout_account_id, login_email"),
     db.from("workshop_stats").select("workshop_id, interested"),
     db.from("profiles").select("role, signup_source"),
   ]);
-  const bookings = (bk.data ?? []) as B[], workshops = (ws.data ?? []) as W[];
+  const allBookings = (bk.data ?? []) as B[], workshops = (ws.data ?? []) as W[];
+  // Money and counts use paid bookings only; test bookings show in the recent list, marked.
+  const bookings = allBookings.filter((b) => b.status === "paid");
   const studios = (st.data ?? []) as { id: string; name: string; payout_account_id: string | null; login_email: string | null }[];
   const interest = new Map((stats.data ?? []).map((r) => [r.workshop_id as string, Number(r.interested) || 0]));
   const profiles = (prof.data ?? []) as { role: string; signup_source: string | null }[];
@@ -88,9 +91,9 @@ export async function getOverview(): Promise<Overview | null> {
     last_14_days: days,
     studios: studioRows,
     top_artists: [...artists.entries()].sort((a, b) => b[1].bookings - a[1].bookings).slice(0, 8).map(([name, a]) => ({ name, bookings: a.bookings, revenue_inr: a.revenue_inr, styles: [...a.styles] })),
-    recent_bookings: bookings.slice(0, 10).map((b) => {
+    recent_bookings: allBookings.slice(0, 10).map((b) => {
       const w = wById.get(b.workshop_id);
-      return { id: b.id, name: b.name, age: b.age, amount_inr: b.amount_inr, source: b.source ?? "web", created_at: b.created_at, workshop: w?.title ?? "", artist: w?.choreographer_name ?? "", studio: sName.get(b.studio_id) ?? "" };
+      return { id: b.id, name: b.name, age: b.age, amount_inr: b.amount_inr, source: b.source ?? "web", status: b.status, created_at: b.created_at, workshop: w?.title ?? "", artist: w?.choreographer_name ?? "", studio: sName.get(b.studio_id) ?? "" };
     }),
   };
 }

@@ -17,13 +17,25 @@ async function updateSpots(formData: FormData) {
   if (!supabase || profile?.role !== "studio" || !profile.studio_id) redirect("/login?next=/studio");
   const filled = Math.max(0, Number(formData.get("seats_filled")) || 0);
   const capRaw = String(formData.get("capacity") ?? "").trim();
-  await supabase
+  const { error } = await supabase
     .from("workshops")
-    .update({ seats_filled: filled, capacity: capRaw === "" ? null : Math.max(1, Number(capRaw)) })
+    .update({ seats_filled: filled, capacity: capRaw === "" ? null : Math.max(1, Number(capRaw) || 1) })
     .eq("id", String(formData.get("id")))
     .eq("studio_id", profile.studio_id);
-  revalidatePath("/studio");
   revalidatePath("/");
+  redirect(error ? "/studio?err=spots#workshops" : "/studio?spots=1#workshops");
+}
+
+/** Hides a workshop from dancers, or shows it again. */
+async function setVisibility(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { profile } = await getViewer();
+  if (!supabase || profile?.role !== "studio" || !profile.studio_id) redirect("/login?next=/studio");
+  const status = formData.get("status") === "approved" ? "approved" : "rejected";
+  const { error } = await supabase.from("workshops").update({ status }).eq("id", String(formData.get("id"))).eq("studio_id", profile.studio_id);
+  revalidatePath("/");
+  redirect(error ? "/studio?err=spots#workshops" : `/studio?${status === "approved" ? "shown" : "hidden"}=1#workshops`);
 }
 
 async function updateProfile(formData: FormData) {
@@ -116,6 +128,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
         {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
         {sp.saved && <p className="ok">Studio details saved</p>}
         {sp.password && <p className="ok">Password updated</p>}
+        {sp.edited && <p className="ok">Workshop updated</p>}
 
         <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on" : "test mode · payments not set up yet"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
@@ -136,7 +149,9 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>Workshops</h2></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="workshops"><h2>Workshops</h2>
+          {sp.spots && <span className="ok">Spots saved</span>}{sp.hidden && <span className="ok">Hidden from dancers</span>}{sp.shown && <span className="ok">Live again</span>}
+          {sp.err && <span className="err" role="alert">Couldn&apos;t save that. Try again.</span>}</div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Filled / capacity</th><th></th></tr></thead>
@@ -154,7 +169,18 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
                       <button type="submit">Save</button>
                     </form>
                   </td>
-                  <td>{w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}</td>
+                  <td>
+                    <div className="row">
+                      {w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
+                      <Link className="btn ghost" href={`/submit?id=${w.id}`}>Edit</Link>
+                      <form action={setVisibility}>
+                        <input type="hidden" name="id" value={w.id} />
+                        {w.status === "approved"
+                          ? <button className="btn ghost" name="status" value="rejected" type="submit">Hide</button>
+                          : <button className="btn ghost" name="status" value="approved" type="submit">Show</button>}
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {workshops.length === 0 && <tr><td colSpan={5} className="sub">No workshops yet.</td></tr>}
