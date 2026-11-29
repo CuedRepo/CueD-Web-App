@@ -4,11 +4,12 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getAllWorkshopsForAdmin } from "@/lib/data";
 import { fmtDay, istDay } from "@/lib/format";
 import { gradient } from "@/lib/styles";
-import { getOverview } from "@/lib/admin-stats";
+import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
+const VIA: Record<string, string> = { google: "Google", apple: "Apple", email: "Email code", phone: "Phone code" };
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · cueD" };
@@ -27,7 +28,7 @@ async function setStatus(formData: FormData) {
 export default async function AdminPage() {
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const [all, o] = await Promise.all([getAllWorkshopsForAdmin(), getOverview()]);
+  const [all, o, dancers] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts()]);
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -80,6 +81,26 @@ export default async function AdminPage() {
             </div>
           </>
         )}
+
+        <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>Dancer accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
+        <div className="tablewrap" style={{ marginTop: 0 }}>
+          <table>
+            <thead><tr><th>Dancer</th><th>Email</th><th>Phone</th><th>Signed in with</th><th>Joined</th></tr></thead>
+            <tbody>
+              {(dancers ?? []).map((d) => (
+                <tr key={d.id}>
+                  <td><b>{d.full_name || "–"}</b>{d.signup_source && d.signup_source !== "web" ? <span className="sub">{SRC[d.signup_source]}</span> : null}</td>
+                  <td>{d.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : "–"}</td>
+                  <td>{d.phone || "–"}</td>
+                  <td>{VIA[d.auth_provider ?? ""] ?? d.auth_provider ?? "–"}</td>
+                  <td>{d.created_at ? fmtDay(istDay(d.created_at)) : "–"}</td>
+                </tr>
+              ))}
+              {dancers?.length === 0 && <tr><td colSpan={5} className="sub">No dancer accounts yet.</td></tr>}
+              {!dancers && <tr><td colSpan={5} className="sub">Run supabase/migrations/0010_profile_email.sql in the Supabase SQL editor to record and show each dancer&apos;s email.</td></tr>}
+            </tbody>
+          </table>
+        </div>
 
         <div className="sechead" style={{ marginTop: 28 }}><h2>All listings</h2><span>hide or show any workshop</span></div>
         <div className="tablewrap">

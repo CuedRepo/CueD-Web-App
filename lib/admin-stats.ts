@@ -94,3 +94,22 @@ export async function getOverview(): Promise<Overview | null> {
     }),
   };
 }
+
+export type DancerAccount = { id: string; email: string | null; full_name: string | null; phone: string | null; auth_provider: string | null; signup_source: string | null; created_at: string | null };
+
+/**
+ * Newest dancer accounts with their sign-in email (filled by migration 0010).
+ * Returns null when that migration hasn't been run yet, so the admin page can say so.
+ */
+export async function getDancerAccounts(limit = 200): Promise<DancerAccount[] | null> {
+  const db = getAdminSupabase();
+  if (!db) return null;
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, email, full_name, phone, auth_provider, signup_source, created_at")
+    .eq("role", "dancer")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) return null;
+  return data as DancerAccount[];
+}

@@ -186,7 +186,7 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
             <h2 className="formhead">Login</h2>
             <p className="fine">Username: <b>{name}</b>. Only this studio&apos;s data is visible to this login. Forgot the password? Use &quot;Forgot password&quot; on the sign-in page and a reset link goes to {user.email}.</p>
             <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
-            <Link className="btn ghost" href="/auth/signout">Sign out</Link>
+            <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
           </div>
         </div>
       </main>

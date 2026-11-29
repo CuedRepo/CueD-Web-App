@@ -103,7 +103,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           </h1>
           <div className="row">
             {profile?.role === "studio" && <Link className="btn ghost" href="/studio">Studio dashboard</Link>}
-            <Link className="btn ghost" href="/auth/signout">Sign out</Link>
+            <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
           </div>
         </div>
         <div className="tiles">
