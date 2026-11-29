@@ -6,8 +6,7 @@ import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
-import { ChatIcon, SearchIcon } from "./Icons";
-import { whatsappUrl } from "@/lib/studio-profile";
+import { SearchIcon } from "./Icons";
 
 const WHEN = [
   ["all", "Any day"],
@@ -136,15 +135,11 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               <div className="studiorow-list">
                 {studios.map((s) => {
                   const n = workshops.filter((w) => w.studio.slug === s.slug).length;
-                  const wa = whatsappUrl(s);
                   return (
-                    <span key={s.slug} className="chipgroup">
-                      <a className="studiochip" href={`/studios/${s.slug}`}>
-                        <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
-                        <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)} · ` : ""}{n} upcoming</small></span>
-                      </a>
-                      {wa && <a className="chipwa" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${s.name}`} title={`WhatsApp ${s.name}`}><ChatIcon size={16} /></a>}
-                    </span>
+                    <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
+                      <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
+                      <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)} · ` : ""}{n} upcoming</small></span>
+                    </a>
                   );
                 })}
                 <Link className="studiochip all" href="/studios">Map of all studios →</Link>

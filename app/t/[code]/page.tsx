@@ -6,6 +6,7 @@ import { getAdminSupabase } from "@/lib/admin";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { directions } from "@/lib/maps";
 import { gradient } from "@/lib/styles";
+import { PendingButton } from "@/components/PendingButton";
 import { SAMPLE_TICKET_CODE, checkInMessage, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
@@ -68,8 +69,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           <div className="ticket-body">
             {!t && <p className="testnote">Sample ticket: it isn&apos;t valid at any studio.</p>}
             {t && !confirmed && <p className="err" role="alert">This booking isn&apos;t confirmed yet, so this ticket can&apos;t be used.</p>}
-            {t?.checked_in_at && <p className="ok">Checked in at {istTime(t.checked_in_at)}</p>}
-            {msg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{msg}</p>}
+            {t?.checked_in_at && <p className="ok" role="status">{first} checked in at {istTime(t.checked_in_at)}</p>}
+            {msg && !(sp.ci === "ok" && t?.checked_in_at) && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{msg}</p>}
             <Image className="ticket-qr" src={`/t/${code}/qr.png`} alt={`QR code for ticket ${code}`} width={240} height={240} unoptimized priority />
             <p className="ticket-code" aria-label={`Ticket code ${code.split("").join(" ")}`}>{code}</p>
             <dl className="ticket-facts">
@@ -84,8 +85,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               <form action={checkIn} className="ticket-staff">
                 <input type="hidden" name="code" value={code} />
                 {t?.checked_in_at
-                  ? <><input type="hidden" name="undo" value="1" /><button className="btn ghost big" type="submit">Undo check-in</button></>
-                  : <button className="btn big" type="submit">Check in {first}</button>}
+                  ? <><input type="hidden" name="undo" value="1" /><PendingButton className="btn ghost big">Undo check-in</PendingButton></>
+                  : <PendingButton className="btn big" pendingText="Checking in…">Check in {first}</PendingButton>}
               </form>
             )}
             {t && !staff && profile?.role === "studio" && <p className="fine">You&apos;re signed in as another studio, so you can&apos;t check this ticket in.</p>}
