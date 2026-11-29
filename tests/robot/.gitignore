@@ -2,3 +2,4 @@
 .auth/
 results/
 .venv/
+playwright-log.txt

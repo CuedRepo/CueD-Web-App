@@ -8,7 +8,9 @@ import { getSupabase } from "@/lib/supabase";
  */
 export async function POST(request: NextRequest) {
   const supabase = await getSupabase();
-  await supabase?.auth.signOut();
+  // "local": only this browser. supabase-js defaults to "global", which signed the account out on every
+  // device. "Sign out of all devices" on /me and /studio is the one that should do that.
+  await supabase?.auth.signOut({ scope: "local" });
   return NextResponse.redirect(new URL("/", request.url), 303);
 }
 

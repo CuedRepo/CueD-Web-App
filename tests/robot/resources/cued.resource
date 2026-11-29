@@ -80,12 +80,26 @@ Pick Dancer Session
 Keep Session Fresh
     [Documentation]    Supabase rotates the sign-in token as pages load. Writes the new one back so the saved
     ...                session keeps working next run. Use as the teardown of signed-in tests.
+    ...                Only saves while still signed in, so a dead session never overwrites a good saved one.
     [Arguments]    ${state}
     ${ok}=    Run Keyword And Return Status    Get Url    contains    ${BASE_URL}
     IF    ${ok}
         ${tmp}=    Save Storage State
-        Copy File    ${tmp}    ${state}
+        ${json}=    Get File    ${tmp}
+        ${signed_in}=    Evaluate    re.search(r'"name":\\s*"sb-[^"]*-auth-token(\\.\\d+)?"', $json) is not None    modules=re
+        IF    ${signed_in}
+            Copy File    ${tmp}    ${state}
+        ELSE
+            Log    Not signed in any more, so ${state} was left as it was.    WARN
+        END
     END
+
+Wait For Interest Saved
+    [Documentation]    Taps the heart and waits for the server to answer, so a reload can't cut the request off.
+    [Arguments]    ${heart}
+    ${resp}=    Promise To    Wait For Response    matcher=**/interest    timeout=10s
+    Click    ${heart}
+    Wait For    ${resp}
 
 Wait For Page
     [Documentation]    Waits for the page to load and settle. Maps and reels keep the network busy, so

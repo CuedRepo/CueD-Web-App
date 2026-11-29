@@ -41,9 +41,9 @@ M-02 Open My details and navigate away, still signed in
     Wait For Page
     Get Text    nav.pills a.navcta    !=    Sign in
     Click    nav.pills a.navcta
+    # A client-side (Next.js Link) navigation has no page load to wait for, so wait for the URL itself.
+    Wait For Condition    Url    matches    /(me|admin)    timeout=10s    message=Should still be signed in after moving around
     Wait For Page
-    ${url}=    Get Url
-    Should Match Regexp    ${url}    /(me|admin)    Should still be signed in after moving around
 
 M-04 Sign out of all devices
     [Tags]    pending    manual
