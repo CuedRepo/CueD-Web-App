@@ -111,7 +111,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         <div className="dashhead">
           <h1>
             {profile?.avatar_url
-              ? <img className="avatar" src={profile.avatar_url} alt="" width={44} height={44} style={{ width: 44, height: 44 }} />
+              ? // A 44px Google/Apple profile photo: next/image would need every provider's image host configured, for no real gain.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="avatar" src={profile.avatar_url} alt="" width={44} height={44} style={{ width: 44, height: 44 }} />
               : <span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>}
             {name}
           </h1>

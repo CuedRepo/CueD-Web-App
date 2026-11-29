@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
@@ -140,7 +141,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
                     </a>
                   );
                 })}
-                <a className="studiochip all" href="/studios">Map of all studios →</a>
+                <Link className="studiochip all" href="/studios">Map of all studios →</Link>
               </div>
             </nav>
           )}

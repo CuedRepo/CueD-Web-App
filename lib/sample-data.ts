@@ -9,7 +9,7 @@ export const SAMPLE_STUDIOS: Studio[] = [
   { id: "s4", slug: "rtribe", name: "Rtribe", area: "Koramangala", instagram: null, website: null, description: null, address: "Koramangala, Bengaluru", lat: 12.9279, lng: 77.6271 },
 ];
 
-// title, studio, choreographer, style, start, minutes, price, song, capacity, filled, interested (48h)
+// title, studio, choreographer, style (unused: styles aren't shown), start, minutes, price, song, capacity, filled, interested (48h)
 const rows: [string, string, string, string, string, number, number, string, number, number, number][] = [
   ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
   ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
@@ -27,7 +27,7 @@ const rows: [string, string, string, string, string, number, number, string, num
   ["Locking fundamentals", "dna", "Rohan D.", "Locking", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
 ];
 
-export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, style, starts_at, mins, price, song, capacity, filled, interested], i) => {
+export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested], i) => {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;
   return {
     id: `sample-${i}`,
