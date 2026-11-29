@@ -92,6 +92,8 @@ button { font: inherit; color: inherit; }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+/* A playing video makes its card tall; the other cards keep their own height instead of stretching to match. */
+.cards:has(.video) > .card:not(:has(.video)) { align-self: start; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .poster { position: relative; height: 128px; color: #fff; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
 .poster::after { content: ""; position: absolute; right: -30px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; border: 24px solid rgba(255,255,255,.12); }
