@@ -6,6 +6,15 @@ import { directions } from "@/lib/maps";
 
 export const revalidate = 60;
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const studio = await getStudio((await params).slug);
+  if (!studio) return { title: "Studio not found · cueD" };
+  return {
+    title: `${studio.name} · cueD`,
+    description: `Dance workshops at ${studio.name}${studio.area ? `, ${studio.area}` : ""}, Bengaluru. See who's teaching, the songs, and how full each class is.`,
+  };
+}
+
 export default async function StudioPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const studio = await getStudio(slug);

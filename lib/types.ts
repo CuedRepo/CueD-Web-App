@@ -40,5 +40,7 @@ export type Workshop = {
   interested: number;
   trending: boolean;
   is_sample: boolean;
+  /** False when the studio can't take payments yet, so the card shows "Booking opens soon" instead of Book. */
+  booking_open?: boolean;
   status?: "pending" | "approved" | "rejected";
 };
