@@ -5,6 +5,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudioBookings, getStudioWorkshops, getStudios } from "@/lib/data";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
+import { PendingButton } from "@/components/PendingButton";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
 import { checkInMessage, istTime, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -148,8 +149,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <input type="hidden" name="w" value={ciId} />
                           <input type="hidden" name="q" value={q} />
                           {a.checked_in_at
-                            ? <><input type="hidden" name="undo" value="1" /><button className="btn ghost" type="submit">Undo</button></>
-                            : <button className="btn" type="submit">Check in</button>}
+                            ? <><input type="hidden" name="undo" value="1" /><PendingButton className="btn ghost">Undo</PendingButton></>
+                            : <PendingButton pendingText="Checking in…">Check in</PendingButton>}
                         </form>
                       </td>
                     </tr>
