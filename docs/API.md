@@ -13,7 +13,7 @@ One REST API serves the website and the Android and iOS apps.
 | --- | --- | --- |
 | Dancers (guest) | None | `/workshops`, `/studios`, `/bookings` |
 | Dancers (signed in) | Google, Apple, or an email or phone code, then `Authorization: Bearer <access_token>` | everything above, plus `/me`, `/me/bookings`. Their bookings are saved to their profile. |
-| Studios | Studio name and password (`/auth/studio`) | `/studio/*`, only for their own studio |
+| Studios | Studio name and password (`/auth/studio`) only. Code, Google and Apple sign-in return `403 studio_password_only` for studio accounts; a forgotten password is reset by email (`/auth/password-reset`). | `/studio/*`, only for their own studio |
 | Site admin | Admin email and password (website: `/login?as=admin`) on an account with the admin role | `/admin/overview` |
 
 Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings and sign-ups are then counted per app in the admin overview. Calls without it count as website.
@@ -88,7 +88,7 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
 | GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
-| POST | `/studio/password` | `{ current_password, new_password }` (8+ characters) |
+| POST | `/studio/password` | `{ current_password, new_password }`. New password: 8+ characters with a letter and a number, not a common password, not containing the studio name, and different from the current one (`400 weak_password` otherwise). |
 
 Every studio endpoint is scoped to the signed-in studio. One studio can never read or change another's data.
 

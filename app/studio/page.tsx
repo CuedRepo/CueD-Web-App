@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
 import { gradient, initials } from "@/lib/styles";
-import { anonClient, studioAuthPassword } from "@/lib/auth";
+import { anonClient, passwordProblem, PASSWORD_HINT, PW_MESSAGES, studioAuthPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My studio · cueD" };
@@ -36,8 +36,10 @@ async function changePassword(formData: FormData) {
   const { user, profile } = await getViewer();
   if (!supabase || !user?.email || profile?.role !== "studio") redirect("/login?as=studio");
   const cur = String(formData.get("current") ?? ""), a = String(formData.get("password") ?? ""), b = String(formData.get("confirm") ?? "");
-  if (a.length < 8) redirect("/studio?pw=short#account");
   if (a !== b) redirect("/studio?pw=match#account");
+  const { data: st } = await supabase.from("studios").select("name").eq("id", profile.studio_id ?? "").maybeSingle();
+  const problem = passwordProblem(a, { studioName: st?.name, current: cur });
+  if (problem) redirect(`/studio?pw=${problem}#account`);
   // Check the current password on a throwaway client so the studio's own session isn't replaced.
   const check = await anonClient().auth.signInWithPassword({ email: user.email, password: studioAuthPassword(cur) });
   if (check.error) redirect("/studio?pw=current#account");
@@ -52,7 +54,7 @@ async function signOutEverywhere() {
   redirect("/login?as=studio");
 }
 
-const PW_ERR: Record<string, string> = { short: "Use at least 8 characters for the new password.", match: "The two new passwords don't match.", current: "Your current password isn't right.", failed: "Couldn't update the password. Try again." };
+const PW_ERR: Record<string, string> = { ...PW_MESSAGES, match: "The two new passwords don't match.", current: "Your current password isn't right.", failed: "Couldn't update the password. Try again." };
 
 export default async function MyStudio({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -83,6 +85,7 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
         </div>
         {sp.saved && <p className="ok">Studio details saved</p>}
         {sp.password && <p className="ok">Password updated</p>}
+        {sp.weak && <p className="err" role="alert">Your password is easy to guess. Please change it below. <a href="#account">Change password ↓</a></p>}
         <div className="sechead" style={{ marginTop: 28 }}><h2>Studio details</h2></div>
         <form action={updateProfile} className="panel grid">
           <label className="field">Area<input id="area" name="area" defaultValue={studio?.area ?? ""} placeholder="Koramangala" /></label>
@@ -100,6 +103,7 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
             {sp.pw && <p className="err" role="alert">{PW_ERR[sp.pw] ?? PW_ERR.failed}</p>}
             <label className="field">Current password<input name="current" type="password" autoComplete="current-password" required /></label>
             <label className="field">New password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+            <p className="fine">{PASSWORD_HINT}</p>
             <label className="field">Confirm new password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>
             <div><button className="btn" type="submit">Update password</button></div>
           </form>

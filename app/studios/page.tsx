@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getViewer } from "@/lib/supabase";
 import { getStudios, getUpcomingWorkshops } from "@/lib/data";
 import { gradient, initials } from "@/lib/styles";
 import { StudioMap } from "@/components/StudioMap";
@@ -8,6 +10,9 @@ export const revalidate = 60;
 export const metadata = { title: "Studios · cueD" };
 
 export default async function StudiosPage() {
+  // Studio logins don't browse other studios; their own public page is under "My page".
+  const { profile } = await getViewer();
+  if (profile?.role === "studio" && profile.studio_id) redirect("/dashboard");
   const [studios, workshops] = await Promise.all([getStudios(), getUpcomingWorkshops()]);
   return (
     <>

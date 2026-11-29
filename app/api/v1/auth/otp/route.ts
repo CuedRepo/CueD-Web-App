@@ -1,5 +1,5 @@
 import { fail, ok, preflight, readJson } from "@/lib/api";
-import { anonClient } from "@/lib/auth";
+import { anonClient, isStudioEmail, STUDIO_ONLY_PASSWORD } from "@/lib/auth";
 
 export const OPTIONS = preflight;
 
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     return ok({ sent: true, channel: "sms", to: e164 });
   }
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, "invalid_email", "Enter a valid email or phone.");
+  if (await isStudioEmail(email)) return fail(403, "studio_password_only", STUDIO_ONLY_PASSWORD);
   const { error } = await db.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { data, shouldCreateUser: true } });
   if (error) return fail(429, "otp_failed", "Couldn't send the code. Wait a minute and try again.");
   return ok({ sent: true, channel: "email" });

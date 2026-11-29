@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getViewer } from "@/lib/supabase";
 import { getStudio, getUpcomingWorkshops } from "@/lib/data";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { StudioMap } from "@/components/StudioMap";
@@ -17,8 +18,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function StudioPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const studio = await getStudio(slug);
+  const [studio, { profile }] = await Promise.all([getStudio(slug), getViewer()]);
   if (!studio) notFound();
+  // A studio login sees only its own public page, not other studios'.
+  if (profile?.role === "studio" && profile.studio_id && profile.studio_id !== studio.id) redirect("/dashboard");
   const workshops = (await getUpcomingWorkshops()).filter((w) => w.studio.slug === slug);
   const links = [
     studio.address ?? studio.area,
