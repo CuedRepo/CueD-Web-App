@@ -122,7 +122,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
                       <li key={t.id}>
                         <span className="tav" style={photo ? { backgroundImage: `url("${photo}")` } : { background: gradient(t.name) }} aria-hidden="true">{photo ? null : initials(t.name)}</span>
                         <b>{t.name}</b>
-                        {t.instagram && <a href={`https://instagram.com/${t.instagram}`} {...ext}>@{t.instagram}</a>}
+                        {t.instagram && <a href={`https://instagram.com/${t.instagram}`} {...ext} title={`@${t.instagram}`}>@{t.instagram}</a>}
                       </li>
                     );
                   })}

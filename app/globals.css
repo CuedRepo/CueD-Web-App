@@ -237,9 +237,9 @@ a.ratechip:hover { background: rgba(255,255,255,.2); }
 .facs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .facs li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .teachers { list-style: none; margin: 0; padding: 4px 0 8px; display: flex; gap: 18px; overflow-x: auto; scrollbar-width: thin; }
-.teachers li { flex: none; width: 96px; display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 13px; }
+.teachers li { flex: none; width: 104px; display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; font-size: 13px; }
 .teachers b { font-size: 13.5px; line-height: 1.2; }
-.teachers a { color: var(--accent); font-weight: 600; font-size: 12.5px; text-decoration: none; overflow-wrap: anywhere; }
+.teachers a { display: block; max-width: 100%; color: var(--accent); font-weight: 600; font-size: 12.5px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tav { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 24px; background-size: cover; background-position: center; }
 .chipgroup { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .chipwa { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #0F7A36; color: #fff; }
