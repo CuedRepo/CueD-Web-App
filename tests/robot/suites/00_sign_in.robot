@@ -19,7 +19,7 @@ A-01/A-02 Dancer signs in with Google and the session is saved
     Wait For Manual Sign In    /me
     ...    In the browser: tap "Continue with Google" and pick a DANCER account. (Admin accounts land on /admin and this case times out.)
     Get Element States    .dashhead h1    contains    visible
-    Get Text    nav.pills a.navcta    ==    Me
+    Get Attribute    nav.pills a.navcta    aria-label    ==    My profile
     Create Directory    ${AUTH_DIR}
     ${tmp}=    Save Storage State
     Copy File    ${tmp}    ${DANCER_STATE}

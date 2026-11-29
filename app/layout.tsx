@@ -7,13 +7,29 @@ import "@fontsource-variable/jetbrains-mono";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
+import { Cursor } from "@/components/Cursor";
 import { Wordmark } from "@/components/Wordmark";
+import { gradient } from "@/lib/styles";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "cueD · Bengaluru dance workshops",
   description: "Find your main character moment. Every dance workshop in Bengaluru, week by week: artists, songs, studios, and how full each class is.",
 };
+
+/** The signed-in user's nav button: photo (or initial) and first name. */
+function ProfileChip({ name, photo }: { name: string; photo: string | null }) {
+  const first = name.trim().split(/\s+/)[0];
+  return (
+    <>
+      {photo
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img className="navava" src={photo} alt="" width={26} height={26} referrerPolicy="no-referrer" />
+        : <span className="navava" style={{ background: gradient(name) }} aria-hidden="true">{first.charAt(0).toUpperCase()}</span>}
+      <span className="navname">{first}</span>
+    </>
+  );
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { user, profile } = await getViewer();
@@ -33,13 +49,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ]} />
               <ThemeToggle />
               <NavLinks links={[
-                !user ? ["/login", "Sign in", "navcta"] : profile?.role === "admin" ? ["/admin", "Admin", "navcta"] : profile?.role === "studio" ? ["/studio", "My studio", "navcta"] : ["/me", "Me", "navcta"],
+                !user ? ["/login", "Sign in", "navcta"] : profile?.role === "admin" ? ["/admin", "Admin", "navcta"] : profile?.role === "studio" ? ["/studio", "My studio", "navcta"]
+                  : ["/me", <ProfileChip key="me" name={profile?.full_name || user.email?.split("@")[0] || "You"} photo={profile?.avatar_url ?? null} />, "navcta navme", "My profile"],
               ]} />
             </nav>
           </div>
         </header>
         {children}
         <footer className="site wrap">cueD · Bengaluru</footer>
+        <Cursor />
       </body>
     </html>
   );

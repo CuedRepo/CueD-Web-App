@@ -92,6 +92,8 @@ button { font: inherit; color: inherit; }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+/* A playing video makes its card tall; the other cards keep their own height instead of stretching to match. */
+.cards:has(.video) > .card:not(:has(.video)) { align-self: start; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .poster { position: relative; height: 128px; color: #fff; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
 .poster::after { content: ""; position: absolute; right: -30px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; border: 24px solid rgba(255,255,255,.12); }
@@ -286,6 +288,11 @@ details summary { list-style: none; }
 .pills a[aria-current="page"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent); }
 .pills a.navcta { opacity: 1; background: var(--stage-ink); color: var(--stage); padding: 8px 16px; border-radius: 999px; margin-left: 4px; }
 .pills a.navcta::after { display: none; }
+/* Signed-in user: photo or initial plus first name. */
+.pills a.navme { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; }
+.navava { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; display: inline-grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700; }
+.navname { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .pills a.navme { padding: 4px; } .navname { display: none; } }
 .themebtn { width: 36px; height: 36px; margin-left: 0; opacity: .8; }
 @media (max-width: 560px) { .pills a.hide-sm { display: none; } .logo { font-size: 21px; } .logo small { display: none; } .nav { padding-block: 14px; } }
 .pills a, .logo { white-space: nowrap; }
@@ -342,3 +349,16 @@ details summary { list-style: none; }
 /* Booking sheet scrolls inside itself on short screens; the page behind stays put. */
 .sheet { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 html:has(dialog.sheet[open]) { overflow: hidden; }
+
+/* Cursor ring (components/Cursor.tsx). The outer box follows the mouse; the inner ring changes shape. */
+.cursor-ring { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.cursor-ring[data-on] { opacity: 1; }
+.cursor-ring i { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent;
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s, border-color .18s, opacity .18s; }
+.cursor-ring[data-state="hover"] i { transform: scale(1.6); background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.cursor-ring[data-state="text"] i { transform: scale(.4); opacity: 0; }
+.cursor-ring[data-down] i { transform: scale(.75); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.cursor-ring[data-state="hover"][data-down] i { transform: scale(1.25); }
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) { .cursor-ring { display: none; } }
+/* Everything clickable shows the hand pointer, including tabs, summaries and labels of checkboxes. */
+button:not(:disabled), [role="tab"], summary, select, label:has(input[type="checkbox"], input[type="radio"]) { cursor: pointer; }

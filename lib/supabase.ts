@@ -2,6 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { User } from "@supabase/supabase-js";
 
+/** Sign in with Apple stays hidden until it's set up in Supabase (needs a paid Apple developer account). */
+export const appleSignIn = process.env.NEXT_PUBLIC_APPLE_SIGNIN === "1";
+
 export const supabaseConfigured = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 );
@@ -25,7 +28,8 @@ export async function getSupabase() {
 }
 
 export type Profile = {
-  role: "dancer" | "studio" | "admin";
+  /** "user" was called "dancer" before migration 0011; getViewer maps the old name. */
+  role: "user" | "studio" | "admin";
   studio_id: string | null;
   display_name: string | null;
   full_name: string | null;
@@ -61,6 +65,9 @@ export async function ensureProfile(user: User): Promise<boolean> {
   return !(await db.from("profiles").upsert({ id: user.id }, { onConflict: "id", ignoreDuplicates: true })).error;
 }
 
+/** Role values for ordinary accounts: "user", plus "dancer" from before migration 0011. */
+export const USER_ROLES = ["user", "dancer"];
+
 export async function getViewer() {
   const supabase = await getSupabase();
   if (!supabase) return { user: null, profile: null };
@@ -71,6 +78,7 @@ export async function getViewer() {
   if (!profile && (await ensureProfile(user))) {
     ({ data: profile } = await supabase.from("profiles").select(FIELDS).eq("id", user.id).maybeSingle());
   }
+  if (profile && (profile.role as string) === "dancer") profile = { ...profile, role: "user" }; // before migration 0011
   // ADMIN_EMAILS (comma-separated) get the site-admin role the first time they sign in.
   if (profile && profile.role !== "admin" && user.email && adminEmails().includes(user.email.toLowerCase())) {
     const { getAdminSupabase } = await import("./admin");

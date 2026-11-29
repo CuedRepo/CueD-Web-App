@@ -64,7 +64,7 @@ export async function setStudioLogin(studioId: string, rawEmail: string): Promis
   // A studio has one login: the previous login account (if any, and different) loses its studio link.
   if (studio.login_email && studio.login_email !== email) {
     const old = await findUserByEmail(studio.login_email);
-    if (old) await db.from("profiles").update({ role: "dancer", studio_id: null }).eq("id", old.id).eq("studio_id", studio.id);
+    if (old) await db.from("profiles").update({ role: "user", studio_id: null }).eq("id", old.id).eq("studio_id", studio.id);
   }
   const linked = await db.from("profiles").update({ role: "studio", studio_id: studio.id }).eq("id", user.id);
   if (linked.error) return { ok: false, error: "failed" };

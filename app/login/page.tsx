@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { adminEmails, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
+import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
 import { isSiteAdminEmail, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ const normPhone = (p: string) => {
 
 async function withProvider(formData: FormData) {
   "use server";
-  const provider = formData.get("provider") === "apple" ? "apple" : "google";
+  const provider = appleSignIn && formData.get("provider") === "apple" ? "apple" : "google";
   const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
   const supabase = await getSupabase();
   if (!supabase) redirect(back(as, { error: "config" }));
@@ -167,8 +167,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <>
       <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="google" />
         <button className="btn big google" type="submit"><GoogleIcon /> Continue with Google</button></form>
-      <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="apple" />
-        <button className="btn big google" type="submit"><AppleIcon /> Continue with Apple</button></form>
+      {appleSignIn && <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="apple" />
+        <button className="btn big google" type="submit"><AppleIcon /> Continue with Apple</button></form>}
       <div className="or"><span>or use a one-time code</span></div>
       <div className="seg small" role="tablist">
         <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
