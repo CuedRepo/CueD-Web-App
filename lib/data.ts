@@ -1,6 +1,27 @@
 import { getSupabase } from "./supabase";
 import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
 import type { Booking, Studio, Workshop } from "./types";
+import { getAdminSupabase } from "./admin";
+import { razorpayConfigured } from "./razorpay";
+import { cashfreeConfigured } from "./cashfree";
+
+/**
+ * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
+ * the payment gateway configured and the studio's payout account linked (or test bookings switched on).
+ * Mirrors the check in lib/bookings.ts so the card never offers a booking the server will refuse.
+ */
+async function withBookingOpen(list: Workshop[]): Promise<Workshop[]> {
+  const testOk = process.env.ALLOW_TEST_BOOKINGS === "true" || process.env.NODE_ENV !== "production";
+  const gateway = process.env.PAYMENT_PROVIDER === "cashfree" ? cashfreeConfigured : razorpayConfigured;
+  if (testOk) return list.map((w) => ({ ...w, booking_open: true }));
+  let linked = new Set<string>();
+  const db = gateway ? getAdminSupabase() : null;
+  if (db) {
+    const { data } = await db.from("studios").select("slug").not("payout_account_id", "is", null);
+    linked = new Set((data ?? []).map((s) => s.slug as string));
+  }
+  return list.map((w) => ({ ...w, booking_open: w.is_sample || !w.price_inr || linked.has(w.studio.slug) }));
+}
 
 export const WORKSHOP_FIELDS =
   "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
@@ -31,7 +52,7 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
     .gte("starts_at", since)
     .order("starts_at");
   if (error) throw error;
-  return withStats(data as unknown as Row[]);
+  return withBookingOpen(await withStats(data as unknown as Row[]));
 }
 
 /** Every workshop of one studio (any status), for the studio dashboard. */

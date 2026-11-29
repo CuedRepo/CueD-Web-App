@@ -14,15 +14,22 @@ async function saveProfile(formData: FormData) {
   const supabase = await getSupabase();
   if (!supabase) redirect("/login");
   const s = (k: string) => String(formData.get(k) ?? "").trim();
-  const age = Number(s("age"));
-  await supabase.rpc("update_my_profile", {
-    p_full_name: s("full_name") || null,
-    p_phone: s("phone").replace(/[^\d+]/g, "") || null,
-    p_age: Number.isInteger(age) && age >= 5 && age <= 100 ? age : null,
+  // Same rule as the booking form: a 10-digit mobile, optionally with +91.
+  const digits = s("phone").replace(/\D/g, "");
+  const phone = digits === "" ? null : digits.length === 10 ? digits : digits.length === 12 && digits.startsWith("91") ? `+${digits}` : undefined;
+  if (phone === undefined) redirect("/me?err=phone#profile");
+  if (s("full_name") && !/^\p{L}[\p{L}\p{M} .'-]{0,79}$/u.test(s("full_name"))) redirect("/me?err=name#profile");
+  const ageRaw = s("age"), age = Number(ageRaw);
+  if (ageRaw && !(Number.isInteger(age) && age >= 5 && age <= 100)) redirect("/me?err=age#profile");
+  const { error } = await supabase.rpc("update_my_profile", {
+    p_full_name: s("full_name").slice(0, 80) || null,
+    p_phone: phone,
+    p_age: ageRaw ? age : null,
     p_favourite_styles: [],
   });
+  if (error) redirect("/me?err=save#profile");
   revalidatePath("/me");
-  redirect("/me?saved=1");
+  redirect("/me?saved=1#profile");
 }
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -60,6 +67,7 @@ async function deleteAccount(formData: FormData) {
   redirect("/?deleted=1");
 }
 
+const SAVE_ERR: Record<string, string> = { name: "Use letters only for your name.", phone: "Enter a 10-digit mobile number (or leave it empty).", age: "Age must be between 5 and 100.", save: "Couldn't save your details. Please try again." };
 const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the cueD team." };
 
 type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
@@ -125,10 +133,10 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>Profile</h2>{sp.saved && <span className="ok">Saved</span>}</div>
+        <div className="sechead" style={{ marginTop: 28 }} id="profile"><h2>Profile</h2>{sp.saved && !sp.err && <span className="ok">Saved</span>}{sp.err && <span className="err" role="alert">{SAVE_ERR[sp.err] ?? SAVE_ERR.save}</span>}</div>
         <form action={saveProfile} className="panel grid">
           <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
-          <label className="field">Phone<input id="phone" name="phone" type="tel" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
+          <label className="field">Phone<input id="phone" name="phone" type="tel" inputMode="tel" placeholder="10-digit mobile" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
           <label className="field">Age<input id="age" name="age" type="number" min="5" max="100" defaultValue={profile?.age ?? ""} /></label>
           <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
         </form>

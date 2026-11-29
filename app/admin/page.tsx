@@ -5,6 +5,9 @@ import { getAllWorkshopsForAdmin } from "@/lib/data";
 import { fmtDay, istDay } from "@/lib/format";
 import { gradient } from "@/lib/styles";
 import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
+import Link from "next/link";
+import { getAdminSupabase } from "@/lib/admin";
+import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -25,10 +28,58 @@ async function setStatus(formData: FormData) {
   revalidatePath("/");
 }
 
-export default async function AdminPage() {
+/** Adds a studio, or saves one's details (including the private booking email and payout account). */
+async function saveStudio(formData: FormData) {
+  "use server";
+  const { profile } = await getViewer();
+  const db = getAdminSupabase();
+  if (profile?.role !== "admin") redirect("/");
+  if (!db) redirect("/admin?studio=config#studios");
+  const s = (k: string) => String(formData.get(k) ?? "").trim();
+  const id = s("id");
+  const name = s("name").slice(0, 80);
+  if (!name) redirect("/admin?studio=name#studios");
+  const loc = s("location") ? parseLocation(s("location")) : null;
+  if (s("location") && !loc) redirect("/admin?studio=location#studios");
+  const email = s("notify_email").toLowerCase();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect("/admin?studio=email#studios");
+  const website = s("website");
+  const fields = {
+    name, area: s("area") || null, address: s("address") || null, lat: loc?.lat ?? null, lng: loc?.lng ?? null,
+    instagram: s("instagram").replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "") || null,
+    website: /^https?:\/\/\S+$/.test(website) ? website : null,
+    notify_email: email || null, payout_account_id: s("payout_account_id") || null,
+  };
+  const { error } = id
+    ? await db.from("studios").update(fields).eq("id", id)
+    : await db.from("studios").insert({ ...fields, slug: slugify(name) || `studio-${Date.now()}`, city_id: "bengaluru" });
+  revalidatePath("/");
+  revalidatePath("/studios");
+  redirect(error ? `/admin?studio=${error.code === "23505" ? "dupe" : "failed"}#studios` : `/admin?studio=${id ? "saved" : "added"}#studios`);
+}
+
+async function studioLogin(formData: FormData) {
+  "use server";
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/");
+  const r = await setStudioLogin(String(formData.get("id") ?? ""), String(formData.get("login_email") ?? ""));
+  redirect(r.ok ? `/admin?login=${encodeURIComponent(r.name)}#studios` : `/admin?studio=login-${r.error}#studios`);
+}
+
+const STUDIO_MSG: Record<string, string> = {
+  saved: "Studio saved.", added: "Studio added. It shows on the site straight away.",
+  name: "Give the studio a name.", location: "Map pin should look like 12.9352, 77.6245, or be a Google Maps link with the pin in it.",
+  email: "That booking email doesn't look right.", dupe: "A studio with that name already exists.", failed: "Couldn't save the studio. Try again.",
+  config: "Add SUPABASE_SERVICE_ROLE_KEY in Vercel to manage studios.",
+  "login-email": "Enter a valid login email.", "login-taken": "That email already has a cueD account (dancer, admin or another studio). Use a different email.",
+  "login-failed": "Couldn't set up the login. Try again.", "login-missing": "Studio not found.", "login-config": "Add SUPABASE_SERVICE_ROLE_KEY in Vercel to create logins.",
+};
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const [all, o, dancers] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts()]);
+  const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -74,13 +125,58 @@ export default async function AdminPage() {
               <table>
                 <thead><tr><th>Dancer</th><th>Workshop</th><th>Studio</th><th>Platform</th><th>Amount</th><th>When</th></tr></thead>
                 <tbody>{o.recent_bookings.map((b) => (
-                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{inr(b.amount_inr)}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
+                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{inr(b.amount_inr)} {b.status === "test" && <span className="pill off">Test</span>}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
                 ))}
-                {o.recent_bookings.length === 0 && <tr><td colSpan={6} className="sub">No paid bookings yet.</td></tr>}</tbody>
+                {o.recent_bookings.length === 0 && <tr><td colSpan={6} className="sub">No bookings yet.</td></tr>}</tbody>
               </table>
             </div>
           </>
         )}
+
+        <div className="sechead" style={{ marginTop: 28 }} id="studios"><h2>Studio setup</h2><span>details, map pin, booking email, payouts and login</span></div>
+        {sp.studio && <p className={["saved", "added"].includes(sp.studio) ? "ok" : "err"} role="status">{STUDIO_MSG[sp.studio] ?? STUDIO_MSG.failed}</p>}
+        {sp.login && <p className="ok" role="status">Login ready. Username: <b>{sp.login}</b> · Password: <b>{sp.login}</b>. Ask the studio to change it under My studio → Account &amp; security.</p>}
+        <div className="studioadmin">
+          {studioRows.map((st) => (
+            <details key={st.id} className="panel">
+              <summary><b>{st.name}</b>
+                <span className="row">
+                  {st.lat != null ? <span className="pill live">Pin</span> : <span className="pill off">No pin</span>}
+                  {st.payout_account_id ? <span className="pill live">Payouts</span> : <span className="pill off">No payouts</span>}
+                  {st.login_email ? <span className="pill live">Login</span> : <span className="pill off">No login</span>}
+                </span>
+              </summary>
+              <form action={saveStudio} className="grid" style={{ marginTop: 12 }}>
+                <input type="hidden" name="id" value={st.id} />
+                <label className="field w2">Name<input id={`name-${st.id}`} name="name" required defaultValue={st.name} /></label>
+                <label className="field">Area<input id={`area-${st.id}`} name="area" defaultValue={st.area ?? ""} placeholder="Koramangala" /></label>
+                <label className="field">Instagram<input id={`ig-${st.id}`} name="instagram" defaultValue={st.instagram ?? ""} placeholder="@studio" /></label>
+                <label className="field w2">Address<input id={`addr-${st.id}`} name="address" defaultValue={st.address ?? ""} /></label>
+                <label className="field w2">Map pin<input id={`loc-${st.id}`} name="location" defaultValue={st.lat != null ? `${st.lat}, ${st.lng}` : ""} placeholder="Google Maps link or 12.93, 77.62" /></label>
+                <label className="field w2">Website<input id={`web-${st.id}`} name="website" type="url" defaultValue={st.website ?? ""} placeholder="https://" /></label>
+                <label className="field w2">Email for new bookings<input id={`ne-${st.id}`} name="notify_email" type="email" defaultValue={st.notify_email ?? ""} /></label>
+                <label className="field w4">Razorpay linked account ID (payouts)<input id={`pay-${st.id}`} name="payout_account_id" defaultValue={st.payout_account_id ?? ""} placeholder="acc_XXXXXXXXXXXXXX" /></label>
+                <div className="row w4"><button className="btn" type="submit">Save studio</button><Link className="btn ghost" href={`/studios/${st.slug}`}>View page</Link></div>
+              </form>
+              <form action={studioLogin} className="row" style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <input type="hidden" name="id" value={st.id} />
+                <label className="field" style={{ flex: "1 1 240px" }}>Login email (gets password-reset links)<input id={`le-${st.id}`} name="login_email" type="email" required defaultValue={st.login_email ?? ""} /></label>
+                <button className="btn ghost" type="submit">{st.login_email ? "Reset password to studio name" : "Create login"}</button>
+              </form>
+            </details>
+          ))}
+          <details className="panel">
+            <summary><b>+ Add a studio</b></summary>
+            <form action={saveStudio} className="grid" style={{ marginTop: 12 }}>
+              <label className="field w2">Name<input id="new-name" name="name" required /></label>
+              <label className="field">Area<input id="new-area" name="area" placeholder="Koramangala" /></label>
+              <label className="field">Instagram<input id="new-ig" name="instagram" placeholder="@studio" /></label>
+              <label className="field w2">Address<input id="new-addr" name="address" /></label>
+              <label className="field w2">Map pin<input id="new-loc" name="location" placeholder="Google Maps link or 12.93, 77.62" /></label>
+              <div className="row w4"><button className="btn" type="submit">Add studio</button></div>
+            </form>
+          </details>
+        </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>Dancer accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
@@ -102,7 +198,7 @@ export default async function AdminPage() {
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>All listings</h2><span>hide or show any workshop</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span>edit, hide or show any workshop · <Link href="/submit">+ New workshop</Link></span></div>
         <div className="tablewrap">
           <table>
             <thead><tr><th>Date</th><th>Workshop</th><th>Studio</th><th>Filled</th><th>Interested</th><th></th></tr></thead>
@@ -121,6 +217,7 @@ export default async function AdminPage() {
                       {w.status === "approved"
                         ? <button className="btn ghost" name="status" value="rejected" type="submit">Hide</button>
                         : <button className="btn" name="status" value="approved" type="submit">Show</button>}
+                      <Link className="btn ghost" href={`/submit?id=${w.id}`}>Edit</Link>
                     </form>
                   </td>
                 </tr>

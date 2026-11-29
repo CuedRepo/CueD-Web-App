@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
@@ -39,7 +39,15 @@ function readUrl(): Filters {
 
 export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
+  // Where the current filter came from, for the chip above the results ("Trending: Meera K.").
+  const [via, setVia] = useState<"trending" | null>(null);
   useEffect(() => setF(readUrl()), []);
+  const clearAll = () => { setF(EMPTY); setVia(null); };
+  /** Enter or the Search button: close the keyboard and bring the results into view. */
+  const showResults = () => {
+    (document.getElementById("q") as HTMLInputElement | null)?.blur();
+    requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   useEffect(() => {
     const p = new URLSearchParams();
     if (f.q) p.set("q", f.q);
@@ -50,7 +58,25 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }, [f, lockStudio]);
 
-  const artists = useMemo(() => [...new Set(workshops.map((w) => w.choreographer_name))].sort(), [workshops]);
+  // Tapping the logo or "Workshops" while already here clears the search (the page doesn't remount).
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a");
+      if (!a || a.target === "_blank") return;
+      const u = new URL(a.href, window.location.href);
+      if (u.origin === window.location.origin && u.pathname === window.location.pathname && !u.search) { setF(EMPTY); setVia(null); }
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+  // Hearts tapped on cards update the Trending row too.
+  const [liveCounts, setLiveCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const on = (e: Event) => { const { id, count } = (e as CustomEvent<{ id: string; count: number }>).detail; setLiveCounts((m) => ({ ...m, [id]: count })); };
+    window.addEventListener("cued:interest", on);
+    return () => window.removeEventListener("cued:interest", on);
+  }, []);
+
   const filtersOn = Boolean(f.q || f.when !== "all" || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
@@ -75,7 +101,11 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
   }
   const thisWeek = weekStart(istDay(new Date()));
   const trending = workshops.filter((w) => w.trending).sort((a, b) => b.interested - a.interested).slice(0, 5);
-  const weekendCount = workshops.filter((w) => inThisWeekend(istDay(w.starts_at))).length;
+  // The stats row describes what's on screen: everything, or just the search results.
+  const shown = filtersOn ? list : workshops;
+  const artists = [...new Set(shown.map((w) => w.choreographer_name))];
+  const studioCount = new Set(shown.map((w) => w.studio.slug)).size;
+  const weekendCount = shown.filter((w) => inThisWeekend(istDay(w.starts_at))).length;
 
   return (
     <>
@@ -83,16 +113,18 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
         <div className="wrap hero">
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
-            <label className="search" htmlFor="q">
+            <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
               <SearchIcon />
-              <input id="q" type="search" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-            </label>
+              <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
+              {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
+              <button type="submit" className="go">Search</button>
+            </form>
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
-          <div className="stats">
-            <div><b>{workshops.length}</b>workshops</div>
-            <div><b>{artists.length}</b>artists</div>
-            {!lockStudio && <div><b>{studios.length}</b>studios</div>}
+          <div className="stats" aria-live="polite">
+            <div><b>{shown.length}</b>workshop{shown.length === 1 ? "" : "s"}{filtersOn ? " found" : ""}</div>
+            <div><b>{artists.length}</b>artist{artists.length === 1 ? "" : "s"}</div>
+            {!lockStudio && <div><b>{filtersOn ? studioCount : studios.length}</b>studio{(filtersOn ? studioCount : studios.length) === 1 ? "" : "s"}</div>}
             <div><b>{weekendCount}</b>this weekend</div>
           </div>
           {!lockStudio && studios.length > 0 && (
@@ -115,23 +147,37 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
         </div>
       </section>
 
-      <main className="wrap">
+      <main className="wrap" id="results">
         {top}
         {!filtersOn && trending.length > 0 && (
           <section className="sect" aria-label="Trending">
-            <div className="sechead"><h2>Trending now</h2><span>most loved this week</span></div>
+            <div className="sechead"><h2>Trending now</h2><span>hot this week</span></div>
             <div className="trend">
-              {trending.map((w, i) => (
-                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.choreographer_name) }} onClick={() => setF({ ...EMPTY, choreo: w.choreographer_name })}>
-                  <span className="heat">♥ {w.interested}</span>
+              {trending.map((w, i) => {
+                const hearts = liveCounts[w.id] ?? w.interested;
+                const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
+                return (
+                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.choreographer_name) }}
+                  onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
+                  <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
                   <span><b>{w.choreographer_name}</b><small>{w.song ? `♪ ${w.song} · ` : ""}{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
-        {list.length === 0 && <div className="empty">Nothing matches yet. Try fewer filters.</div>}
+        {filtersOn && (
+          <div className="filterbar" role="status">
+            <span className="filterchip">
+              {via === "trending" ? "Trending: " : "Search: "}<b>{f.q || f.choreo || "filtered"}</b>
+              <button type="button" onClick={() => { clearAll(); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Clear filter and show all workshops">×</button>
+            </span>
+            <span className="fine">{list.length} workshop{list.length === 1 ? "" : "s"}</span>
+          </div>
+        )}
+        {list.length === 0 && <div className="empty">Nothing matches yet. Try another song, artist or studio.</div>}
         {[...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
           const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : `Week of ${fmtShort(wk)}`;

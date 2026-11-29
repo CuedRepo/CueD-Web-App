@@ -35,9 +35,10 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   const age = Number(input.age);
   const phone = (input.phone ?? "").replace(/[^\d+]/g, "");
   const email = input.email?.trim().toLowerCase() ?? "";
-  if (!input.workshopId || !name || phone.length < 10 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+  if (!input.workshopId || !name || phone.length < 10 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) {
     return bad(400, "invalid_details", "Please enter your name, a 10-digit phone number and a valid email.");
   }
+  if (!/^\p{L}[\p{L}\p{M} .'-]{0,79}$/u.test(name)) return bad(400, "invalid_name", "Please enter your name using letters only.");
   if (!Number.isInteger(age) || age < 5 || age > 100) return bad(400, "invalid_age", "Please enter your age (5–100).");
   const db = getAdminSupabase();
   if (!db) return { ok: true, mode: "preview" };

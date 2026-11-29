@@ -44,21 +44,62 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const [booking, setBooking] = useState(false);
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(w.interested);
-  useEffect(() => setLiked(readLiked().includes(w.id)), [w.id]);
+  const [started, setStarted] = useState(false);
+  // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
+  const localOnly = !/^[0-9a-f-]{36}$/i.test(w.id);
+  const [filled, setFilled] = useState(w.seats_filled);
+  useEffect(() => {
+    const mine = readLiked().includes(w.id);
+    setLiked(mine);
+    if (localOnly && mine) setCount(w.interested + 1); // keep this device's heart in the count after a reload
+    setStarted(Date.parse(w.starts_at) <= Date.now());
+    // Back from "sign in" in the booking sheet: reopen it (see BookingSheet).
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("book") === w.id) {
+      setBooking(true);
+      p.delete("book");
+      const qs = p.toString();
+      window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+    }
+  }, [w.id, w.starts_at, w.interested, localOnly]);
+  // Only one reel plays at a time: opening one closes the rest.
+  useEffect(() => {
+    const onPlay = (e: Event) => { if ((e as CustomEvent<string>).detail !== w.id) setShowVideo(false); };
+    window.addEventListener("cued:play", onPlay);
+    return () => window.removeEventListener("cued:play", onPlay);
+  }, [w.id]);
   const d = dayParts(w.starts_at);
-  const full = w.capacity != null && w.seats_filled >= w.capacity;
+  const full = w.capacity != null && filled >= w.capacity;
+
+  function toggleVideo() {
+    setShowVideo((v) => {
+      if (!v) window.dispatchEvent(new CustomEvent("cued:play", { detail: w.id }));
+      return !v;
+    });
+  }
+
+  function apply(on: boolean, delta: number) {
+    setLiked(on);
+    setCount((c) => {
+      const n = Math.max(0, c + delta);
+      window.dispatchEvent(new CustomEvent("cued:interest", { detail: { id: w.id, count: n } }));
+      return n;
+    });
+    try {
+      const ids = readLiked().filter((x) => x !== w.id);
+      localStorage.setItem(KEY, JSON.stringify(on ? [...ids, w.id] : ids));
+    } catch {}
+  }
 
   async function toggleInterest() {
     const next = !liked;
-    setLiked(next);
-    setCount((c) => c + (next ? 1 : -1));
-    try {
-      const ids = readLiked().filter((x) => x !== w.id);
-      localStorage.setItem(KEY, JSON.stringify(next ? [...ids, w.id] : ids));
-    } catch {}
-    if (w.is_sample) return; // sample listings only count on this device
+    apply(next, next ? 1 : -1);
+    if (localOnly) return;
     const res = await fetch(`/api/v1/workshops/${w.id}/interest`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: clientId() }) }).catch(() => null);
-    if (!res?.ok) { setLiked(!next); setCount((c) => c + (next ? -1 : 1)); }
+    if (!res?.ok) { apply(!next, next ? -1 : 1); return; }
+    // The server is the source of truth (this device's saved state can be out of date).
+    const server = (await res.json().catch(() => null))?.interested;
+    if (typeof server === "boolean" && server !== next) apply(server, server ? 2 : -2);
   }
 
   return (
@@ -82,8 +123,9 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           </div>
           <div className="date">
             <b>{d.date}</b>
-            <span>{d.weekday} · {d.month}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
+            <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
           </div>
+          <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /> Watch choreo</button>
         </div>
       )}
       <div className="cbody">
@@ -92,15 +134,19 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
         </div>
-        <FillBar filled={w.seats_filled} capacity={w.capacity} />
+        <FillBar filled={filled} capacity={w.capacity} />
         <div className="cfoot">
           <span className="price">{fmtINR(w.price_inr)}</span>
           {children ?? (
             <>
               <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
-              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Stop and close video" : "Watch choreo"} title={showVideo ? "Stop" : "Play choreo"} onClick={() => setShowVideo((v) => !v)}>{showVideo ? <StopIcon /> : <PlayIcon />}</button>
-              {full ? (
+              <button type="button" className="ibtn" aria-pressed={showVideo} aria-label={showVideo ? "Stop and close video" : "Watch choreo"} title={showVideo ? "Stop" : "Play choreo"} onClick={toggleVideo}>{showVideo ? <StopIcon /> : <PlayIcon />}</button>
+              {started ? (
+                <span className="book" aria-disabled="true">Started</span>
+              ) : full ? (
                 <span className="book" aria-disabled="true">Full</span>
+              ) : w.booking_open === false ? (
+                <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (
                 <button type="button" className="book" onClick={() => setBooking(true)}>Book</button>
               )}
@@ -108,7 +154,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           )}
         </div>
       </div>
-      {booking && <BookingSheet w={w} onClose={() => setBooking(false)} />}
+      {booking && <BookingSheet w={w} onClose={() => setBooking(false)} onBooked={() => setFilled((n) => n + 1)} />}
     </article>
   );
 }
