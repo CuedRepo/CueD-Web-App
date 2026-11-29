@@ -20,6 +20,8 @@ B-01 Sample listing booking
     Click    dialog.sheet button[type="submit"]
     Get Text    dialog.sheet .done h3    contains    You're in
     Get Text    dialog.sheet .done p    ==    Sample listing: nothing was booked or charged.
+    Get Text    dialog.sheet .miniticket .mono-code    ==    SAMPLE2345
+    Get Text    dialog.sheet .miniticket small    contains    Sample ticket
     Click    dialog.sheet .done button:has-text("Done")
     Wait For Elements State    dialog.sheet    detached
 

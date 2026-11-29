@@ -78,7 +78,11 @@ Refunds are handled by the studio and cueD outside the app. There is no refund e
 2. Call `POST /bookings/{id}/confirm`:
    - After a Razorpay payment, send `{ razorpay_order_id, razorpay_payment_id, razorpay_signature }`. The server checks the signature.
    - For `cashfree`, `test` or `free` bookings, send `{}`. For Cashfree, the server checks the order status with Cashfree itself.
-3. Once confirmed, the seat is taken, the booking appears on the studio dashboard, and the studio gets an email.
+3. Once confirmed, the seat is taken, the booking appears on the studio dashboard, the studio gets an email, and the dancer gets a ticket email. The confirm response includes `ticket_code` and `ticket_url`.
+
+### Tickets
+
+Every booking has a `ticket_code`: 10 characters from `A–Z` and `2–9`, without `0`, `O`, `1` or `I`. Its QR encodes `ticket_url` (`https://www.getcued.in/t/{code}`), so any phone camera opens the ticket page. A PNG of the QR is at `/t/{code}/qr.png`. In the apps, draw the QR from `ticket_url`, show the code in large monospace text, and link to `ticket_url`. `GET /me/bookings` returns `ticket_code`, `ticket_url` and `checked_in_at` for each booking.
 
 If the app closes right after payment, the Razorpay webhook (`POST /api/razorpay/webhook`) still confirms the booking.
 
@@ -118,6 +122,8 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
+| GET | `/studio/workshops/{id}/attendees` | Check-in list for one workshop: `{ checked_in, total, data: [{ name, phone, email, age, ticket_code, ticket_url, status, checked_in_at }] }`. Add `?format=csv` for a spreadsheet. |
+| POST | `/studio/check-in` | `{ code, undo? }`. `code` can be the 10-character code or the scanned ticket URL. Returns `status` `ok` or `already_checked_in` (with `checked_in_at`); errors `404 not_found`, `403 not_your_studio`, `409 not_confirmed`. |
 | GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
 | POST | `/studio/password` | `{ current_password, new_password }`. New password: 8+ characters with a letter and a number, not a common password, not containing the studio name, and different from the current one (`400 weak_password` otherwise). |
 

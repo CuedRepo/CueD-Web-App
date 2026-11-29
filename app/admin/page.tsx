@@ -115,6 +115,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
   const allTeachers = await getTeachers();
+  // Checked-in dancers per workshop, for the listings table.
+  const checkins = new Map<string, number>();
+  if (all.length) {
+    const { data: ci } = (await getAdminSupabase()?.from("bookings").select("workshop_id").not("checked_in_at", "is", null).in("workshop_id", all.map((w) => w.id))) ?? { data: null };
+    for (const r of ci ?? []) checkins.set(r.workshop_id as string, (checkins.get(r.workshop_id as string) ?? 0) + 1);
+  }
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -249,7 +255,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Date</th><th>Workshop</th><th>Studio</th><th>Filled</th><th>Interested</th><th></th></tr></thead>
+            <thead><tr><th>Date</th><th>Workshop</th><th>Studio</th><th>Filled</th><th>Checked in</th><th>Interested</th><th></th></tr></thead>
             <tbody>
               {all.map((w) => (
                 <tr key={w.id}>
@@ -257,6 +263,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
                   <td>{w.studio.name}</td>
                   <td>{w.capacity ? `${w.seats_filled}/${w.capacity}` : "–"}</td>
+                  <td>{checkins.get(w.id) ?? 0}</td>
                   <td>♥ {w.interested}</td>
                   <td>
                     <form action={setStatus} className="row">
@@ -274,7 +281,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   </td>
                 </tr>
               ))}
-              {all.length === 0 && <tr><td colSpan={6} className="sub">No listings yet.</td></tr>}
+              {all.length === 0 && <tr><td colSpan={7} className="sub">No listings yet.</td></tr>}
             </tbody>
           </table>
         </div>

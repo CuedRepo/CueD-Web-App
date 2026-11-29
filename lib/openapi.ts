@@ -108,7 +108,7 @@ export const openapi = {
         summary: "Confirm a booking after payment",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
         requestBody: json({ type: "object", properties: { razorpay_order_id: { type: "string" }, razorpay_payment_id: { type: "string" }, razorpay_signature: { type: "string" } } }),
-        responses: { 200: { description: "Confirmed", ...json({ type: "object", properties: { status: { enum: ["paid", "test"] } } }) }, 400: err, 402: err, 404: err },
+        responses: { 200: { description: "Confirmed", ...json({ type: "object", properties: { status: { enum: ["paid", "test"] }, ticket_code: { type: ["string", "null"], description: "10 characters; show as a QR of ticket_url" }, ticket_url: { type: ["string", "null"] } } }) }, 400: err, 402: err, 404: err },
       },
     },
     "/auth/google": {
@@ -128,7 +128,7 @@ export const openapi = {
       get: { summary: "Signed-in user's profile", security: auth, responses: { 200: { description: "OK" }, 401: err } },
       patch: { summary: "Update profile", security: auth, requestBody: json({ type: "object", properties: { full_name: { type: "string" }, phone: { type: "string" }, age: { type: "integer" }, favourite_styles: { type: "array", items: { type: "string" } } } }), responses: { 200: { description: "Saved" }, 401: err } },
     },
-    "/me/bookings": { get: { summary: "Signed-in dancer's bookings", security: auth, responses: { 200: { description: "OK" }, 401: err } } },
+    "/me/bookings": { get: { summary: "Signed-in dancer's bookings, each with ticket_code, ticket_url and checked_in_at", security: auth, responses: { 200: { description: "OK" }, 401: err } } },
     "/auth/otp": { post: { summary: "Send a 6-digit sign-in code by email or SMS (new users get a dancer account)", requestBody: json({ type: "object", properties: { email: { type: "string" }, phone: { type: "string" }, name: { type: "string" } } }), responses: { 200: { description: "Sent" }, 403: err } } },
     "/auth/verify": {
       post: {
@@ -150,6 +150,22 @@ export const openapi = {
     },
     "/studio/workshops/{id}": {
       patch: { summary: "Update a workshop (e.g. seats_filled)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 200: { description: "Saved" }, 404: err } },
+    },
+    "/studio/workshops/{id}/attendees": {
+      get: {
+        summary: "Confirmed dancers for one of this studio's workshops (check-in list)",
+        security: auth,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }, { name: "format", in: "query", schema: { enum: ["csv"] }, description: "csv downloads a spreadsheet" }],
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { checked_in: { type: "integer" }, total: { type: "integer" }, data: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, phone: { type: "string" }, email: { type: "string" }, age: { type: ["integer", "null"] }, ticket_code: { type: "string" }, ticket_url: { type: "string" }, status: { enum: ["paid", "test"] }, checked_in_at: { type: ["string", "null"], format: "date-time" } } } } } }) }, 401: err, 403: err, 404: err },
+      },
+    },
+    "/studio/check-in": {
+      post: {
+        summary: "Check a dancer in by ticket code (or undo)",
+        security: auth,
+        requestBody: json({ type: "object", required: ["code"], properties: { code: { type: "string", description: "The 10-character code, or the scanned URL https://www.getcued.in/t/{code}" }, undo: { type: "boolean" } } }),
+        responses: { 200: { description: "status ok or already_checked_in", ...json({ type: "object", properties: { status: { enum: ["ok", "already_checked_in"] }, name: { type: "string" }, checked_in_at: { type: ["string", "null"] }, message: { type: "string" } } }) }, 400: err, 401: err, 403: err, 404: err, 409: err },
+      },
     },
     "/studio/bookings": {
       get: { summary: "Confirmed registrations", security: auth, parameters: [{ name: "workshop_id", in: "query", schema: { type: "string" } }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Booking" } } } }) }, 401: err } },

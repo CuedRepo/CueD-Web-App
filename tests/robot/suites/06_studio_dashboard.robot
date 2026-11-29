@@ -70,6 +70,15 @@ S-10 Save profile and teachers
     [Tags]    pending    writes    profile
     Pending    Changes the studio's live page. Run by hand: fill About, WhatsApp, rating and facilities, add two teachers, move one up, then check the public page.
 
+S-11 Check-in section is there
+    [Documentation]    Reads only.
+    [Tags]    tickets
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard
+    Wait For Page
+    Get Text    id=checkin    contains    Check-in
+    Get Text    main    contains    Scan a dancer's QR with your phone camera
+
 S-06 Studio stays signed in, then signs out
     [Documentation]    Sign out ends every session of this studio login, so it only runs with "run.bat signout".
     [Tags]    signout

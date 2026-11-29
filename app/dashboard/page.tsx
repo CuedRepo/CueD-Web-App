@@ -5,6 +5,9 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudioBookings, getStudioWorkshops, getStudios } from "@/lib/data";
 import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
+import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
+import { checkInMessage, istTime, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · cueD" };
@@ -37,6 +40,34 @@ async function setVisibility(formData: FormData) {
   redirect(error ? "/dashboard?err=spots#workshops" : `/dashboard?${status === "approved" ? "shown" : "hidden"}=1#workshops`);
 }
 
+/** Checks a dancer in (or undoes it) from the dashboard list. The RPC checks the ticket belongs to this studio. */
+async function dashCheckIn(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { profile } = await getViewer();
+  if (!supabase || profile?.role !== "studio") redirect("/login?as=studio");
+  const undo = formData.get("undo") === "1";
+  const { data } = await supabase.rpc("check_in_ticket", { p_code: normalizeCode(formData.get("code")), p_undo: undo }).maybeSingle();
+  const r = (data ?? { status: "not_found", name: null }) as CheckInResult;
+  const q = new URLSearchParams({ w: String(formData.get("w") ?? ""), ci: r.status, who: r.name ?? "" });
+  if (undo) q.set("undo", "1");
+  if (formData.get("q")) q.set("q", String(formData.get("q")));
+  revalidatePath("/dashboard");
+  redirect(`/dashboard?${q}#checkin`);
+}
+
+/** Today's workshop (Bengaluru date), else the next upcoming one, else the most recent. */
+function defaultCheckInWorkshop(list: { id: string; starts_at: string; status?: string }[]) {
+  const today = istDay(new Date());
+  const live = list.filter((w) => w.status === "approved");
+  return (
+    live.find((w) => istDay(w.starts_at) === today) ??
+    live.find((w) => Date.parse(w.starts_at) > Date.now()) ??
+    [...list].reverse().find((w) => Date.parse(w.starts_at) <= Date.now()) ??
+    list[0]
+  )?.id;
+}
+
 /** A studio's home after sign-in: numbers, registrations and its workshops. Profile and security live on /studio. */
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -51,6 +82,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     getSupabase().then((sb) => sb!.rpc("my_studio_private").maybeSingle()),
   ]);
   const extra = (details.data ?? {}) as { payout_account_id?: string | null };
+  // Check-in: the chosen workshop's confirmed dancers, searchable by name, phone or ticket code.
+  const ciId = workshops.some((w) => w.id === sp.w) ? sp.w! : defaultCheckInWorkshop(workshops);
+  const ciWorkshop = workshops.find((w) => w.id === ciId);
+  const sb = (await getSupabase()) as unknown as SupabaseClient;
+  const attendees: Attendee[] = ciId ? await getAttendees(sb, ciId) : [];
+  const checkedIn = attendees.filter((a) => a.checked_in_at).length;
+  const q = sp.q ?? "";
+  const shownAttendees = attendees.filter((a) => matchesSearch(a, q));
+  const ciMsg = sp.ci ? checkInMessage({ status: sp.ci as CheckInResult["status"], name: sp.who ?? null, checked_in_at: attendees.find((a) => a.name === sp.who)?.checked_in_at ?? null }, sp.undo === "1") : null;
   const revenue = bookings.filter((b) => b.status === "paid").reduce((n, b) => n + b.amount_inr, 0);
   const name = studio?.name ?? "Your studio";
   const live = workshops.filter((w) => w.status === "approved");
@@ -74,6 +114,52 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <div className="tiles">{tiles.map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
         {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
+
+        <div className="sechead" style={{ marginTop: 28 }} id="checkin"><h2>Check-in</h2>
+          {ciWorkshop && <span className="ci-count" aria-live="polite">{checkedIn} / {attendees.length} checked in</span>}</div>
+        {workshops.length === 0 ? (
+          <p className="fine">Publish a workshop and its bookings show up here on the day.</p>
+        ) : (
+          <div className="panel" style={{ display: "grid", gap: 12 }}>
+            <form method="get" action="/dashboard#checkin" className="checkin-search">
+              <label className="field">Workshop
+                <select id="ci-w" name="w" defaultValue={ciId}>
+                  {workshops.map((w) => <option key={w.id} value={w.id}>{fmtDay(istDay(w.starts_at))} · {istTime(w.starts_at)} · {w.choreographer_name}</option>)}
+                </select>
+              </label>
+              <label className="field">Search<input id="ci-q" name="q" type="search" defaultValue={q} placeholder="Name, phone or ticket code" /></label>
+              <button className="btn ghost" type="submit">Show</button>
+              {ciId && <a className="btn ghost" href={`/api/v1/studio/workshops/${ciId}/attendees?format=csv`} download>Download list (CSV)</a>}
+            </form>
+            {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}
+            <p className="fine">Scan a dancer&apos;s QR with your phone camera. It opens their ticket, where you can tap Check in.</p>
+            <div className="tablewrap" style={{ marginTop: 0 }}>
+              <table>
+                <thead><tr><th>Dancer</th><th>Ticket</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  {shownAttendees.map((a) => (
+                    <tr key={a.id}>
+                      <td><b>{a.name}</b><span className="sub"><a href={`tel:${a.phone}`}>{a.phone}</a>{a.age ? ` · Age ${a.age}` : ""}</span></td>
+                      <td><span className="mono-code" style={{ fontSize: 14 }}>{a.ticket_code}</span>{a.status === "test" && <span className="sub">Test booking</span>}</td>
+                      <td>{a.checked_in_at ? <span className="pill live">In · {istTime(a.checked_in_at)}</span> : <span className="pill off">Not yet</span>}</td>
+                      <td>
+                        <form action={dashCheckIn}>
+                          <input type="hidden" name="code" value={a.ticket_code} />
+                          <input type="hidden" name="w" value={ciId} />
+                          <input type="hidden" name="q" value={q} />
+                          {a.checked_in_at
+                            ? <><input type="hidden" name="undo" value="1" /><button className="btn ghost" type="submit">Undo</button></>
+                            : <button className="btn" type="submit">Check in</button>}
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                  {shownAttendees.length === 0 && <tr><td colSpan={4} className="sub">{attendees.length === 0 ? "No confirmed bookings for this workshop yet." : "No one matches that search."}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         {sp.edited && <p className="ok">Workshop updated</p>}
 
         <div className="sechead" style={{ marginTop: 28 }} id="workshops"><h2>Workshops</h2>
