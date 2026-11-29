@@ -7,7 +7,7 @@ import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
 import { parseCouponForm } from "@/lib/coupon-input";
-import { offerText } from "@/lib/coupons";
+import { couponStatus, offerText } from "@/lib/coupons";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
 import { checkInMessage, istTime, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -85,9 +85,11 @@ async function changeCoupon(formData: FormData) {
   if (op === "delete") {
     const { count } = await supabase.from("coupon_redemptions").select("id", { count: "exact", head: true }).eq("coupon_id", id);
     if (count) redirect(`/dashboard?coupon_err=${encodeURIComponent("A used code can't be deleted. Pause it instead.")}#coupons`);
-    await supabase.from("coupons").delete().eq("id", id).eq("studio_id", profile.studio_id);
+    const { data: gone, error } = await supabase.from("coupons").delete().eq("id", id).eq("studio_id", profile.studio_id).select("id");
+    if (error || !gone?.length) redirect(`/dashboard?coupon_err=${encodeURIComponent("Couldn't delete that code. Try again, or pause it instead.")}#coupons`);
   } else {
-    await supabase.from("coupons").update({ active: op === "resume" }).eq("id", id).eq("studio_id", profile.studio_id);
+    const { data: changed, error } = await supabase.from("coupons").update({ active: op === "resume" }).eq("id", id).eq("studio_id", profile.studio_id).select("id");
+    if (error || !changed?.length) redirect(`/dashboard?coupon_err=${encodeURIComponent("Couldn't change that code. Try again.")}#coupons`);
   }
   revalidatePath("/dashboard");
   redirect(`/dashboard?coupon=${op === "delete" ? "deleted" : op === "resume" ? "resumed" : "paused"}#coupons`);
@@ -271,7 +273,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <tbody>
                 {coupons.map((c) => {
                   const u = uses.get(c.id) ?? { n: 0, inr: 0 };
-                  const ended = c.valid_until && Date.parse(c.valid_until) < Date.now();
+                  const st = couponStatus(c);
                   return (
                     <tr key={c.id}>
                       <td><b className="mono-code" style={{ fontSize: 15 }}>{c.code}</b><span className="sub">{c.workshop_ids?.length ? `${c.workshop_ids.length} workshop${c.workshop_ids.length === 1 ? "" : "s"}` : "All workshops"}</span></td>
@@ -281,7 +283,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <td>₹{u.inr.toLocaleString("en-IN")}</td>
                       <td>
                         <div className="row">
-                          {ended ? <span className="pill off">Ended</span> : c.active ? <span className="pill live">Live</span> : <span className="pill off">Paused</span>}
+                          <span className={st.live ? "pill live" : "pill off"}>{st.label}</span>
                           <form action={changeCoupon}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="op" value={c.active ? "pause" : "resume"} /><PendingButton className="btn ghost">{c.active ? "Pause" : "Resume"}</PendingButton></form>
                           {u.n === 0 && <form action={changeCoupon}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="op" value="delete" /><PendingButton className="btn ghost" pendingText="Deleting…">Delete</PendingButton></form>}
                         </div>

@@ -12,7 +12,7 @@ import Link from "next/link";
 import { getAdminSupabase } from "@/lib/admin";
 import { normalizePolicy } from "@/lib/policy";
 import { parseCouponForm } from "@/lib/coupon-input";
-import { offerText } from "@/lib/coupons";
+import { couponStatus, offerText } from "@/lib/coupons";
 import { PolicyEditor } from "@/components/PolicyEditor";
 import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
 
@@ -150,11 +150,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const adminDb = getAdminSupabase();
   const [{ data: couponData }, { data: redemptionData }] = adminDb
     ? await Promise.all([
-        adminDb.from("coupons").select("id, studio_id, code, kind, value, max_discount_inr, min_order_inr, valid_until, max_uses, active, created_at").order("created_at", { ascending: false }),
+        adminDb.from("coupons").select("id, studio_id, code, kind, value, max_discount_inr, min_order_inr, valid_from, valid_until, max_uses, active, created_at").order("created_at", { ascending: false }),
         adminDb.from("coupon_redemptions").select("coupon_id, discount_inr"),
       ])
     : [{ data: [] }, { data: [] }];
-  const allCoupons = (couponData ?? []) as { id: string; studio_id: string; code: string; kind: string; value: number; max_discount_inr: number | null; min_order_inr: number | null; valid_until: string | null; max_uses: number | null; active: boolean }[];
+  const allCoupons = (couponData ?? []) as { id: string; studio_id: string; code: string; kind: string; value: number; max_discount_inr: number | null; min_order_inr: number | null; valid_from: string | null; valid_until: string | null; max_uses: number | null; active: boolean }[];
   const couponUses = new Map<string, { n: number; inr: number }>();
   for (const r of redemptionData ?? []) {
     const u = couponUses.get(r.coupon_id as string) ?? { n: 0, inr: 0 };
@@ -306,7 +306,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <tbody>
               {allCoupons.map((c) => {
                 const u = couponUses.get(c.id) ?? { n: 0, inr: 0 };
-                const ended = c.valid_until && Date.parse(c.valid_until) < Date.now();
+                const st = couponStatus(c);
                 return (
                   <tr key={c.id}>
                     <td><b className="mono-code" style={{ fontSize: 15 }}>{c.code}</b></td>
@@ -316,7 +316,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <td>{inr(u.inr)}</td>
                     <td>
                       <form action={adminToggleCoupon} className="row">
-                        {ended ? <span className="pill off">Ended</span> : c.active ? <span className="pill live">Live</span> : <span className="pill off">Paused</span>}
+                        <span className={st.live ? "pill live" : "pill off"}>{st.label}</span>
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="op" value={c.active ? "pause" : "resume"} />
                         <button className="btn ghost" type="submit">{c.active ? "Pause" : "Resume"}</button>
