@@ -175,9 +175,11 @@ export default async function StudioDashboard({ searchParams }: { searchParams: 
                       <Link className="btn ghost" href={`/submit?id=${w.id}`}>Edit</Link>
                       <form action={setVisibility}>
                         <input type="hidden" name="id" value={w.id} />
+                        {/* The new status rides in a hidden field: a submit button's own name/value is not sent by this form. */}
+                        <input type="hidden" name="status" value={w.status === "approved" ? "rejected" : "approved"} />
                         {w.status === "approved"
-                          ? <button className="btn ghost" name="status" value="rejected" type="submit">Hide</button>
-                          : <button className="btn ghost" name="status" value="approved" type="submit">Show</button>}
+                          ? <button className="btn ghost" type="submit">Hide</button>
+                          : <button className="btn ghost" type="submit">Show</button>}
                       </form>
                     </div>
                   </td>

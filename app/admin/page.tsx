@@ -232,9 +232,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       {Date.parse(w.starts_at) < Date.now() - 3 * 3600_000
                         ? <span className="pill off" title="Already happened. Only upcoming workshops appear on the site, even when shown.">Past</span>
                         : w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
+                      {/* The new status rides in a hidden field: a submit button's own name/value is not sent by this form. */}
+                      <input type="hidden" name="status" value={w.status === "approved" ? "rejected" : "approved"} />
                       {w.status === "approved"
-                        ? <button className="btn ghost" name="status" value="rejected" type="submit">Hide</button>
-                        : <button className="btn" name="status" value="approved" type="submit">Show</button>}
+                        ? <button className="btn ghost" type="submit">Hide</button>
+                        : <button className="btn" type="submit">Show</button>}
                       <Link className="btn ghost" href={`/submit?id=${w.id}`}>Edit</Link>
                     </form>
                   </td>
