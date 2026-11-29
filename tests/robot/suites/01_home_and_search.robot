@@ -62,8 +62,6 @@ H-04 Search survives reload
     All Cards Should Mention    ${artist}
 
 H-05 Trending card filters to that artist, and the logo resets it
-    [Documentation]    Known issue in the plan: the filter is hidden and the logo doesn't reset it.
-    [Tags]    known-issue
     Open Guest Page    /
     ${all}=    Card Count
     ${trend}=    Get Element Count    .tcard

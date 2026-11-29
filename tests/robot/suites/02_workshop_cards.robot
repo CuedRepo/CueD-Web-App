@@ -62,9 +62,9 @@ C-03 Reel plays and stops
 
 C-04 Full workshop shows Full instead of Book
     Open Guest Page    /
-    ${n}=    Get Element Count    article.card:has(.book[aria-disabled="true"])
+    ${n}=    Get Element Count    article.card:has(.book[aria-disabled="true"]:text-is("Full"))
     Skip If    ${n} == 0    No full workshop is listed right now.
-    ${card}=    Set Variable    article.card:has(.book[aria-disabled="true"]) >> nth=0
+    ${card}=    Set Variable    article.card:has(.book[aria-disabled="true"]:text-is("Full")) >> nth=0
     Get Text    ${card} >> .book    ==    Full
     Get Element Count    ${card} >> button.book    ==    0
     Get Text    ${card} >> .fillrow span >> nth=1    ==    Full

@@ -84,7 +84,7 @@ Add `STUDIO2_USER` / `STUDIO2_PASS` for a second studio to run S-01.
 ## What each result means
 
 - **known-issue** tag: the case checks what *should* happen, and the plan already lists it as broken
-  (H-05 hidden Trending filter, P-01b missing map pins, B-04b sheet ignores taps outside it). These fail
+  (P-01b missing map pins, B-04b sheet ignores taps outside it). These fail
   until fixed.
 - **pending** tag: waiting on something that isn't set up (Resend email, Apple sign-in, SMS, Razorpay), or
   would change live data. Run those by hand from the test plan.
