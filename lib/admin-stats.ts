@@ -1,6 +1,7 @@
 import "server-only";
 import { getAdminSupabase } from "./admin";
 import { istDay } from "./format";
+import { USER_ROLES } from "./supabase";
 
 export type Overview = {
   generated_at: string;
@@ -43,7 +44,7 @@ export async function getOverview(): Promise<Overview | null> {
   const plat = { web: 0, android: 0, ios: 0 } as Overview["by_platform"];
   bookings.forEach((b) => { const k = (b.source ?? "web") as keyof typeof plat; plat[k in plat ? k : "web"]++; });
   const signups = { web: 0, android: 0, ios: 0 } as Overview["signups_by_platform"];
-  profiles.filter((p) => p.role === "dancer").forEach((p) => { const k = (p.signup_source ?? "web") as keyof typeof signups; signups[k in signups ? k : "web"]++; });
+  profiles.filter((p) => USER_ROLES.includes(p.role)).forEach((p) => { const k = (p.signup_source ?? "web") as keyof typeof signups; signups[k in signups ? k : "web"]++; });
 
   const days: Overview["last_14_days"] = [];
   const today = istDay(new Date().toISOString());
@@ -83,7 +84,7 @@ export async function getOverview(): Promise<Overview | null> {
       platform_earnings_inr: Math.round((value * fee) / 100),
       convenience_fees_inr: bookings.reduce((n, b) => n + (b.fee_inr ?? 0), 0),
       dancers: new Set(bookings.map((b) => b.email.toLowerCase())).size,
-      dancer_accounts: profiles.filter((p) => p.role === "dancer").length,
+      dancer_accounts: profiles.filter((p) => USER_ROLES.includes(p.role)).length,
       studios: studios.length,
     },
     by_platform: plat,
@@ -110,7 +111,7 @@ export async function getDancerAccounts(limit = 200): Promise<DancerAccount[] | 
   const { data, error } = await db
     .from("profiles")
     .select("id, email, full_name, phone, auth_provider, signup_source, created_at")
-    .eq("role", "dancer")
+    .in("role", USER_ROLES)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) return null;

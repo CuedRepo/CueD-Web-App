@@ -61,12 +61,21 @@ async function saveStudio(formData: FormData) {
     website: /^https?:\/\/\S+$/.test(website) ? website : null,
     notify_email: email || null, payout_account_id: s("payout_account_id") || null,
   };
-  const { error } = id
-    ? await db.from("studios").update(fields).eq("id", id)
-    : await db.from("studios").insert({ ...fields, slug: slugify(name) || `studio-${Date.now()}`, city_id: "bengaluru" });
+  // Adding a studio can also create its login in the same step.
+  const loginEmail = id ? "" : s("login_email").toLowerCase();
+  if (loginEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmail)) redirect("/admin?studio=login-email#studios");
+  const { data: saved, error } = id
+    ? await db.from("studios").update(fields).eq("id", id).select("id").maybeSingle()
+    : await db.from("studios").insert({ ...fields, slug: slugify(name) || `studio-${Date.now()}`, city_id: "bengaluru" }).select("id").maybeSingle();
   revalidatePath("/");
   revalidatePath("/studios");
-  redirect(error ? `/admin?studio=${error.code === "23505" ? "dupe" : "failed"}#studios` : `/admin?studio=${id ? "saved" : "added"}#studios`);
+  if (error) redirect(`/admin?studio=${error.code === "23505" ? "dupe" : "failed"}#studios`);
+  if (loginEmail && saved) {
+    const r = await setStudioLogin(saved.id as string, loginEmail);
+    // The studio is added either way; a login problem is reported so it can be retried from the studio's row.
+    redirect(r.ok ? `/admin?studio=added&login=${encodeURIComponent(r.name)}#studios` : `/admin?studio=login-${r.error}#studios`);
+  }
+  redirect(`/admin?studio=${id ? "saved" : "added"}#studios`);
 }
 
 async function studioLogin(formData: FormData) {
@@ -82,7 +91,7 @@ const STUDIO_MSG: Record<string, string> = {
   name: "Give the studio a name.", location: "Map pin should look like 12.9352, 77.6245, or be a Google Maps link with the pin in it.",
   email: "That booking email doesn't look right.", dupe: "A studio with that name already exists.", failed: "Couldn't save the studio. Try again.",
   config: "Add SUPABASE_SERVICE_ROLE_KEY in Vercel to manage studios.",
-  "login-email": "Enter a valid login email.", "login-taken": "That email already has a cueD account (dancer, admin or another studio). Use a different email.",
+  "login-email": "Enter a valid login email.", "login-taken": "That email already has a cueD account (user, admin or another studio). Use a different email.",
   "login-failed": "Couldn't set up the login. Try again.", "login-missing": "Studio not found.", "login-config": "Add SUPABASE_SERVICE_ROLE_KEY in Vercel to create logins.",
 };
 
@@ -109,7 +118,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="agrid">
               <section className="panel"><div className="sechead"><h2>Bookings by platform</h2><span>{o.totals.bookings} total</span></div>
                 {(["web", "android", "ios"] as const).map((k) => <div className="hrow" key={k}><span>{SRC[k]}</span><div className="hbar"><i style={{ width: `${pct(o.by_platform[k], o.totals.bookings)}%` }} /></div><b>{o.by_platform[k]} · {pct(o.by_platform[k], o.totals.bookings)}%</b></div>)}
-                <p className="fine">Dancer accounts: {o.totals.dancer_accounts} ({o.signups_by_platform.web} web, {o.signups_by_platform.android} Android, {o.signups_by_platform.ios} iOS).</p>
+                <p className="fine">User accounts: {o.totals.dancer_accounts} ({o.signups_by_platform.web} web, {o.signups_by_platform.android} Android, {o.signups_by_platform.ios} iOS).</p>
               </section>
               <section className="panel"><div className="sechead"><h2>Bookings, last 14 days</h2><span>{o.last_14_days.reduce((n, d) => n + d.bookings, 0)} bookings</span></div>
                 <div className="cols14" role="img" aria-label="Daily bookings for the last 14 days">
@@ -188,12 +197,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <label className="field">Instagram<input id="new-ig" name="instagram" placeholder="@studio" /></label>
               <label className="field w2">Address<input id="new-addr" name="address" /></label>
               <label className="field w2">Map pin<input id="new-loc" name="location" placeholder="Google Maps link or 12.93, 77.62" /></label>
+              <label className="field w4">Login email (optional: creates the studio&apos;s login now; username and starting password are the studio name)<input id="new-login" name="login_email" type="email" /></label>
               <div className="row w4"><button className="btn" type="submit">Add studio</button></div>
             </form>
           </details>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>Dancer accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>Dancer</th><th>Email</th><th>Phone</th><th>Signed in with</th><th>Joined</th></tr></thead>

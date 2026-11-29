@@ -39,13 +39,13 @@ D-02 Overview numbers show
         Get Text    .tiles .tile >> nth=${i} >> b    !=    ${EMPTY}
     END
 
-D-03 Dancer accounts show with email
+D-03 User accounts show with email
     [Documentation]    Reported bug 2 (fixed in PR #4, needs migration 0010).
     [Tags]    signed-in
     [Teardown]    Keep Session Fresh    ${ADMIN_STATE}
     Open Signed In Page    ${ADMIN_STATE}    /admin
     Scroll To Element    id=dancers
-    Get Text    id=dancers >> h2    ==    Dancer accounts
+    Get Text    id=dancers >> h2    ==    User accounts
     ${note}=    Get Text    id=dancers >> span
     Should Not Contain    ${note}    run migration 0010    Migration 0010 hasn't been run in Supabase yet
     # A leading "#" starts a comment in Robot, so it has to be escaped.
