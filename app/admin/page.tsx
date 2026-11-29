@@ -73,7 +73,7 @@ async function saveStudio(formData: FormData) {
     const p = normalizeProfile((k) => (k === "facilities" ? formData.getAll(k) : formData.get(k)));
     const { data: cur } = await db.from("studios").select("google_rating, google_review_count, rating_updated_at").eq("id", id).maybeSingle();
     const changed = cur?.google_rating == null ? p.google_rating != null : Number(cur.google_rating) !== p.google_rating || cur.google_review_count !== p.google_review_count;
-    profileFields = { ...p, rating_updated_at: p.google_rating == null ? null : changed ? new Date().toISOString().slice(0, 10) : cur?.rating_updated_at ?? null };
+    profileFields = { ...p, rating_updated_at: p.google_rating == null ? null : changed ? istDay(new Date()) : cur?.rating_updated_at ?? null };
   }
   // Adding a studio can also create its login in the same step.
   const loginEmail = id ? "" : s("login_email").toLowerCase();
