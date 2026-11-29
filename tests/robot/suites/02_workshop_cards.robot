@@ -1,6 +1,7 @@
 *** Settings ***
-Documentation       Workshop cards: C-01 to C-05. Interested is only tapped on sample listings,
-...                 which count on this browser only, so nothing is sent to the live database.
+Documentation       Workshop cards: C-01 to C-05. Interested is only tapped on sample listings. On the live
+...                 site those are database rows, so each tap does reach the database. C-02 leaves the
+...                 heart off again at the end, so the count goes back to where it started.
 Resource            ../resources/cued.resource
 Suite Setup         Open cueD Browser
 Test Tags           guest    cards
@@ -27,19 +28,19 @@ C-02 Interested toggles and is remembered
     ${heart}=    Set Variable    ${SAMPLE_CARD} >> nth=0 >> button[aria-label="Interested"]
     ${start}=    Get Text    ${heart}
     Get Attribute    ${heart}    aria-pressed    ==    false
-    Click    ${heart}
+    Wait For Interest Saved    ${heart}
     Get Attribute    ${heart}    aria-pressed    ==    true
     ${up}=    Evaluate    str(int(${start}) + 1)
     Get Text    ${heart}    ==    ${up}
-    Click    ${heart}
+    Wait For Interest Saved    ${heart}
     Get Attribute    ${heart}    aria-pressed    ==    false
     Get Text    ${heart}    ==    ${start}
-    Click    ${heart}
+    Wait For Interest Saved    ${heart}
     Reload
     Wait For Page
     Get Attribute    ${heart}    aria-pressed    ==    true
     # Clean up: un-heart it again
-    Click    ${heart}
+    Wait For Interest Saved    ${heart}
     Get Attribute    ${heart}    aria-pressed    ==    false
 
 C-03 Reel plays and stops

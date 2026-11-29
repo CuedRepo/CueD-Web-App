@@ -14,7 +14,7 @@ One REST API serves the website and the Android and iOS apps.
 | Dancers (guest) | None | `/workshops`, `/studios`, `/bookings` |
 | Dancers (signed in) | Google, Apple, or an email or phone code, then `Authorization: Bearer <access_token>` | everything above, plus `/me`, `/me/bookings`. Their bookings are saved to their profile. |
 | Studios | Studio name and password (`/auth/studio`) | `/studio/*`, only for their own studio |
-| Site admin | Google or email code on an account with the admin role | `/admin/overview` |
+| Site admin | Admin email and password (website: `/login?as=admin`) on an account with the admin role | `/admin/overview` |
 
 Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings and sign-ups are then counted per app in the admin overview. Calls without it count as website.
 
@@ -67,7 +67,7 @@ All sign-in calls return `{ access_token, refresh_token, expires_at, user }`.
 | POST | `/auth/password-reset` | Studios | `{ username }` emails the studio a reset link. Always answers `sent: true`, so studio names can't be probed. |
 | POST | `/auth/refresh` | Everyone | `{ refresh_token }` returns new tokens. Access tokens last 1 hour. |
 
-On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), a Studio tab (studio name and password, forgot password) and a site-admin link.
+On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), a Studio tab (studio name and password, forgot password) and a site-admin link (admin email and password only; no Google, Apple or codes).
 
 ## Dancer profile
 

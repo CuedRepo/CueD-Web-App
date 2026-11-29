@@ -115,7 +115,15 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   }
 
   return (
-    <dialog ref={dialog} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
+    <dialog
+      ref={dialog}
+      className="sheet"
+      onClose={onClose}
+      aria-labelledby="sheet-title"
+      // A modal <dialog> ignores taps on its backdrop. Those taps land on the dialog itself (it has no
+      // padding, so taps on the sheet hit its children), so close when the dialog is the target.
+      onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
+    >
       <div className="sheet-head" style={{ background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
         <h2 id="sheet-title">{w.choreographer_name}</h2>

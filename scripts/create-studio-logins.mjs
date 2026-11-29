@@ -2,7 +2,10 @@
 // Creates (or resets) one login per studio and, optionally, promotes a site admin.
 //
 //   NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
-//   node scripts/create-studio-logins.mjs studio-logins.json [--admin you@example.com]
+//   node scripts/create-studio-logins.mjs studio-logins.json [--admin you@example.com [--admin-password "..."]]
+//
+// --admin makes that account the site admin. With --admin-password it also sets the password used on
+// /login?as=admin (creating the account if needed). Either flag works without a studio file.
 //
 // studio-logins.json maps each studio's slug to the email that receives its password-reset links:
 //   { "vins-dance-co": "owner@vins.example", "dna": "hello@dna.example" }
@@ -17,7 +20,9 @@ if (!url || !key) { console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SER
 const args = process.argv.slice(2);
 const adminIdx = args.indexOf("--admin");
 const adminEmail = adminIdx >= 0 ? args[adminIdx + 1] : null;
-const file = args.find((a, i) => !a.startsWith("--") && i !== adminIdx + 1);
+const pwIdx = args.indexOf("--admin-password");
+const adminPassword = pwIdx >= 0 ? args[pwIdx + 1] : null;
+const file = args.find((a, i) => !a.startsWith("--") && i !== adminIdx + 1 && i !== pwIdx + 1);
 const emails = file ? JSON.parse(readFileSync(file, "utf8")) : {};
 const db = createClient(url, key, { auth: { persistSession: false } });
 const authPassword = (typed) => `wknd-studio::${typed}`; // must match lib/auth.ts
@@ -51,7 +56,20 @@ for (const s of studios) {
 }
 
 if (adminEmail) {
-  const u = await findUser(adminEmail);
-  if (!u) console.error(`admin: ${adminEmail} hasn't signed in yet. Sign in once with Google or an email code, then re-run.`);
-  else { await db.from("profiles").update({ role: "admin", studio_id: null }).eq("id", u.id); console.log(`ok    ${adminEmail} is now site admin`); }
+  if (adminPassword != null && adminPassword.length < 8) { console.error("admin: use a password of at least 8 characters."); process.exit(1); }
+  let u = await findUser(adminEmail);
+  if (u && adminPassword) {
+    const r = await db.auth.admin.updateUserById(u.id, { password: adminPassword, email_confirm: true });
+    if (r.error) { console.error(`admin: ${r.error.message}`); process.exit(1); }
+  } else if (!u && adminPassword) {
+    const r = await db.auth.admin.createUser({ email: adminEmail, password: adminPassword, email_confirm: true });
+    if (r.error) { console.error(`admin: ${r.error.message}`); process.exit(1); }
+    u = r.data.user;
+  }
+  if (!u) console.error(`admin: ${adminEmail} has no account yet. Add --admin-password "..." to create it, then re-run.`);
+  else {
+    const r = await db.from("profiles").update({ role: "admin", studio_id: null }).eq("id", u.id).select("id");
+    if (r.error || !r.data?.length) console.error(`admin: couldn't set the role (${r.error?.message ?? "no profile row"}).`);
+    else console.log(`ok    ${adminEmail} is now site admin${adminPassword ? " (password set; sign in at /login?as=admin)" : ""}`);
+  }
 }

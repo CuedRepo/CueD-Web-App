@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
-import { studioAuthPassword, studioLoginEmail } from "@/lib/auth";
+import { adminEmails, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
+import { isSiteAdminEmail, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · cueD" };
@@ -21,10 +21,10 @@ const normPhone = (p: string) => {
 async function withProvider(formData: FormData) {
   "use server";
   const provider = formData.get("provider") === "apple" ? "apple" : "google";
-  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
+  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
   const supabase = await getSupabase();
   if (!supabase) redirect(back(as, { error: "config" }));
-  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
+  const next = safeNext(formData.get("next"));
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` },
@@ -35,10 +35,10 @@ async function withProvider(formData: FormData) {
 /** Sends a one-time code (email or SMS). Email also carries a sign-in link. */
 async function sendCode(formData: FormData) {
   "use server";
-  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
+  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const raw = String(formData.get("to") ?? "").trim();
-  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
+  const next = safeNext(formData.get("next"));
   const supabase = await getSupabase();
   if (!supabase) redirect(back(as, { error: "config" }));
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
@@ -57,11 +57,11 @@ async function sendCode(formData: FormData) {
 
 async function verifyCode(formData: FormData) {
   "use server";
-  const as = (formData.get("as") === "admin" ? "admin" : "dancer") as Tab;
+  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const to = String(formData.get("to") ?? "");
   const token = String(formData.get("code") ?? "").replace(/\D/g, "");
-  const next = safeNext(formData.get("next"), as === "admin" ? "/admin" : "/me");
+  const next = safeNext(formData.get("next"));
   const supabase = await getSupabase();
   if (!supabase) redirect(back(as, { error: "config" }));
   const { error } = kind === "email"
@@ -93,6 +93,37 @@ async function studioForgot(formData: FormData) {
   redirect(back("studio", { reset: "1" }));
 }
 
+/** Site admins sign in with email and password only (no Google, Apple or codes). */
+async function adminSignIn(formData: FormData) {
+  "use server";
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const supabase = await getSupabase();
+  if (!supabase) redirect(back("admin", { error: "config" }));
+  if (!email || !password) redirect(back("admin", { error: "admin" }));
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.user) redirect(back("admin", { error: error?.status === 429 ? "locked" : "admin" }));
+  const { data: p } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  // A valid password on a non-admin account gets the same message, and no session.
+  if (p?.role !== "admin" && !adminEmails().includes(email)) {
+    await supabase.auth.signOut();
+    redirect(back("admin", { error: "admin" }));
+  }
+  redirect("/admin");
+}
+
+/** Emails a set/reset-password link, but only to admin emails. Always shows the same message. */
+async function adminForgot(formData: FormData) {
+  "use server";
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const supabase = await getSupabase();
+  if (!supabase) redirect(back("admin", { error: "config" }));
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && (await isSiteAdminEmail(email))) {
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${site()}/auth/callback?next=/login/reset` });
+  }
+  redirect(back("admin", { reset: "1" }));
+}
+
 const ERR: Record<string, string> = {
   config: "Sign-in isn't connected yet. See the README.",
   provider: "That sign-in didn't work. Please try again.",
@@ -102,6 +133,7 @@ const ERR: Record<string, string> = {
   sms: "Couldn't send the text. Phone sign-in needs an SMS provider set up in Supabase.",
   code: "That code is wrong or has expired.",
   studio: "That studio name and password don't match.",
+  admin: "That admin email and password don't match.",
   locked: "Too many attempts. Wait a few minutes and try again.",
   "1": "Sign-in didn't work. Please try again.",
 };
@@ -169,7 +201,24 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           {as === "dancer" && <><p>Optional. Booking a workshop never needs an account.</p>{otp}</>}
 
-          {as === "admin" && <><p>For the cueD team. Sign in with the Google account or email that has admin access.</p>{otp}</>}
+          {as === "admin" && (
+            <>
+              <p>For the cueD team. Sign in with your admin email and password.</p>
+              {sp.reset && <p className="ok">If that email has admin access, a link to set your password is on its way.</p>}
+              <form action={adminSignIn} className="sheet-form">
+                <label className="field">Admin email<input name="email" type="email" autoComplete="username" required /></label>
+                <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
+                <button className="btn big" type="submit">Sign in as admin</button>
+              </form>
+              <details>
+                <summary className="fine" style={{ cursor: "pointer" }}>First time, or forgot password?</summary>
+                <form action={adminForgot} className="sheet-form" style={{ marginTop: 10 }}>
+                  <label className="field">Admin email<input name="email" type="email" required /></label>
+                  <button className="btn ghost" type="submit">Email me a link to set my password</button>
+                </form>
+              </details>
+            </>
+          )}
 
           {as === "studio" && (
             <>

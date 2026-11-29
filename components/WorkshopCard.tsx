@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramEmbedUrl } from "@/lib/instagram";
@@ -9,6 +9,12 @@ import { HeartIcon, NoteIcon, PinIcon, PlayIcon, StopIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 
 const KEY = "wknd-interested";
+// Set while the page is being left (reload, close, new URL), when in-flight requests get cut off.
+let leaving = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", () => { leaving = false; }); // back/forward cache restore
+}
 function readLiked(): string[] {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; }
 }
@@ -43,6 +49,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const [showVideo, setShowVideo] = useState(false);
   const [booking, setBooking] = useState(false);
   const [liked, setLiked] = useState(false);
+  const sending = useRef<Promise<void>>(Promise.resolve());
   const [count, setCount] = useState(w.interested);
   const [started, setStarted] = useState(false);
   // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
@@ -91,11 +98,20 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     } catch {}
   }
 
-  async function toggleInterest() {
+  function toggleInterest() {
     const next = !liked;
     apply(next, next ? 1 : -1);
     if (localOnly) return;
-    const res = await fetch(`/api/v1/workshops/${w.id}/interest`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: clientId() }) }).catch(() => null);
+    // The server toggles, so quick taps must reach it in order: run them one after another.
+    sending.current = sending.current.then(() => sendInterest(next));
+  }
+
+  async function sendInterest(next: boolean) {
+    // keepalive: the tap still reaches the server if the dancer reloads or leaves straight away.
+    const res = await fetch(`/api/v1/workshops/${w.id}/interest`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: clientId() }) })
+      .catch((e: unknown) => (leaving || (e as Error)?.name === "AbortError" ? "aborted" as const : null));
+    // Cut off by leaving the page: keep the heart (the keepalive request still goes through), don't undo it.
+    if (res === "aborted") return;
     if (!res?.ok) { apply(!next, next ? -1 : 1); return; }
     // The server is the source of truth (this device's saved state can be out of date).
     const server = (await res.json().catch(() => null))?.interested;

@@ -59,6 +59,18 @@ A-08 Studio forgot password
     [Tags]    pending    email
     Pending    Sends a real reset email; needs Resend/SMTP set up. Run by hand.
 
+A-09a Admin sign-in is email and password only
+    [Tags]    guest    admin
+    Open Guest Page    /login?as=admin
+    Get Element Count    button:has-text("Continue with Google")    ==    0
+    Get Element Count    button:has-text("Send code")    ==    0
+    Fill Text    input[name="email"] >> nth=0    nobody@example.com
+    Fill Text    input[name="password"]    wrong-password-123
+    Click    button:has-text("Sign in as admin")
+    Wait For Page
+    Get Url    contains    /login
+    Get Text    p.err[role="alert"]    ==    That admin email and password don't match.
+
 A-09b Admin session opens /admin
     [Tags]    signed-in    admin
     [Teardown]    Keep Session Fresh    ${ADMIN_STATE}

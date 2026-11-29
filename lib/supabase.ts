@@ -34,6 +34,10 @@ export type Profile = {
   favourite_styles: string[];
 };
 
+/** Emails listed in the ADMIN_EMAILS env var (comma-separated), lower-cased. */
+export const adminEmails = () =>
+  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
 export async function getViewer() {
   const supabase = await getSupabase();
   if (!supabase) return { user: null, profile: null };
@@ -45,8 +49,7 @@ export async function getViewer() {
     .eq("id", user.id)
     .maybeSingle();
   // ADMIN_EMAILS (comma-separated) get the site-admin role the first time they sign in.
-  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (profile && profile.role !== "admin" && user.email && admins.includes(user.email.toLowerCase())) {
+  if (profile && profile.role !== "admin" && user.email && adminEmails().includes(user.email.toLowerCase())) {
     const { getAdminSupabase } = await import("./admin");
     const db = getAdminSupabase();
     if (db && !(await db.from("profiles").update({ role: "admin", studio_id: null }).eq("id", user.id)).error) {

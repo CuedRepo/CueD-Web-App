@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { getAdminSupabase } from "./admin";
+import { adminEmails } from "./supabase";
 
 /**
  * Studios type a short password (for now, their studio name). Supabase requires at least 6 characters,
@@ -23,7 +24,23 @@ export async function studioLoginEmail(username: string): Promise<{ email: strin
   return hit ? { email: hit.login_email as string, studioId: hit.id as string, name: hit.name as string } : null;
 }
 
-export const PLATFORMS = ["web", "android", "ios"] as const;
+/**
+ * True if this email belongs to a site admin: listed in ADMIN_EMAILS, or a profile with role 'admin'.
+ * An ADMIN_EMAILS address with no account yet gets one (no password), so the set-password email can reach it.
+ */
+export async function isSiteAdminEmail(email: string): Promise<boolean> {
+  const db = getAdminSupabase();
+  const e = email.trim().toLowerCase();
+  if (!db || !e) return false;
+  if (adminEmails().includes(e)) {
+    await db.auth.admin.createUser({ email: e, email_confirm: true }); // fails harmlessly if the account exists
+    return true;
+  }
+  const { data } = await db.from("profiles").select("id").eq("email", e).eq("role", "admin").limit(1);
+  return Boolean(data?.length);
+}
+
+export const PLATFORMS =["web", "android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 /** Reads the calling app from `X-Client-Platform` (android / ios); anything else counts as web. */
 export const platformOf = (req: Request, fallback?: unknown): Platform => {
