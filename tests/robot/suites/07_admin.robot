@@ -57,3 +57,11 @@ D-03 User accounts show with email
 D-04 Hide and show a listing
     [Tags]    pending    writes
     Pending    Hides a live listing for a minute. Run by hand.
+
+D-05 Admin sees every studio's coupons
+    [Documentation]    Reads only.
+    [Tags]    signed-in    coupons
+    [Teardown]    Keep Session Fresh    ${ADMIN_STATE}
+    Open Signed In Page    ${ADMIN_STATE}    /admin
+    Get Text    id=coupons    contains    Coupons
+    Get Element Count    form:has(select[name="studio_id"]) input[name="code"]    ==    1

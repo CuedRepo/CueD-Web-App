@@ -273,6 +273,18 @@ a.ratechip:hover { background: rgba(255,255,255,.2); }
 .ticket-staff { width: 100%; }
 .checkin-search { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
 .checkin-search .field { flex: 1 1 200px; }
+/* Coupons (feature D) */
+.codebox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.codebox .err { grid-column: 1 / -1; margin: 0; }
+.codebox input { text-transform: uppercase; letter-spacing: .08em; font-family: var(--f-mono); }
+.paysum .disc dd { color: var(--ok); font-weight: 700; }
+.paysum .disc dt b { font-family: var(--f-mono); color: var(--ink); }
+.xbtn { border: 0; background: var(--chip); color: var(--ink); width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; cursor: pointer; margin-left: 4px; }
+.coupongrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .coupongrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.coupongrid .w2 { grid-column: span 2; } .coupongrid .w4 { grid-column: 1 / -1; }
+.wspick { display: grid; gap: 6px; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.wspick label { display: flex; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 500; color: var(--ink); }
 .ci-count { font-family: var(--f-display); font-size: 22px; font-weight: 800; }
 @media (max-width: 720px) { .teachfields { grid-template-columns: minmax(0, 1fr); } }
 .policysect .policy { margin-top: 10px; }

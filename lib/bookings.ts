@@ -12,7 +12,9 @@ const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
 /** What the studio receives for one booking: the workshop price minus the platform commission. The convenience fee never goes to the studio. */
 export const studioShare = (priceInr: number) => Math.round(priceInr * (1 - FEE_PERCENT / 100) * 100) / 100;
 import { notifyDancerOfBooking, notifyStudioOfBooking } from "./notify";
-import { convenienceFee } from "./fees";
+import { CONVENIENCE_FEE_PERCENT } from "./fees";
+import { priceOrder } from "./pricing";
+import { couponMessage, findCoupon } from "./coupons";
 import { policyText } from "./policy";
 
 export type StartResult =
@@ -22,6 +24,8 @@ export type StartResult =
       mode: "preview" | "free" | "test" | "razorpay" | "cashfree";
       bookingId?: string;
       amount_inr?: number;
+      list_price_inr?: number;
+      coupon_discount_inr?: number;
       fee_inr?: number;
       total_inr?: number;
       cashfree?: { order_id: string; payment_session_id: string; environment: "sandbox" | "production" };
@@ -34,7 +38,7 @@ const bad = (status: number, code: string, message: string) => ({ ok: false as c
  * Holds a pending booking. `acceptPolicy` says the dancer ticked "I agree" to the studio's refund policy;
  * the API route decides whether a missing tick is allowed (old app builds). The policy text is stored on the booking.
  */
-export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null; source?: "web" | "android" | "ios"; acceptPolicy?: boolean }): Promise<StartResult> {
+export async function startBooking(input: { workshopId?: string; name?: string; phone?: string; email?: string; age?: unknown; userId?: string | null; source?: "web" | "android" | "ios"; acceptPolicy?: boolean; couponCode?: string | null }): Promise<StartResult> {
   const name = input.name?.trim() ?? "";
   const age = Number(input.age);
   const phone = (input.phone ?? "").replace(/[^\d+]/g, "");
@@ -59,9 +63,20 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't open for booking.");
   if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
 
-  const amount = w.price_inr ?? 0;
-  const fee = convenienceFee(amount); // paid by the dancer on top of the price
-  const total = amount + fee;
+  const listPrice = w.price_inr ?? 0;
+  // One optional coupon from this workshop's studio, priced with the shared rules in lib/pricing.ts.
+  let coupon = null;
+  if (input.couponCode && String(input.couponCode).trim()) {
+    const found = await findCoupon(db, input.couponCode, [w.studio.id], email);
+    if (!found.ok) return bad(400, found.code, couponMessage(found.code));
+    coupon = found.coupon;
+  }
+  const priced = priceOrder({ items: [{ workshopId: w.id, studioId: w.studio.id, priceInr: listPrice }], coupon, feePercent: CONVENIENCE_FEE_PERCENT });
+  if (priced.couponError) return bad(400, priced.couponError.code, couponMessage(priced.couponError.code, priced.couponError.shortByInr));
+  const line = priced.lines[0];
+  const amount = line.amountInr; // the studio's side, after any discount
+  const fee = line.feeInr; // paid by the dancer on top of the price, worked out on the discounted price
+  const total = priced.totalInr;
   // On the live site, a paid workshop whose studio can't take payments yet is not bookable
   // (otherwise a dancer would get a seat without paying). Set ALLOW_TEST_BOOKINGS=true on a preview/test site.
   const canPay = providerReady && Boolean(w.studio.payout_account_id);
@@ -69,14 +84,15 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   const { data: booking, error } = await db
     .from("bookings")
     .insert({ workshop_id: w.id, studio_id: w.studio.id, user_id: input.userId ?? null, source: input.source ?? "web", name, phone, email, age, amount_inr: amount, fee_inr: fee,
+      list_price_inr: listPrice, coupon_id: coupon && line.couponDiscountInr > 0 ? coupon.id : null, coupon_discount_inr: line.couponDiscountInr,
       policy_text: policyText(w.studio), policy_accepted_at: input.acceptPolicy ? new Date().toISOString() : null,
       provider: amount > 0 && providerReady && w.studio.payout_account_id ? provider : null })
     .select("id")
     .single();
   if (error || !booking) return bad(500, "booking_failed", "Couldn't start the booking. Please try again.");
 
-  const money = { amount_inr: amount, fee_inr: fee, total_inr: total };
-  if (amount === 0) return { ok: true, mode: "free", bookingId: booking.id, amount_inr: 0, fee_inr: 0, total_inr: 0 };
+  const money = { amount_inr: amount, list_price_inr: listPrice, coupon_discount_inr: line.couponDiscountInr, fee_inr: fee, total_inr: total };
+  if (amount === 0) return { ok: true, mode: "free", bookingId: booking.id, ...money, fee_inr: 0, total_inr: 0 };
   if (!providerReady || !w.studio.payout_account_id) return { ok: true, mode: "test", bookingId: booking.id, ...money };
 
   if (provider === "cashfree") {

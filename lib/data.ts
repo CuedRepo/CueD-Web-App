@@ -119,7 +119,7 @@ export async function getStudioBookings(studioId: string): Promise<Booking[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("bookings")
-    .select("id, name, phone, email, age, amount_inr, status, created_at, workshop:workshops!inner(title, choreographer_name, starts_at)")
+    .select("id, name, phone, email, age, amount_inr, list_price_inr, coupon_discount_inr, status, created_at, coupon:coupons(code), workshop:workshops!inner(title, choreographer_name, starts_at)")
     .eq("studio_id", studioId)
     .in("status", ["paid", "test"])
     .order("created_at", { ascending: false })

@@ -29,6 +29,7 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 | GET | `/studios/{slug}` | One studio with its profile, `teachers` and upcoming workshops |
 | POST | `/bookings` | `{ workshop_id, name, phone, email, age, accept_policy: true }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
+| POST | `/coupons/validate` | `{ code, items: [workshop_id], email? }` returns the price with the code applied, or a coupon error (below) |
 
 Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio (`slug`, `name`, `area`, `refund_policy_preset`, `refund_policy`).
 
@@ -46,6 +47,17 @@ Each studio also has (any of these can be `null` or empty, so hide what's missin
 | `facilities` | Keys: `ac`, `changing_room`, `showers`, `lockers`, `washrooms`, `mirrors`, `wooden_floor`, `sound_system`, `parking`, `water`, `waiting_area`, `wheelchair` |
 | `cover_image_url` | A wide photo of the studio |
 | `teachers` | `[{ id, name, instagram, photo_url, sort }]` in display order. Display only. |
+
+### Coupon codes
+
+Studios create their own codes (percent or rupees off, with optional cap, minimum price, dates, total uses, uses per person and specific workshops). One code per booking.
+
+1. Show a "Have a code?" link. When the dancer applies a code, call `POST /coupons/validate` with `{ code, items: [workshop_id], email }`. Show `coupon_discount_inr` as its own line and `total_inr` as the new total.
+2. Send the same code as `coupon_code` in `POST /bookings`. It's checked again there. The response's `amount_inr` is the price after the code; `list_price_inr` and `coupon_discount_inr` are also returned.
+
+Errors (400, show `message` under the code box): `coupon_not_found`, `coupon_paused`, `coupon_expired`, `coupon_not_started`, `coupon_used_up`, `coupon_already_used` (per email), `coupon_min_order` ("Add ₹X more to use this code"), `coupon_not_for_these_workshops`.
+
+A code counts as used only once the booking is confirmed. The convenience fee is worked out on the price after the code. The studio funds the discount.
 
 ### Refund policy
 
