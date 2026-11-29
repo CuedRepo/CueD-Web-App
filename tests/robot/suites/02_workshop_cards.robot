@@ -16,7 +16,7 @@ C-01 Card shows only the agreed details
     Get Element States    ${card} >> .date    contains    visible
     Get Element States    ${card} >> .price    contains    visible
     Get Element States    ${card} >> button[aria-label="Interested"]    contains    visible
-    Get Element States    ${card} >> button[aria-label="Watch choreo"]    contains    visible
+    Get Element States    ${card} >> button.watch    contains    visible
     Get Element Count    ${card} >> .book    ==    1
     # Styles and skill levels were removed on 28 Nov
     ${text}=    Get Text    ${card}
@@ -46,7 +46,7 @@ C-02 Interested toggles and is remembered
 C-03 Reel plays and stops
     Open Guest Page    /
     ${card}=    Set Variable    article.card >> nth=0
-    Click    ${card} >> button[aria-label="Watch choreo"]
+    Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video    visible
     ${has_video}=    Get Element Count    ${card} >> .video video
     IF    ${has_video} > 0
@@ -57,7 +57,7 @@ C-03 Reel plays and stops
         Get Element Count    ${card} >> .video iframe    ==    1
     END
     Sleep    2s    Let it play for a moment
-    Click    ${card} >> button[aria-label="Stop and close video"]
+    Click    ${card} >> button[aria-label="Close video"]
     Wait For Elements State    ${card} >> .video    detached
     Get Element States    ${card} >> .poster    contains    visible
 

@@ -345,7 +345,12 @@ details summary { list-style: none; }
 .poster .watch svg { width: 14px; height: 14px; }
 /* Narrow cards: the label would cover the date, so the button becomes a round play icon. */
 .poster { container-type: inline-size; }
-@container (max-width: 310px) { .poster .watch { padding: 11px; } .poster .watch .lbl { display: none; } }
+@container (max-width: 310px) {
+  .poster .watch { padding: 11px; } .poster .watch .lbl { display: none; }
+  /* Hover or keyboard focus: the round button opens out to say what it does. */
+  .poster .watch:hover, .poster .watch:focus-visible { padding: 9px 14px 9px 12px; }
+  .poster .watch:hover .lbl, .poster .watch:focus-visible .lbl { display: inline; }
+}
 /* Booking sheet scrolls inside itself on short screens; the page behind stays put. */
 .sheet { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 html:has(dialog.sheet[open]) { overflow: hidden; }
