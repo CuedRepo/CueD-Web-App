@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
+import { getAdminSupabase } from "@/lib/admin";
 import { parseWorkshop } from "@/lib/workshop-input";
 
 export const dynamic = "force-dynamic";
@@ -24,13 +25,16 @@ async function saveWorkshop(formData: FormData) {
   if ("error" in parsed) redirect(back(id, parsed.error));
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) redirect(back(id, "The date and time are in the past."));
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) redirect(back(id, "Filled can't be more than capacity."));
+  // Admins write with the service-role client (the admin check is above), as row security could
+  // otherwise reject their changes without an error. Studios keep their own row-security rules.
+  const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
   if (id) {
-    let q = supabase.from("workshops").update({ ...parsed.data, studio_id: studioId }).eq("id", id);
+    let q = db.from("workshops").update({ ...parsed.data, studio_id: studioId }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
-    const { error } = await q;
-    if (error) redirect(back(id, "That didn't save. Check the fields and try again."));
+    const { data, error } = await q.select("id");
+    if (error || !data?.length) redirect(back(id, "That didn't save. Check the fields and try again."));
   } else {
-    const { error } = await supabase.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id });
+    const { error } = await db.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id });
     if (error) redirect(back(id, "That didn't save. Check the fields and try again."));
   }
   revalidatePath("/");
