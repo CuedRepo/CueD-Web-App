@@ -108,10 +108,13 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         embed ? (
           <div className="video">
             <iframe src={embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
+            <button type="button" className="vclose" onClick={toggleVideo} aria-label="Close video" title="Close">×</button>
           </div>
         ) : (
           // Placeholder until the studio adds the artist's Instagram reel.
-          <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" /></div>
+          <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" />
+            <button type="button" className="vclose" onClick={toggleVideo} aria-label="Close video" title="Close">×</button>
+          </div>
         )
       ) : (
         <div className="poster" style={{ background: gradient(w.choreographer_name) }}>
