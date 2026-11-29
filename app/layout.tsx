@@ -7,7 +7,6 @@ import "@fontsource-variable/jetbrains-mono";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
-import { Cursor } from "@/components/Cursor";
 import { Wordmark } from "@/components/Wordmark";
 import { gradient } from "@/lib/styles";
 import "./globals.css";
@@ -57,7 +56,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         {children}
         <footer className="site wrap">cueD · Bengaluru</footer>
-        <Cursor />
       </body>
     </html>
   );
