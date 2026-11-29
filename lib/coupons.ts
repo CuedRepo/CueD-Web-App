@@ -62,6 +62,18 @@ export async function findCoupon(
   };
 }
 
+/** Status for coupon lists: Ended, Paused, "Starts 20 Dec" (not started yet) or Live. */
+export function couponStatus(c: { active: boolean; valid_from?: string | null; valid_until?: string | null }): { label: string; live: boolean } {
+  const now = Date.now();
+  if (c.valid_until && Date.parse(c.valid_until) < now) return { label: "Ended", live: false };
+  if (!c.active) return { label: "Paused", live: false };
+  if (c.valid_from && Date.parse(c.valid_from) > now) {
+    const d = new Date(c.valid_from).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+    return { label: `Starts ${d}`, live: false };
+  }
+  return { label: "Live", live: true };
+}
+
 /** "20% off (up to ₹150)", "₹100 off", for lists and the booking sheet. */
 export function offerText(c: { kind: string; value: number; max_discount_inr?: number | null; min_order_inr?: number | null }) {
   const main = c.kind === "percent" ? `${c.value}% off` : `₹${c.value.toLocaleString("en-IN")} off`;
