@@ -205,6 +205,19 @@ footer.site { color: var(--muted); font-size: 12px; padding-block: 48px 32px; te
 .paysum dd { margin: 0; font-variant-numeric: tabular-nums; }
 .paysum .tot { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; }
 .paysum .tot dt { color: inherit; }
+/* Refund policy and the "I agree" tick (booking sheet, studio page, dashboards) */
+.policy { display: grid; gap: 4px; font-size: 13px; background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+.policy b { font-size: 12.5px; }
+.policy p { margin: 0; color: var(--muted); line-height: 1.45; white-space: pre-line; }
+.policy p.clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.linkbtn { justify-self: start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.agree { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.4; }
+.agree input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.btn:disabled, .btn:disabled:hover, .btn:disabled:active { opacity: .45; cursor: not-allowed; transform: none; filter: none; }
+.policysect { max-width: 720px; }
+.policysect summary { font-weight: 700; }
+.policysect .policy { margin-top: 10px; }
+.field textarea { font: inherit; font-size: 14px; font-weight: 400; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; resize: vertical; min-height: 96px; }
 .testnote { margin: 0; font-size: 13.5px; background: var(--sample-bg); color: var(--sample); border-radius: 10px; padding: 10px 12px; }
 .done { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 8px 0; }
 .done h3 { margin: 0; font-family: var(--f-display); font-size: 24px; }

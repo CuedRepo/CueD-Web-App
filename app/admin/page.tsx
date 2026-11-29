@@ -7,6 +7,8 @@ import { gradient } from "@/lib/styles";
 import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
 import Link from "next/link";
 import { getAdminSupabase } from "@/lib/admin";
+import { normalizePolicy } from "@/lib/policy";
+import { PolicyEditor } from "@/components/PolicyEditor";
 import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -60,6 +62,7 @@ async function saveStudio(formData: FormData) {
     instagram: s("instagram").replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "") || null,
     website: /^https?:\/\/\S+$/.test(website) ? website : null,
     notify_email: email || null, payout_account_id: s("payout_account_id") || null,
+    ...normalizePolicy(formData.get("refund_policy_preset"), formData.get("refund_policy")),
   };
   // Adding a studio can also create its login in the same step.
   const loginEmail = id ? "" : s("login_email").toLowerCase();
@@ -180,6 +183,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <label className="field w2">Website<input id={`web-${st.id}`} name="website" type="url" defaultValue={st.website ?? ""} placeholder="https://" /></label>
                 <label className="field w2">Email for new bookings<input id={`ne-${st.id}`} name="notify_email" type="email" defaultValue={st.notify_email ?? ""} /></label>
                 <label className="field w4">Razorpay linked account ID (payouts)<input id={`pay-${st.id}`} name="payout_account_id" defaultValue={st.payout_account_id ?? ""} placeholder="acc_XXXXXXXXXXXXXX" /></label>
+                <PolicyEditor idPrefix={`pol-${st.id}`} preset={st.refund_policy_preset} text={st.refund_policy} />
                 <div className="row w4"><button className="btn" type="submit">Save studio</button><Link className="btn ghost" href={`/studios/${st.slug}`}>View page</Link></div>
               </form>
               <form action={studioLogin} className="row" style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>

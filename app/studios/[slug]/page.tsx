@@ -4,6 +4,7 @@ import { getStudio, getUpcomingWorkshops } from "@/lib/data";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { StudioMap } from "@/components/StudioMap";
 import { directions } from "@/lib/maps";
+import { policyText } from "@/lib/policy";
 
 export const revalidate = 60;
 
@@ -34,7 +35,17 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
       workshops={workshops}
       studios={[studio]}
       lockStudio={slug}
-      top={studio.lat != null ? <section className="sect"><StudioMap studios={[studio]} height={260} /></section> : null}
+      top={
+        <>
+          {studio.lat != null && <section className="sect"><StudioMap studios={[studio]} height={260} /></section>}
+          <section className="sect">
+            <details className="panel policysect">
+              <summary>Refund policy</summary>
+              <div className="policy"><p>{policyText(studio)}</p></div>
+            </details>
+          </section>
+        </>
+      }
       hero={
         <>
           <h1>{studio.name}</h1>

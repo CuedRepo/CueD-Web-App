@@ -24,7 +24,7 @@ async function withBookingOpen(list: Workshop[]): Promise<Workshop[]> {
 }
 
 export const WORKSHOP_FIELDS =
-  "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area)";
+  "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy)";
 
 type Row = Omit<Workshop, "interested" | "trending">;
 
@@ -74,7 +74,7 @@ export async function getStudios(): Promise<Studio[]> {
   if (!supabase) return SAMPLE_STUDIOS;
   const { data, error } = await supabase
     .from("studios")
-    .select("id, slug, name, area, instagram, website, description, address, lat, lng")
+    .select("id, slug, name, area, instagram, website, description, address, lat, lng, refund_policy_preset, refund_policy")
     .order("name");
   if (error) throw error;
   return data as Studio[];

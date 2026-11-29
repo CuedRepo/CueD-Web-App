@@ -5,6 +5,7 @@ import { studioAuthPassword } from "./auth";
 export type AdminStudio = {
   id: string; slug: string; name: string; area: string | null; address: string | null; lat: number | null; lng: number | null;
   instagram: string | null; website: string | null; notify_email: string | null; payout_account_id: string | null; login_email: string | null;
+  refund_policy_preset: string | null; refund_policy: string | null;
 };
 
 /** Every studio with its private fields (booking email, payout account, login). Callers must check the admin role first. */
@@ -12,7 +13,7 @@ export async function getStudiosForAdmin(): Promise<AdminStudio[]> {
   const db = getAdminSupabase();
   if (!db) return [];
   const { data } = await db.from("studios")
-    .select("id, slug, name, area, address, lat, lng, instagram, website, notify_email, payout_account_id, login_email")
+    .select("id, slug, name, area, address, lat, lng, instagram, website, notify_email, payout_account_id, login_email, refund_policy_preset, refund_policy")
     .order("name");
   return (data ?? []) as AdminStudio[];
 }
