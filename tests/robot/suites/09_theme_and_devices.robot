@@ -67,7 +67,7 @@ T-04 iPhone Safari plays the reel inline
     New Page    ${BASE_URL}/
     Wait For Page
     ${card}=    Set Variable    article.card >> nth=0
-    Click    ${card} >> button[aria-label="Watch choreo"]
+    Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video    visible
     ${has_video}=    Get Element Count    ${card} >> .video video
     IF    ${has_video} > 0
@@ -77,6 +77,6 @@ T-04 iPhone Safari plays the reel inline
         ${fs}=    Evaluate JavaScript    ${None}    () => !!(document.fullscreenElement || document.webkitFullscreenElement)
         Should Not Be True    ${fs}    The reel went fullscreen
     END
-    Click    ${card} >> button[aria-label="Stop and close video"]
+    Click    ${card} >> button[aria-label="Close video"]
     Wait For Elements State    ${card} >> .video    detached
     Close Browser
