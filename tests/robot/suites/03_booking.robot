@@ -130,6 +130,27 @@ B-10 The API refuses a booking without the policy tick
     ...    async () => { const r = await fetch('/api/v1/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workshop_id: 'sample-check', name: 'Robot Test', phone: '9876543210', email: 'robot@example.com', age: 22 }) }); const j = await r.json(); return r.status + ' ' + (j.error ? j.error.code : ''); }
     Should Be Equal    ${r}    400 policy_not_accepted
 
+B-11 Coupon box on a sample listing
+    [Documentation]    Only checks a made-up code, which the server refuses before anything is saved.
+    [Tags]    guest    coupons
+    Open Guest Page    /
+    Open Booking Sheet On Sample
+    ${paid}=    Get Element Count    dialog.sheet .paysum
+    Skip If    ${paid} == 0    This sample listing is free, so there's no code box.
+    Click    dialog.sheet button.linkbtn:has-text("Have a code?")
+    Fill Text    dialog.sheet .codebox input    NOSUCHCODE1
+    Click    dialog.sheet .codebox button:has-text("Apply")
+    Get Text    dialog.sheet .codebox .err    contains    doesn't exist
+    Get Element Count    dialog.sheet .paysum .disc    ==    0
+    Click    dialog.sheet .sheet-x
+
+B-12 The API refuses an unknown coupon
+    [Tags]    guest    coupons
+    Open Guest Page    /
+    ${r}=    Evaluate JavaScript    ${None}
+    ...    async () => { const r = await fetch('/api/v1/coupons/validate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: 'NOSUCHCODE1', items: ['00000000-0000-0000-0000-000000000000'] }) }); const j = await r.json(); return r.status + ' ' + (j.error ? j.error.code : ''); }
+    Should Match Regexp    ${r}    ^(400 coupon_not_found|404 not_bookable)$
+
 B-06 Real workshop before payments are on
     [Tags]    pending
     Pending    Would write a booking for a real workshop to the live database. Run by hand on a test workshop you hide afterwards.

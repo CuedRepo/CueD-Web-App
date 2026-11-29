@@ -49,8 +49,29 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [agreed, setAgreed] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
   const d = dayParts(w.starts_at);
-  const fee = convenienceFee(w.price_inr);
-  const total = (w.price_inr ?? 0) + fee;
+  // Coupon: checked on the server (POST /api/v1/coupons/validate) and again when the booking starts.
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [codeErr, setCodeErr] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState<{ code: string; coupon_discount_inr: number; fee_inr: number; total_inr: number } | null>(null);
+  const price = w.price_inr ?? 0;
+  const fee = applied ? applied.fee_inr : convenienceFee(w.price_inr);
+  const total = applied ? applied.total_inr : price + fee;
+  const form = useRef<HTMLFormElement>(null);
+
+  async function applyCode() {
+    const code = codeInput.trim();
+    if (!code) return;
+    setApplying(true); setCodeErr("");
+    const email = (form.current?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? "";
+    const res = await fetch("/api/v1/coupons/validate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, items: [w.id], email }) }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setApplying(false);
+    if (!res?.ok) { setApplied(null); setCodeErr(data.error?.message ?? "Couldn't check that code. Try again."); return; }
+    setApplied({ code: data.code, coupon_discount_inr: data.coupon_discount_inr, fee_inr: data.fee_inr, total_inr: data.total_inr });
+  }
+  const removeCode = () => { setApplied(null); setCodeInput(""); setCodeErr(""); };
 
   const [me, setMe] = useState<{ full_name?: string; phone?: string; email?: string; age?: number; role?: string } | null>(null);
   useEffect(() => {
@@ -78,7 +99,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
     const res = await fetch("/api/v1/bookings", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ workshop_id: w.id, name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"), age: Number(fd.get("age")), accept_policy: agreed }),
+      body: JSON.stringify({ workshop_id: w.id, name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"), age: Number(fd.get("age")), accept_policy: agreed, coupon_code: applied?.code ?? null }),
     });
     const data = (await res.json().catch(() => ({}))) as StartResponse;
     if (!res.ok || data.error) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
@@ -144,26 +165,41 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
           </div>
         )}
         {step === "form" && me?.role !== "studio" && (
-          <form onSubmit={start} className="sheet-form" key={me ? "me" : "guest"}>
+          <form ref={form} onSubmit={start} className="sheet-form" key={me ? "me" : "guest"}>
             <div className="two">
               <label className="field">Name<input name="name" required autoComplete="name" pattern={NAME_RE} title="Letters only, please (no numbers)" maxLength={80} defaultValue={me?.full_name ?? ""} /></label>
               <label className="field">Age<input name="age" type="number" required min="5" max="100" inputMode="numeric" defaultValue={me?.age ?? ""} /></label>
             </div>
             <label className="field">Phone<input name="phone" type="tel" required inputMode="tel" autoComplete="tel" pattern="[0-9+ ]{10,15}" placeholder="10-digit mobile" defaultValue={me?.phone ?? ""} /></label>
             <label className="field">Email<input name="email" type="email" required autoComplete="email" pattern={EMAIL_RE} title="Enter a full email, like name@gmail.com" defaultValue={me?.email ?? ""} /></label>
-            {fee > 0 && (
+            {price > 0 && (
               <dl className="paysum">
                 <div><dt>Workshop</dt><dd>{fmtINR(w.price_inr)}</dd></div>
-                <div><dt>Convenience fee</dt><dd>{fmtINR(fee)}</dd></div>
+                {applied && (
+                  <div className="disc"><dt>Code <b>{applied.code}</b> <button type="button" className="xbtn" onClick={removeCode} aria-label={`Remove code ${applied.code}`}>×</button></dt><dd>−{fmtINR(applied.coupon_discount_inr)}</dd></div>
+                )}
+                {fee > 0 && <div><dt>Convenience fee</dt><dd>{fmtINR(fee)}</dd></div>}
                 <div className="tot"><dt>Total</dt><dd>{fmtINR(total)}</dd></div>
               </dl>
             )}
+            {price > 0 && !applied && (codeOpen ? (
+              <div className="codebox">
+                <label className="field">Code
+                  <input value={codeInput} onChange={(e) => { setCodeInput(e.target.value.toUpperCase()); setCodeErr(""); }} autoCapitalize="characters" autoComplete="off" maxLength={20}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyCode(); } }} aria-invalid={!!codeErr} aria-describedby="code-err" />
+                </label>
+                <button type="button" className="btn ghost" onClick={applyCode} disabled={applying || !codeInput.trim()}>{applying ? "Checking…" : "Apply"}</button>
+                {codeErr && <p id="code-err" className="err" role="alert">{codeErr}</p>}
+              </div>
+            ) : (
+              <button type="button" className="linkbtn" onClick={() => setCodeOpen(true)}>Have a code?</button>
+            ))}
             <PolicyText studio={w.studio.name} text={policyText(w.studio)} />
             <label className="agree">
               <input type="checkbox" name="accept_policy" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
             </label>
-            <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(fee > 0 ? total : w.price_inr)}</button>
+            <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
             <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
               {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>sign in</a> to save it to your profile.</>}
             </p>

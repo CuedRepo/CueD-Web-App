@@ -11,6 +11,8 @@ import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
 import Link from "next/link";
 import { getAdminSupabase } from "@/lib/admin";
 import { normalizePolicy } from "@/lib/policy";
+import { parseCouponForm } from "@/lib/coupon-input";
+import { offerText } from "@/lib/coupons";
 import { PolicyEditor } from "@/components/PolicyEditor";
 import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
 
@@ -45,6 +47,35 @@ async function signOutEverywhere() {
 }
 
 /** Adds a studio, or saves one's details (including the private booking email and payout account). */
+/** Admin: create a coupon for any studio (all of that studio's workshops). */
+async function adminCreateCoupon(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { user, profile } = await getViewer();
+  if (!supabase || profile?.role !== "admin") redirect("/login?as=admin");
+  const studioId = String(formData.get("studio_id") ?? "");
+  formData.set("scope", "all");
+  const parsed = parseCouponForm(formData, []);
+  if (!studioId) redirect(`/admin?coupon_err=${encodeURIComponent("Pick a studio.")}#coupons`);
+  if (!parsed.ok) redirect(`/admin?coupon_err=${encodeURIComponent(parsed.error)}#coupons`);
+  const { error } = await supabase.from("coupons").insert({ ...parsed.row, studio_id: studioId, created_by: user?.id ?? null });
+  revalidatePath("/admin");
+  if (error) redirect(`/admin?coupon_err=${encodeURIComponent(error.code === "23505" ? "That studio already has a code with that name." : "Couldn't save the code.")}#coupons`);
+  redirect("/admin?coupon=added#coupons");
+}
+
+/** Admin: pause or resume any coupon. */
+async function adminToggleCoupon(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { profile } = await getViewer();
+  if (!supabase || profile?.role !== "admin") redirect("/login?as=admin");
+  const active = formData.get("op") === "resume";
+  await supabase.from("coupons").update({ active }).eq("id", String(formData.get("id") ?? ""));
+  revalidatePath("/admin");
+  redirect(`/admin?coupon=${active ? "resumed" : "paused"}#coupons`);
+}
+
 async function saveStudio(formData: FormData) {
   "use server";
   const { profile } = await getViewer();
@@ -115,6 +146,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
   const allTeachers = await getTeachers();
+  // Every coupon across studios, with confirmed uses and total discount given.
+  const adminDb = getAdminSupabase();
+  const [{ data: couponData }, { data: redemptionData }] = adminDb
+    ? await Promise.all([
+        adminDb.from("coupons").select("id, studio_id, code, kind, value, max_discount_inr, min_order_inr, valid_until, max_uses, active, created_at").order("created_at", { ascending: false }),
+        adminDb.from("coupon_redemptions").select("coupon_id, discount_inr"),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const allCoupons = (couponData ?? []) as { id: string; studio_id: string; code: string; kind: string; value: number; max_discount_inr: number | null; min_order_inr: number | null; valid_until: string | null; max_uses: number | null; active: boolean }[];
+  const couponUses = new Map<string, { n: number; inr: number }>();
+  for (const r of redemptionData ?? []) {
+    const u = couponUses.get(r.coupon_id as string) ?? { n: 0, inr: 0 };
+    couponUses.set(r.coupon_id as string, { n: u.n + 1, inr: u.inr + (r.discount_inr as number) });
+  }
+  const studioName = new Map(studioRows.map((st) => [st.id, st.name]));
   // Checked-in dancers per workshop, for the listings table.
   const checkins = new Map<string, number>();
   if (all.length) {
@@ -250,6 +296,56 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="coupons"><h2>Coupons</h2><span>every studio&apos;s codes · studios fund their own</span></div>
+        {sp.coupon && <p className="ok" role="status">{sp.coupon === "added" ? "Code created." : sp.coupon === "paused" ? "Code paused." : "Code is live again."}</p>}
+        {sp.coupon_err && <p className="err" role="alert">{sp.coupon_err}</p>}
+        <div className="tablewrap" style={{ marginTop: 0 }}>
+          <table>
+            <thead><tr><th>Code</th><th>Studio</th><th>Offer</th><th>Used</th><th>Given</th><th></th></tr></thead>
+            <tbody>
+              {allCoupons.map((c) => {
+                const u = couponUses.get(c.id) ?? { n: 0, inr: 0 };
+                const ended = c.valid_until && Date.parse(c.valid_until) < Date.now();
+                return (
+                  <tr key={c.id}>
+                    <td><b className="mono-code" style={{ fontSize: 15 }}>{c.code}</b></td>
+                    <td>{studioName.get(c.studio_id) ?? "–"}</td>
+                    <td>{offerText(c)}</td>
+                    <td>{u.n}{c.max_uses ? ` / ${c.max_uses}` : ""}</td>
+                    <td>{inr(u.inr)}</td>
+                    <td>
+                      <form action={adminToggleCoupon} className="row">
+                        {ended ? <span className="pill off">Ended</span> : c.active ? <span className="pill live">Live</span> : <span className="pill off">Paused</span>}
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="op" value={c.active ? "pause" : "resume"} />
+                        <button className="btn ghost" type="submit">{c.active ? "Pause" : "Resume"}</button>
+                      </form>
+                    </td>
+                  </tr>
+                );
+              })}
+              {allCoupons.length === 0 && <tr><td colSpan={6} className="sub">No codes yet. Studios create them on their dashboard.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <details className="panel" style={{ marginTop: 12 }} open={!!sp.coupon_err}>
+          <summary><b>+ New code for a studio</b></summary>
+          <form action={adminCreateCoupon} className="coupongrid" style={{ marginTop: 12 }}>
+            <label className="field w2">Studio<select id="acp-studio" name="studio_id" required defaultValue=""><option value="" disabled>Pick a studio</option>{studioRows.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></label>
+            <label className="field">Code<input id="acp-code" name="code" required minLength={3} maxLength={20} placeholder="DANCE20" style={{ textTransform: "uppercase" }} /></label>
+            <label className="field">Type<select id="acp-kind" name="kind" defaultValue="percent"><option value="percent">% off</option><option value="flat">₹ off</option></select></label>
+            <label className="field">How much off<input id="acp-value" name="value" type="number" required min="1" /></label>
+            <label className="field">Max discount ₹ (for % off)<input id="acp-cap" name="max_discount_inr" type="number" min="1" /></label>
+            <label className="field">Minimum price ₹<input id="acp-min" name="min_order_inr" type="number" min="0" /></label>
+            <label className="field">Uses per person<input id="acp-per" name="max_uses_per_email" type="number" min="1" defaultValue={1} /></label>
+            <label className="field">Starts<input id="acp-from" name="valid_from" type="date" /></label>
+            <label className="field">Ends<input id="acp-until" name="valid_until" type="date" /></label>
+            <label className="field">Total uses<input id="acp-uses" name="max_uses" type="number" min="1" /></label>
+            <p className="fine w4">Works on all of that studio&apos;s workshops, and the studio funds the discount. Studios can pick specific workshops from their own dashboard.</p>
+            <div className="row w4"><button className="btn" type="submit">Create code</button></div>
+          </form>
+        </details>
 
         <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span>edit, hide or show any workshop · <Link href="/submit">+ New workshop</Link></span></div>
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}

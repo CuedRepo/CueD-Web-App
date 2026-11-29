@@ -96,10 +96,21 @@ export const openapi = {
       post: {
         summary: "Start a booking (no sign-in)",
         description: "Show the studio's refund policy first; accept_policy must be true (400 policy_not_accepted otherwise; older Android/iOS builds that omit it are still accepted for now). mode=razorpay: open Razorpay Checkout (web) or the Razorpay Android/iOS SDK with the returned options, then call /bookings/{id}/confirm. mode=test or free: call confirm with {}.",
-        requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age", "accept_policy"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" }, accept_policy: { const: true, description: "The dancer ticked I agree to the studio's refund policy" } } }),
+        requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age", "accept_policy"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" }, accept_policy: { const: true, description: "The dancer ticked I agree to the studio's refund policy" }, coupon_code: { type: "string", description: "Optional; one code per booking" } } }),
         responses: {
-          201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"], description: "workshop price" }, fee_inr: { type: ["integer", "null"], description: "convenience fee paid by the dancer" }, total_inr: { type: ["integer", "null"], description: "what the dancer pays" }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
+          201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"], description: "workshop price after any coupon" }, list_price_inr: { type: ["integer", "null"] }, coupon_discount_inr: { type: "integer" }, fee_inr: { type: ["integer", "null"], description: "convenience fee paid by the dancer" }, total_inr: { type: ["integer", "null"], description: "what the dancer pays" }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
           400: err, 403: err, 404: err, 409: err,
+        },
+      },
+    },
+    "/coupons/validate": {
+      post: {
+        summary: "Check a coupon code and get the price with it applied",
+        requestBody: json({ type: "object", required: ["code", "items"], properties: { code: { type: "string" }, items: { type: "array", items: { type: "string" }, description: "workshop ids" }, email: { type: "string", description: "Checks the per-person limit" } } }),
+        responses: {
+          200: { description: "OK", ...json({ type: "object", properties: { code: { type: "string" }, subtotal_inr: { type: "integer" }, coupon_discount_inr: { type: "integer" }, fee_inr: { type: "integer" }, total_inr: { type: "integer" }, lines: { type: "array", items: { type: "object", properties: { workshop_id: { type: "string" }, list_price_inr: { type: "integer" }, coupon_discount_inr: { type: "integer" }, amount_inr: { type: "integer" }, fee_inr: { type: "integer" } } } } } }) },
+          400: { ...err, description: "coupon_not_found, coupon_paused, coupon_expired, coupon_not_started, coupon_used_up, coupon_already_used, coupon_min_order, coupon_not_for_these_workshops" },
+          404: err,
         },
       },
     },

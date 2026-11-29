@@ -79,6 +79,20 @@ S-11 Check-in section is there
     Get Text    id=checkin    contains    Check-in
     Get Text    main    contains    Scan a dancer's QR with your phone camera
 
+S-12 Coupons section is there
+    [Documentation]    Reads only. Creating, pausing and using a code is S-13, by hand.
+    [Tags]    coupons
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard
+    Wait For Page
+    Get Text    id=coupons    contains    Coupons
+    Get Element Count    form input[name="code"]    ==    1
+    Get Element Count    form select[name="kind"]    ==    1
+
+S-13 Create, use, pause a code
+    [Tags]    pending    writes    coupons
+    Pending    By hand: create TEST20 (20% off, max ₹150), book a test workshop with it (₹150 off, fee on the rest), try it again with the same email after confirming (refused), pause it (refused as paused).
+
 S-06 Studio stays signed in, then signs out
     [Documentation]    Sign out ends every session of this studio login, so it only runs with "run.bat signout".
     [Tags]    signout

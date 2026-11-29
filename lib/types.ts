@@ -46,6 +46,9 @@ export type Booking = {
   email: string;
   age: number | null;
   amount_inr: number;
+  list_price_inr?: number | null;
+  coupon_discount_inr?: number;
+  coupon?: { code: string } | null;
   status: "pending" | "paid" | "test" | "failed";
   created_at: string;
   workshop: { title: string; choreographer_name: string; starts_at: string };
