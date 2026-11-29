@@ -120,3 +120,11 @@ export async function getWorkshop(id: string): Promise<Workshop | null> {
   if (!data) return null;
   return (await withStats([data as unknown as Row]))[0];
 }
+
+/** The public page slug of a studio login's own studio (for its "My page" link). */
+export async function getStudioSlug(studioId: string): Promise<string | null> {
+  const supabase = await getSupabase();
+  if (!supabase) return null;
+  const { data } = await supabase.from("studios").select("slug").eq("id", studioId).maybeSingle();
+  return (data?.slug as string | undefined) ?? null;
+}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fail, ok, preflight, readJson, requireStudio } from "@/lib/api";
-import { anonClient, studioAuthPassword } from "@/lib/auth";
+import { anonClient, passwordProblem, PW_MESSAGES, studioAuthPassword } from "@/lib/auth";
 
 export const OPTIONS = preflight;
 
@@ -9,7 +9,9 @@ export async function POST(req: Request) {
   const s = await requireStudio(req);
   if (s instanceof NextResponse) return s;
   const { current_password, new_password } = await readJson<{ current_password: string; new_password: string }>(req);
-  if (!new_password || String(new_password).length < 8) return fail(400, "weak_password", "Use at least 8 characters.");
+  const { data: st } = await s.db.from("studios").select("name").eq("id", s.studioId).maybeSingle();
+  const problem = passwordProblem(String(new_password ?? ""), { studioName: st?.name, current: String(current_password ?? "") });
+  if (problem) return fail(400, "weak_password", PW_MESSAGES[problem]);
   const { data: { user } } = await s.db.auth.getUser();
   if (!user?.email) return fail(401, "unauthorized", "Sign in as a studio first.");
   const check = await anonClient().auth.signInWithPassword({ email: user.email, password: studioAuthPassword(String(current_password ?? "")) });

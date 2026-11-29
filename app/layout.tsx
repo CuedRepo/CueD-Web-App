@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
 import { gradient } from "@/lib/styles";
+import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,6 +33,8 @@ function ProfileChip({ name, photo }: { name: string; photo: string | null }) {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { user, profile } = await getViewer();
+  // Studio logins get their own pages in the nav instead of the public Workshops and Studios lists.
+  const studioSlug = profile?.role === "studio" && profile.studio_id ? await getStudioSlug(profile.studio_id) : null;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -42,8 +45,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap nav">
             <Link href="/" className="logo" aria-label="cueD home"><Wordmark /> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
-              <NavLinks links={[
-                profile?.role === "studio" ? ["/dashboard", "Dashboard", "hide-sm"] : ["/", "Workshops", "hide-sm"],
+              <NavLinks links={profile?.role === "studio" ? [
+                ["/dashboard", "Dashboard"],
+                ...(studioSlug ? [[`/studios/${studioSlug}`, "My page", undefined, "My public page: what dancers see"] as [string, string, undefined, string]] : []),
+              ] : [
+                ["/", "Workshops", "hide-sm"],
                 ["/studios", "Studios"],
               ]} />
               <ThemeToggle />

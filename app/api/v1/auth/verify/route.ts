@@ -1,5 +1,5 @@
 import { fail, ok, preflight, readJson } from "@/lib/api";
-import { anonClient, markSignupSource, platformOf, sessionBody } from "@/lib/auth";
+import { anonClient, isStudioUser, markSignupSource, platformOf, sessionBody, STUDIO_ONLY_PASSWORD } from "@/lib/auth";
 
 export const OPTIONS = preflight;
 
@@ -17,6 +17,10 @@ export async function POST(req: Request) {
     ? await db.auth.verifyOtp({ phone: String(phone), token, type: "sms" })
     : await db.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token, type: "email" });
   if (error || !data.session) return fail(401, "invalid_code", "That code is wrong or has expired.");
+  if (await isStudioUser(data.session.user.id)) {
+    await db.auth.signOut(); // studios sign in with their password only (POST /auth/studio)
+    return fail(403, "studio_password_only", STUDIO_ONLY_PASSWORD);
+  }
   await markSignupSource(data.session.user.id, platformOf(req));
   return ok(sessionBody(data.session));
 }

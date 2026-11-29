@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
-import { isSiteAdminEmail, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
+import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_ONLY_PASSWORD, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · cueD" };
@@ -46,6 +46,7 @@ async function sendCode(formData: FormData) {
   if (kind === "email") {
     const email = raw.toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(back(as, { error: "email", kind }));
+    if (await isStudioEmail(email)) redirect(back("studio", { error: "studioonly" }));
     const { error } = await supabase.auth.signInWithOtp({ email, options: { data, emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` } });
     redirect(error ? back(as, { error: "send", kind }) : back(as, { step: "code", kind, to: email, next }));
   }
@@ -67,7 +68,13 @@ async function verifyCode(formData: FormData) {
   const { error } = kind === "email"
     ? await supabase.auth.verifyOtp({ email: to, token, type: "email" })
     : await supabase.auth.verifyOtp({ phone: to, token, type: "sms" });
-  redirect(error ? back(as, { step: "code", kind, to, next, error: "code" }) : next);
+  if (error) redirect(back(as, { step: "code", kind, to, next, error: "code" }));
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user && (await isStudioUser(user.id))) {
+    await supabase.auth.signOut();
+    redirect(back("studio", { error: "studioonly" }));
+  }
+  redirect(next);
 }
 
 async function studioSignIn(formData: FormData) {
@@ -81,7 +88,8 @@ async function studioSignIn(formData: FormData) {
   if (!login || !password) redirect(back("studio", { error: "studio" }));
   const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: studioAuthPassword(password) });
   if (error) redirect(back("studio", { error: error.status === 429 ? "locked" : "studio" }));
-  redirect("/dashboard");
+  // Signed in with an easy-to-guess password (e.g. the studio name it was set up with): ask for a new one.
+  redirect(passwordProblem(password, { studioName: login.name }) ? "/studio?weak=1#account" : "/dashboard");
 }
 
 async function studioForgot(formData: FormData) {
@@ -135,6 +143,7 @@ const ERR: Record<string, string> = {
   studio: "That studio name and password don't match.",
   admin: "That admin email and password don't match.",
   locked: "Too many attempts. Wait a few minutes and try again.",
+  studioonly: STUDIO_ONLY_PASSWORD,
   "1": "Sign-in didn't work. Please try again.",
 };
 
