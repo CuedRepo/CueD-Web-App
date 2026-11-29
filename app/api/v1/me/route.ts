@@ -1,5 +1,6 @@
 import { clientFor, fail, ok, preflight, readJson } from "@/lib/api";
 import { getAdminSupabase } from "@/lib/admin";
+import { ensureProfile } from "@/lib/supabase";
 
 export const OPTIONS = preflight;
 const FIELDS = "role, studio_id, full_name, phone, age, avatar_url, favourite_styles";
@@ -9,6 +10,7 @@ async function me(req: Request) {
   if (!db) return { error: fail(503, "not_configured", "The database isn't connected yet.") };
   const { data: { user } } = await db.auth.getUser();
   if (!user) return { error: fail(401, "unauthorized", "Sign in first.") };
+  await ensureProfile(user); // a missing profile row would make PATCH save nothing
   return { db, user };
 }
 

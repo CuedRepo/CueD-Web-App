@@ -13,6 +13,10 @@ async function saveProfile(formData: FormData) {
   "use server";
   const supabase = await getSupabase();
   if (!supabase) redirect("/login");
+  // getViewer also creates a missing profile row; without one the update below changes nothing.
+  const { user, profile } = await getViewer();
+  if (!user) redirect("/login?next=/me");
+  if (!profile) redirect("/me?err=save#profile");
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   // Same rule as the booking form: a 10-digit mobile, optionally with +91.
   const digits = s("phone").replace(/\D/g, "");
