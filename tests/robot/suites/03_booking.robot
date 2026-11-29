@@ -1,0 +1,117 @@
+*** Settings ***
+Documentation       Booking: B-01 to B-08. Bookings are only ever made on sample listings, which the site
+...                 confirms on screen without saving or charging anything. Real-workshop and payment
+...                 cases stay pending until Razorpay is set up.
+Resource            ../resources/cued.resource
+Suite Setup         Run Keywords    Open cueD Browser    AND    Pick Dancer Session
+Test Tags           booking
+
+
+*** Test Cases ***
+B-01 Sample listing booking
+    [Tags]    guest
+    Open Guest Page    /
+    Open Booking Sheet On Sample
+    Fill Text    dialog.sheet input[name="name"]    ${T_NAME}
+    Fill Text    dialog.sheet input[name="age"]    ${T_AGE}
+    Fill Text    dialog.sheet input[name="phone"]    ${T_PHONE}
+    Fill Text    dialog.sheet input[name="email"]    ${T_EMAIL}
+    Click    dialog.sheet button[type="submit"]
+    Get Text    dialog.sheet .done h3    contains    You're in
+    Get Text    dialog.sheet .done p    ==    Sample listing: nothing was booked or charged.
+    Click    dialog.sheet .done button:has-text("Done")
+    Wait For Elements State    dialog.sheet    detached
+
+B-02 Form checks bad input
+    [Tags]    guest
+    Open Guest Page    /
+    Open Booking Sheet On Sample
+    Fill Text    dialog.sheet input[name="name"]    ${T_NAME}
+    Fill Text    dialog.sheet input[name="age"]    3
+    Fill Text    dialog.sheet input[name="phone"]    12345
+    Fill Text    dialog.sheet input[name="email"]    not-an-email
+    Click    dialog.sheet button[type="submit"]
+    # The browser blocks the submit: the form is still there and each bad field is flagged
+    Get Element States    dialog.sheet form    contains    visible
+    ${ok}=    Evaluate JavaScript    dialog.sheet input[name="age"]    (el) => el.validity.valid
+    Should Not Be True    ${ok}    The age field should be flagged as invalid
+    ${ok}=    Evaluate JavaScript    dialog.sheet input[name="phone"]    (el) => el.validity.valid
+    Should Not Be True    ${ok}    The phone field should be flagged as invalid
+    ${ok}=    Evaluate JavaScript    dialog.sheet input[name="email"]    (el) => el.validity.valid
+    Should Not Be True    ${ok}    The email field should be flagged as invalid
+    Get Element Count    dialog.sheet .done    ==    0
+
+B-03 Price and convenience fee add up
+    [Tags]    guest
+    Open Guest Page    /
+    Require Sample Card With Book Button
+    ${card}=    Set Variable    ${SAMPLE_CARD}:has(button.book):not(:has(.price:text-is("Free"))) >> nth=0
+    ${n}=    Get Element Count    ${SAMPLE_CARD}:has(button.book):not(:has(.price:text-is("Free")))
+    Skip If    ${n} == 0    Only free sample listings are up.
+    ${price_text}=    Get Text    ${card} >> .price
+    ${price}=    Rupees    ${price_text}
+    Click    ${card} >> button.book
+    Wait For Elements State    dialog.sheet    visible
+    ${fee}=    Evaluate    math.ceil(${price} * 2.5 / 100)    modules=math
+    ${total}=    Evaluate    ${price} + ${fee}
+    ${w}=    Get Text    dialog.sheet .paysum div >> nth=0 >> dd
+    ${f}=    Get Text    dialog.sheet .paysum div >> nth=1 >> dd
+    ${t}=    Get Text    dialog.sheet .paysum .tot dd
+    ${w}=    Rupees    ${w}
+    ${f}=    Rupees    ${f}
+    ${t}=    Rupees    ${t}
+    Should Be Equal As Integers    ${w}    ${price}    Workshop line should match the card price
+    Should Be Equal As Integers    ${f}    ${fee}    Convenience fee should be 2.5% rounded up
+    Should Be Equal As Integers    ${t}    ${total}    Total should be price + fee
+    ${btn}=    Get Text    dialog.sheet button[type="submit"]
+    ${btn}=    Rupees    ${btn}
+    Should Be Equal As Integers    ${btn}    ${total}    The button should show the total
+
+B-04 Close the sheet with x and Esc
+    [Tags]    guest
+    Open Guest Page    /
+    Open Booking Sheet On Sample
+    Click    dialog.sheet .sheet-x
+    Wait For Elements State    dialog.sheet    detached
+    Click    ${SAMPLE_CARD}:has(button.book) >> nth=0 >> button.book
+    Wait For Elements State    dialog.sheet    visible
+    Keyboard Key    press    Escape
+    Wait For Elements State    dialog.sheet    detached
+    # Page is still usable
+    Fill Text    id=q    a
+    Fill Text    id=q    ${EMPTY}
+
+B-04b Close the sheet by tapping outside on a phone
+    [Documentation]    Known issue: the sheet ignores taps outside it (found by this test on 29 Nov).
+    [Tags]    guest    phone    known-issue
+    Open Guest Page    /    viewport=${PHONE}
+    Open Booking Sheet On Sample
+    ${box}=    Get BoundingBox    dialog.sheet
+    IF    ${box}[y] < 40
+        Skip    On this screen size the sheet fills the top of the screen, so there is no outside to tap.
+    END
+    Mouse Button    click    187    10
+    Wait For Elements State    dialog.sheet    detached    timeout=3s
+
+B-05 Signed-in details fill in
+    [Tags]    signed-in
+    [Teardown]    Keep Session Fresh    ${ME_STATE}
+    Open Signed In Page    ${ME_STATE}    /
+    Open Booking Sheet On Sample
+    Get Text    dialog.sheet .fine    contains    Booking as you.
+    Get Property    dialog.sheet input[name="email"]    value    !=    ${EMPTY}
+    ${name}=    Get Property    dialog.sheet input[name="name"]    value
+    Log    Name filled in: ${name}
+    Click    dialog.sheet .sheet-x
+
+B-06 Real workshop before payments are on
+    [Tags]    pending
+    Pending    Would write a booking for a real workshop to the live database. Run by hand on a test workshop you hide afterwards.
+
+B-07 Paid booking end to end
+    [Tags]    pending    payments
+    Pending    Needs Razorpay keys and a studio payout ID (Razorpay test mode first).
+
+B-08 Cancelled payment
+    [Tags]    pending    payments
+    Pending    Needs Razorpay keys and a studio payout ID.
