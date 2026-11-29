@@ -47,7 +47,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const fee = convenienceFee(w.price_inr);
   const total = (w.price_inr ?? 0) + fee;
 
-  const [me, setMe] = useState<{ full_name?: string; phone?: string; email?: string; age?: number } | null>(null);
+  const [me, setMe] = useState<{ full_name?: string; phone?: string; email?: string; age?: number; role?: string } | null>(null);
   useEffect(() => {
     dialog.current?.showModal();
     // Signed-in dancers get their saved details filled in; guests just type them.
@@ -131,7 +131,13 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         <p>{d.date} {d.month} · {d.weekday} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>
       <div className="sheet-body">
-        {step === "form" && (
+        {step === "form" && me?.role === "studio" && (
+          <div className="sheet-form">
+            <p>Studio accounts can&apos;t book workshops. To book a class, sign out and use a dancer account.</p>
+            <div><button type="button" className="btn ghost" onClick={() => dialog.current?.close()}>Close</button></div>
+          </div>
+        )}
+        {step === "form" && me?.role !== "studio" && (
           <form onSubmit={start} className="sheet-form" key={me ? "me" : "guest"}>
             <div className="two">
               <label className="field">Name<input name="name" required autoComplete="name" pattern={NAME_RE} title="Letters only, please (no numbers)" maxLength={80} defaultValue={me?.full_name ?? ""} /></label>

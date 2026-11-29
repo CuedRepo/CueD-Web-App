@@ -80,6 +80,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const sp = await searchParams;
   const { user, profile } = await getViewer();
   if (!user) redirect("/login?next=/me");
+  // Studio accounts manage everything on /studio; the dancer profile (and its extra sign-in methods) isn't for them.
+  if (profile?.role === "studio") redirect("/studio");
   const supabase = (await getSupabase())!;
   const { data } = await supabase
     .from("bookings")
@@ -114,7 +116,6 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
             {name}
           </h1>
           <div className="row">
-            {profile?.role === "studio" && <Link className="btn ghost" href="/studio">Studio dashboard</Link>}
             <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
           </div>
         </div>

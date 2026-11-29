@@ -38,7 +38,7 @@ async function saveWorkshop(formData: FormData) {
     if (error) redirect(back(id, "That didn't save. Check the fields and try again."));
   }
   revalidatePath("/");
-  redirect(isAdmin ? "/admin#listings" : id ? "/studio?edited=1#workshops" : "/studio?added=1");
+  redirect(isAdmin ? "/admin#listings" : id ? "/dashboard?edited=1#workshops" : "/dashboard?added=1");
 }
 
 type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; video_url: string | null };
@@ -66,7 +66,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
   }
   const when = w ? istParts(w.starts_at) : null;
-  const cancel = isAdmin ? "/admin#listings" : "/studio";
+  const cancel = isAdmin ? "/admin#listings" : "/dashboard";
   return (
     <>
       <section className="stage"><div className="wrap hero small"><h1>{w ? "Edit" : "New"} <span>workshop</span></h1></div></section>

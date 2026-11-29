@@ -83,7 +83,7 @@ export const openapi = {
         requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" } } }),
         responses: {
           201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"], description: "workshop price" }, fee_inr: { type: ["integer", "null"], description: "convenience fee paid by the dancer" }, total_inr: { type: ["integer", "null"], description: "what the dancer pays" }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
-          400: err, 404: err, 409: err,
+          400: err, 403: err, 404: err, 409: err,
         },
       },
     },

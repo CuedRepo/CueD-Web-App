@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="logo" aria-label="cueD home"><Wordmark /> <small>BLR</small></Link>
             <nav className="pills" aria-label="Main">
               <NavLinks links={[
-                ["/", "Workshops", "hide-sm"],
+                profile?.role === "studio" ? ["/dashboard", "Dashboard", "hide-sm"] : ["/", "Workshops", "hide-sm"],
                 ["/studios", "Studios"],
               ]} />
               <ThemeToggle />
