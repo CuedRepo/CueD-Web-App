@@ -81,7 +81,7 @@ async function studioSignIn(formData: FormData) {
   if (!login || !password) redirect(back("studio", { error: "studio" }));
   const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: studioAuthPassword(password) });
   if (error) redirect(back("studio", { error: error.status === 429 ? "locked" : "studio" }));
-  redirect("/studio");
+  redirect("/dashboard");
 }
 
 async function studioForgot(formData: FormData) {
@@ -149,7 +149,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const as: Tab = sp.as === "studio" ? "studio" : sp.as === "admin" ? "admin" : "dancer";
   const { user, profile } = await getViewer();
-  if (user && !sp.step) redirect(profile?.role === "studio" ? "/studio" : profile?.role === "admin" ? "/admin" : "/me");
+  if (user && !sp.step) redirect(profile?.role === "studio" ? "/dashboard" : profile?.role === "admin" ? "/admin" : "/me");
   const next = safeNext(sp.next, as === "admin" ? "/admin" : "/me");
   const kind = sp.kind === "phone" ? "phone" : "email";
   const err = sp.error ? ERR[sp.error] ?? ERR["1"] : null;

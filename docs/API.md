@@ -27,7 +27,7 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
 | GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
 | GET | `/studios/{slug}` | One studio and its upcoming workshops |
-| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. |
+| POST | `/bookings` | `{ workshop_id, name, phone, email, age }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 
 Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio.
