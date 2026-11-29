@@ -216,6 +216,43 @@ footer.site { color: var(--muted); font-size: 12px; padding-block: 48px 32px; te
 .btn:disabled, .btn:disabled:hover, .btn:disabled:active { opacity: .45; cursor: not-allowed; transform: none; filter: none; }
 .policysect { max-width: 720px; }
 .policysect summary { font-weight: 700; }
+/* Studio page profile (feature C) */
+.stage.hascover { background-size: cover; background-position: center; }
+.studiometa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ratechip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: var(--stage-ink); font-weight: 700; font-size: 13px; text-decoration: none; }
+a.ratechip:hover { background: rgba(255,255,255,.2); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.act { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 18px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: var(--stage-ink); font-weight: 700; font-size: 14.5px; text-decoration: none; }
+.act:hover { background: rgba(255,255,255,.18); }
+.act.wa { background: #0F7A36; border-color: #0F7A36; color: #fff; }
+.act.wa:hover { background: #0B6A2E; }
+@media (max-width: 560px) { .actions { display: grid; grid-template-columns: 1fr 1fr; } }
+.studioinfo { display: grid; gap: 14px; align-items: start; }
+.studioinfo.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 820px) { .studioinfo.two { grid-template-columns: minmax(0, 1fr); } }
+.studioinfo .panel { display: grid; gap: 10px; }
+.studioinfo .about { margin: 0; line-height: 1.55; white-space: pre-line; }
+.studioinfo .hours { margin: 0; color: var(--muted); font-size: 14px; }
+.studioinfo .hours b { color: var(--ink); margin-right: 6px; }
+.facs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.facs li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.teachers { list-style: none; margin: 0; padding: 4px 0 8px; display: flex; gap: 18px; overflow-x: auto; scrollbar-width: thin; }
+.teachers li { flex: none; width: 96px; display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 13px; }
+.teachers b { font-size: 13.5px; line-height: 1.2; }
+.teachers a { color: var(--accent); font-weight: 600; font-size: 12.5px; text-decoration: none; overflow-wrap: anywhere; }
+.tav { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 24px; background-size: cover; background-position: center; }
+.chipgroup { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.chipwa { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #0F7A36; color: #fff; }
+.walink { display: inline-flex; align-items: center; gap: 4px; }
+.slist .scard small.row { display: flex; gap: 6px 16px; }
+.facpick { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.facpick label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.facpick input { width: 18px; height: 18px; accent-color: var(--accent); }
+.teachedit { display: grid; gap: 10px; }
+.teachrow { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.teachfields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+.teachrow.add { border-style: dashed; }
+@media (max-width: 720px) { .teachfields { grid-template-columns: minmax(0, 1fr); } }
 .policysect .policy { margin-top: 10px; }
 .field textarea { font: inherit; font-size: 14px; font-weight: 400; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; resize: vertical; min-height: 96px; }
 .testnote { margin: 0; font-size: 13.5px; background: var(--sample-bg); color: var(--sample); border-radius: 10px; padding: 10px 12px; }

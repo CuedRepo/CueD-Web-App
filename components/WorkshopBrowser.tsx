@@ -6,7 +6,8 @@ import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
-import { SearchIcon } from "./Icons";
+import { ChatIcon, SearchIcon } from "./Icons";
+import { whatsappUrl } from "@/lib/studio-profile";
 
 const WHEN = [
   ["all", "Any day"],
@@ -38,7 +39,8 @@ function readUrl(): Filters {
   };
 }
 
-export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode }) {
+/** `cover` is an already-checked https image URL (see safeUrl in lib/studio-profile.ts) shown behind the hero. */
+export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cover }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode; cover?: string | null }) {
   const [f, setF] = useState<Filters>(EMPTY);
   // Where the current filter came from, for the chip above the results ("Trending: Meera K.").
   const [via, setVia] = useState<"trending" | null>(null);
@@ -110,7 +112,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
 
   return (
     <>
-      <section className="stage">
+      <section className={cover ? "stage hascover" : "stage"} style={cover ? { backgroundImage: `linear-gradient(180deg, rgba(7,6,14,.55), rgba(7,6,14,.92)), url("${cover}")` } : undefined}>
         <div className="wrap hero">
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
@@ -134,11 +136,15 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
               <div className="studiorow-list">
                 {studios.map((s) => {
                   const n = workshops.filter((w) => w.studio.slug === s.slug).length;
+                  const wa = whatsappUrl(s);
                   return (
-                    <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
-                      <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
-                      <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{n} upcoming</small></span>
-                    </a>
+                    <span key={s.slug} className="chipgroup">
+                      <a className="studiochip" href={`/studios/${s.slug}`}>
+                        <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
+                        <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)} · ` : ""}{n} upcoming</small></span>
+                      </a>
+                      {wa && <a className="chipwa" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${s.name}`} title={`WhatsApp ${s.name}`}><ChatIcon size={16} /></a>}
+                    </span>
                   );
                 })}
                 <Link className="studiochip all" href="/studios">Map of all studios →</Link>

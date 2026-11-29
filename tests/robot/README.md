@@ -99,8 +99,8 @@ Add `STUDIO2_USER` / `STUDIO2_PASS` for a second studio to run S-01.
 | 03_booking | B-01 to B-05, B-04b, B-09, B-10 (refund policy tick) | B-06, B-07, B-08 |
 | 04_sign_in | A-00, A-05b, A-06, A-07 (studio login), A-09b, A-10 | A-03, A-04, A-05, A-08 |
 | 05_my_details | M-01, M-02, M-05, M-07 (wrong word only) | M-04, M-06 |
-| 06_studio_dashboard | S-01, S-07 (policy preview), S-06 (signout) | S-02 to S-05, S-08 |
+| 06_studio_dashboard | S-01, S-07 (policy preview), S-09 (profile fields), S-06 (signout) | S-02 to S-05, S-08, S-10 |
 | 07_admin | D-01, D-02, D-03 | D-04 |
-| 08_studios_pages | P-01, P-01b, P-02, P-03, P-04 (refund policy) | |
+| 08_studios_pages | P-01, P-01b, P-02, P-03, P-04 (refund policy), P-05 to P-07 (studio profile) | |
 | 09_theme_and_devices | T-01 to T-04 (T-04 in Safari's engine with iPhone settings) | |
 | 99_sign_out | M-03 | |

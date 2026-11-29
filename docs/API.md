@@ -25,12 +25,27 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 | GET | `/workshops` | Upcoming workshops, soonest first. Filters: `from`, `to` (YYYY-MM-DD), `studio` (slug), `artist`, `q`, `trending=true` |
 | GET | `/workshops/{id}` | One workshop |
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
-| GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count` |
-| GET | `/studios/{slug}` | One studio and its upcoming workshops |
+| GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count`, the profile fields below and `teachers` |
+| GET | `/studios/{slug}` | One studio with its profile, `teachers` and upcoming workshops |
 | POST | `/bookings` | `{ workshop_id, name, phone, email, age, accept_policy: true }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 
 Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio (`slug`, `name`, `area`, `refund_policy_preset`, `refund_policy`).
+
+### Studio profile
+
+Each studio also has (any of these can be `null` or empty, so hide what's missing):
+
+| Field | Notes |
+| --- | --- |
+| `about` | Up to 600 characters |
+| `phone` | For a Call button (`tel:`) |
+| `whatsapp`, `whatsapp_url` | Digits only (`91XXXXXXXXXX`). `whatsapp_url` is a `wa.me` link with the first message filled in: open it as is. |
+| `hours` | Free text, e.g. "Mon to Sat, 7am to 10pm" |
+| `google_maps_url`, `google_rating`, `google_review_count`, `rating_updated_at` | Rating typed in by the studio from Google Maps (1 to 5). Show "★ 4.9 · 30+ Google reviews" linking to `google_maps_url`. |
+| `facilities` | Keys: `ac`, `changing_room`, `showers`, `lockers`, `washrooms`, `mirrors`, `wooden_floor`, `sound_system`, `parking`, `water`, `waiting_area`, `wheelchair` |
+| `cover_image_url` | A wide photo of the studio |
+| `teachers` | `[{ id, name, instagram, photo_url, sort }]` in display order. Display only. |
 
 ### Refund policy
 
@@ -98,8 +113,8 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/studio/me` | Studio details, booking email, whether payments are on, the refund policy (`refund_policy_preset`, `refund_policy`) and `refund_policy_text` (what dancers see) |
-| PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }`. Optional `{ refund_policy_preset, refund_policy }` (`no_refunds`, `24h_full`, `48h_full`, `custom` with up to 1,500 characters of text, or `null` for the cueD default). A body with only the policy fields leaves the other details unchanged. |
+| GET | `/studio/me` | Studio details, booking email, whether payments are on, the profile fields and `teachers`, the refund policy (`refund_policy_preset`, `refund_policy`) and `refund_policy_text` (what dancers see) |
+| PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }`. Optional `{ refund_policy_preset, refund_policy }` (`no_refunds`, `24h_full`, `48h_full`, `custom` with up to 1,500 characters of text, or `null` for the cueD default). A body with only the policy fields leaves the other details unchanged. Profile fields (`about`, `phone`, `whatsapp`, `hours`, `google_maps_url`, `google_rating`, `google_review_count`, `facilities`, `cover_image_url`) can be sent on their own; ones you leave out keep their values. Teachers are edited on the website for now. |
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |

@@ -35,7 +35,20 @@ export const openapi = {
           lat: { type: ["number", "null"] }, lng: { type: ["number", "null"] }, instagram: { type: ["string", "null"] }, website: { type: ["string", "null"] },
           directions_url: { type: "string" }, upcoming_count: { type: "integer" },
           refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"], maxLength: 1500, description: "Only used when the preset is custom" },
+          about: { type: ["string", "null"], maxLength: 600 }, phone: { type: ["string", "null"] },
+          whatsapp: { type: ["string", "null"], description: "Digits only, Indian numbers as 91XXXXXXXXXX" },
+          whatsapp_url: { type: ["string", "null"], description: "wa.me link with a prefilled first message" },
+          hours: { type: ["string", "null"] }, google_maps_url: { type: ["string", "null"] },
+          google_rating: { type: ["number", "null"], minimum: 1, maximum: 5, description: "Typed in by the studio from Google Maps" },
+          google_review_count: { type: ["integer", "null"] }, rating_updated_at: { type: ["string", "null"], format: "date" },
+          facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: ["string", "null"] },
+          teachers: { type: "array", items: { $ref: "#/components/schemas/Teacher" } },
         },
+      },
+      Facility: { enum: ["ac", "changing_room", "showers", "lockers", "washrooms", "mirrors", "wooden_floor", "sound_system", "parking", "water", "waiting_area", "wheelchair"] },
+      Teacher: {
+        type: "object", description: "Display only",
+        properties: { id: { type: "string" }, studio_id: { type: "string" }, name: { type: "string" }, instagram: { type: ["string", "null"] }, photo_url: { type: ["string", "null"] }, sort: { type: "integer" } },
       },
       PolicyPreset: { enum: ["no_refunds", "24h_full", "48h_full", "custom", null], description: "Refund policy preset; null means the cueD default. See docs/API.md for the wording." },
       WorkshopInput: {
@@ -78,7 +91,7 @@ export const openapi = {
       },
     },
     "/studios": { get: { summary: "All studios with location", responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
-    "/studios/{slug}": { get: { summary: "One studio and its workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
+    "/studios/{slug}": { get: { summary: "One studio with its profile, teachers and workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
     "/bookings": {
       post: {
         summary: "Start a booking (no sign-in)",
@@ -127,7 +140,9 @@ export const openapi = {
     "/auth/refresh": { post: { summary: "Refresh tokens", requestBody: json({ type: "object", required: ["refresh_token"], properties: { refresh_token: { type: "string" } } }), responses: { 200: { description: "OK" }, 401: err } } },
     "/studio/me": {
       get: { summary: "Signed-in studio's details", security: auth, responses: { 200: { description: "OK" }, 401: err, 403: err } },
-      patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: "string", maxLength: 1500 } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
+      patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: "string", maxLength: 1500 },
+        about: { type: "string", maxLength: 600 }, phone: { type: "string" }, whatsapp: { type: "string" }, hours: { type: "string" }, google_maps_url: { type: "string" },
+        google_rating: { type: ["number", "null"] }, google_review_count: { type: ["integer", "null"] }, facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: "string" } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
     },
     "/studio/workshops": {
       get: { summary: "This studio's workshops", security: auth, responses: { 200: { description: "OK" }, 401: err } },
