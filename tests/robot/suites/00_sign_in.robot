@@ -29,7 +29,7 @@ A-09 Site admin signs in and the session is saved
     Open Guest Page    /login?as=admin
     Get Text    .panel h1    ==    Site admin
     Wait For Manual Sign In    /admin
-    ...    In the browser: tap "Continue with Google" and pick the ADMIN Google account.
+    ...    In the browser: type the admin email and password and tap "Sign in as admin".
     Get Text    nav.pills a.navcta    ==    Admin
     Get Element Count    h1:has-text("Platform")    >    0
     Create Directory    ${AUTH_DIR}
