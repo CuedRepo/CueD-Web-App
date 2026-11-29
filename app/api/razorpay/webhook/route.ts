@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminSupabase } from "@/lib/admin";
 import { verifyWebhookSignature } from "@/lib/razorpay";
-import { notifyStudioOfBooking } from "@/lib/notify";
+import { notifyDancerOfBooking, notifyStudioOfBooking } from "@/lib/notify";
 
 /**
  * Backup confirmation from Razorpay (payment.captured / order.paid), so a booking is still
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const { data: booking } = (await db?.from("bookings").select("id").eq("provider_order_id", payment.order_id).maybeSingle()) ?? { data: null };
     if (db && booking) {
       const { data: settled } = await db.rpc("settle_booking", { p_booking: booking.id, p_status: "paid", p_payment: payment.id });
-      if (settled) await notifyStudioOfBooking(booking.id);
+      if (settled) await Promise.all([notifyStudioOfBooking(booking.id), notifyDancerOfBooking(booking.id)]);
     }
   }
   return NextResponse.json({ ok: true });

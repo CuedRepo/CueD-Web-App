@@ -11,7 +11,7 @@ export const testBookingsAllowed = process.env.ALLOW_TEST_BOOKINGS === "true" ||
 const FEE_PERCENT = Number(process.env.PLATFORM_FEE_PERCENT ?? 0);
 /** What the studio receives for one booking: the workshop price minus the platform commission. The convenience fee never goes to the studio. */
 export const studioShare = (priceInr: number) => Math.round(priceInr * (1 - FEE_PERCENT / 100) * 100) / 100;
-import { notifyStudioOfBooking } from "./notify";
+import { notifyDancerOfBooking, notifyStudioOfBooking } from "./notify";
 import { convenienceFee } from "./fees";
 import { policyText } from "./policy";
 
@@ -121,16 +121,16 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
 export async function confirmBooking(
   bookingId: string,
   payment: { razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string },
-): Promise<{ ok: true; status: "paid" | "test" } | { ok: false; status: number; code: string; message: string }> {
+): Promise<{ ok: true; status: "paid" | "test"; ticketCode: string | null } | { ok: false; status: number; code: string; message: string }> {
   const db = getAdminSupabase();
   if (!db) return bad(503, "not_configured", "The database isn't connected yet.");
   const { data: b } = await db
     .from("bookings")
-    .select("id, status, amount_inr, provider, provider_order_id, studio:studios(payout_account_id)")
+    .select("id, status, amount_inr, provider, provider_order_id, ticket_code, studio:studios(payout_account_id)")
     .eq("id", bookingId)
     .maybeSingle();
   if (!b) return bad(404, "not_found", "Booking not found.");
-  if (b.status === "paid" || b.status === "test") return { ok: true, status: b.status };
+  if (b.status === "paid" || b.status === "test") return { ok: true, status: b.status, ticketCode: b.ticket_code ?? null };
 
   let status: "paid" | "test";
   let paymentId: string | null = null;
@@ -154,6 +154,7 @@ export async function confirmBooking(
   }
   const { data: settled, error } = await db.rpc("settle_booking", { p_booking: b.id, p_status: status, p_payment: paymentId });
   if (error) return bad(500, "confirm_failed", "Couldn't confirm the booking.");
-  if (settled) await notifyStudioOfBooking(b.id);
-  return { ok: true, status };
+  // Only the call that actually settled the booking sends emails, so a retry or a webhook never sends twice.
+  if (settled) await Promise.all([notifyStudioOfBooking(b.id), notifyDancerOfBooking(b.id)]);
+  return { ok: true, status, ticketCode: b.ticket_code ?? null };
 }

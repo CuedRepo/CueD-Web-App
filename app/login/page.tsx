@@ -89,7 +89,10 @@ async function studioSignIn(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: studioAuthPassword(password) });
   if (error) redirect(back("studio", { error: error.status === 429 ? "locked" : "studio" }));
   // Signed in with an easy-to-guess password (e.g. the studio name it was set up with): ask for a new one.
-  redirect(passwordProblem(password, { studioName: login.name }) ? "/studio?weak=1#account" : "/dashboard");
+  // Staff who scanned a ticket before signing in go back to that ticket to check the dancer in.
+  const ticket = String(formData.get("next") ?? "");
+  const after = /^\/t\/[A-Z0-9]{10}$/.test(ticket) ? ticket : "/dashboard";
+  redirect(passwordProblem(password, { studioName: login.name }) ? "/studio?weak=1#account" : after);
 }
 
 async function studioForgot(formData: FormData) {
@@ -234,6 +237,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <p>Each studio has its own login and sees only its own workshops, registrations and payouts.</p>
               {sp.reset && <p className="ok">If that studio exists, a reset link is on its way to the studio&apos;s email.</p>}
               <form action={studioSignIn} className="sheet-form">
+                <input type="hidden" name="next" value={sp.next ?? ""} />
                 <label className="field">Username (studio name)<input name="username" autoComplete="username" required /></label>
                 <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
                 <button className="btn big" type="submit">Sign in to studio</button>

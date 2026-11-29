@@ -7,6 +7,7 @@ import { gradient } from "@/lib/styles";
 import { convenienceFee } from "@/lib/fees";
 import { policyText } from "@/lib/policy";
 import { PolicyText } from "./PolicyText";
+import { SAMPLE_TICKET_CODE } from "@/lib/tickets";
 
 type Step = "form" | "test-pay" | "working" | "done" | "error";
 type StartResponse = {
@@ -46,6 +47,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [booking, setBooking] = useState<StartResponse | null>(null);
   const [name, setName] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null);
   const d = dayParts(w.starts_at);
   const fee = convenienceFee(w.price_inr);
   const total = (w.price_inr ?? 0) + fee;
@@ -60,8 +62,9 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   async function confirm(extra: Partial<RazorpayResult> = {}, bookingId = booking?.booking_id) {
     setStep("working");
     const res = await fetch(`/api/v1/bookings/${bookingId}/confirm`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(extra) });
-    const data = await res.json().catch(() => ({}));
+    const data = (await res.json().catch(() => ({}))) as { error?: { message?: string }; ticket_code?: string | null };
     if (!res.ok) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
+    setTicket(typeof data.ticket_code === "string" ? data.ticket_code : null);
     setStep("done");
     onBooked?.();
   }
@@ -178,6 +181,16 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
             <div className="tick" aria-hidden="true">✓</div>
             <h3>You&apos;re in{name ? `, ${name.split(" ")[0]}` : ""}!</h3>
             <p>{booking?.mode === "preview" ? "Sample listing: nothing was booked or charged." : `${w.studio.name} has your booking. See you on the floor.`}</p>
+            {(ticket || booking?.mode === "preview") && (() => {
+              const code = ticket ?? SAMPLE_TICKET_CODE;
+              return (
+                <a className="miniticket" href={`/t/${code}`} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small QR served by our own route */}
+                  <img src={`/t/${code}/qr.png`} alt={`QR code for ticket ${code}`} width={132} height={132} />
+                  <span><b className="mono-code">{code}</b><small>{ticket ? "Your ticket · also in your email. Show it at the door." : "Sample ticket: not valid at any studio."}</small><u>View ticket ↗</u></span>
+                </a>
+              );
+            })()}
             <button className="btn ghost" type="button" onClick={() => dialog.current?.close()}>Done</button>
           </div>
         )}

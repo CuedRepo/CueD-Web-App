@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminSupabase } from "@/lib/admin";
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
-import { notifyStudioOfBooking } from "@/lib/notify";
+import { notifyDancerOfBooking, notifyStudioOfBooking } from "@/lib/notify";
 
 /** Backup confirmation from Cashfree (PAYMENT_SUCCESS_WEBHOOK), in case the dancer closes the page after paying. */
 export async function POST(request: Request) {
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const { data: booking } = (await db?.from("bookings").select("id").eq("provider_order_id", orderId).maybeSingle()) ?? { data: null };
     if (db && booking) {
       const { data: settled } = await db.rpc("settle_booking", { p_booking: booking.id, p_status: "paid", p_payment: String(event.data.payment.cf_payment_id) });
-      if (settled) await notifyStudioOfBooking(booking.id);
+      if (settled) await Promise.all([notifyStudioOfBooking(booking.id), notifyDancerOfBooking(booking.id)]);
     }
   }
   return NextResponse.json({ ok: true });

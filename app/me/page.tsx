@@ -74,7 +74,7 @@ async function deleteAccount(formData: FormData) {
 const SAVE_ERR: Record<string, string> = { name: "Use letters only for your name.", phone: "Enter a 10-digit mobile number (or leave it empty).", age: "Age must be between 5 and 100.", save: "Couldn't save your details. Please try again." };
 const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the cueD team." };
 
-type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
+type MyBooking = { id: string; ticket_code: string | null; checked_in_at: string | null; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; starts_at: string; duration_minutes: number; studio: { name: string } } };
 
 export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -85,7 +85,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const supabase = (await getSupabase())!;
   const { data } = await supabase
     .from("bookings")
-    .select("id, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, starts_at, duration_minutes, studio:studios(name))")
+    .select("id, ticket_code, checked_in_at, amount_inr, fee_inr, status, created_at, workshop:workshops!inner(id, title, choreographer_name, starts_at, duration_minutes, studio:studios(name))")
     .eq("user_id", user.id)
     .in("status", ["paid", "test"])
     .order("created_at", { ascending: false });
@@ -101,6 +101,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
       <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
       <td><span className="swatch" style={{ background: gradient(b.workshop.choreographer_name) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
       <td>₹{(b.amount_inr + (b.fee_inr ?? 0)).toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
+      <td>{b.ticket_code ? <Link className="btn ghost" href={`/t/${b.ticket_code}`}>Ticket</Link> : null}{b.checked_in_at && <span className="sub">Checked in</span>}</td>
     </tr>
   );
 
@@ -130,12 +131,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         <div className="sechead" style={{ marginTop: 28 }}><h2>My workshops</h2></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
-            <thead><tr><th>When</th><th>Workshop</th><th>Paid</th></tr></thead>
+            <thead><tr><th>When</th><th>Workshop</th><th>Paid</th><th>Ticket</th></tr></thead>
             <tbody>
               {upcoming.map(row)}
-              {past.length > 0 && <tr><td colSpan={3} className="sub">Past</td></tr>}
+              {past.length > 0 && <tr><td colSpan={4} className="sub">Past</td></tr>}
               {past.map(row)}
-              {bookings.length === 0 && <tr><td colSpan={3} className="sub">No bookings yet. <Link href="/">Find your first workshop</Link></td></tr>}
+              {bookings.length === 0 && <tr><td colSpan={4} className="sub">No bookings yet. <Link href="/">Find your first workshop</Link></td></tr>}
             </tbody>
           </table>
         </div>
