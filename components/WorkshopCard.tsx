@@ -144,7 +144,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
             <b>{d.date}</b>
             <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
           </div>
-          <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /> Watch choreo</button>
+          <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button>
         </div>
       )}
       <div className="cbody">
