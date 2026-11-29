@@ -5,6 +5,8 @@ import { getStudios, getUpcomingWorkshops } from "@/lib/data";
 import { gradient, initials } from "@/lib/styles";
 import { StudioMap } from "@/components/StudioMap";
 import { directions } from "@/lib/maps";
+import { ChatIcon } from "@/components/Icons";
+import { whatsappUrl } from "@/lib/studio-profile";
 
 export const revalidate = 60;
 export const metadata = { title: "Studios · cueD" };
@@ -23,13 +25,17 @@ export default async function StudiosPage() {
           <div className="slist">
             {studios.map((s) => {
               const n = workshops.filter((w) => w.studio.slug === s.slug).length;
+              const wa = whatsappUrl(s);
               return (
                 <div className="scard" key={s.slug}>
                   <span className="mono" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
                   <span>
                     <Link href={`/studios/${s.slug}`} style={{ color: "inherit" }}><b>{s.name}</b></Link>
-                    <span>{s.area ?? "Location coming soon"} · {n} upcoming</span>
-                    <small><a href={directions(s)} target="_blank" rel="noopener noreferrer">Directions ↗</a></small>
+                    <span>{s.area ?? "Location coming soon"}{s.google_rating ? ` · ★ ${Number(s.google_rating).toFixed(1)}` : ""} · {n} upcoming</span>
+                    <small className="row">
+                      <a href={directions(s)} target="_blank" rel="noopener noreferrer">Directions ↗</a>
+                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="walink" aria-label={`WhatsApp ${s.name}`}><ChatIcon size={15} /> WhatsApp</a>}
+                    </small>
                   </span>
                 </div>
               );

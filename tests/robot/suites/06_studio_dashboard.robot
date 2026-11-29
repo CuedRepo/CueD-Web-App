@@ -53,6 +53,23 @@ S-08 Save a refund policy
     [Tags]    pending    writes    policy
     Pending    Changes the studio's live policy. Run by hand: pick "Full refund up to 24 hours before", save, then check a booking sheet shows that text.
 
+S-09 Studio profile fields and teachers editor are there
+    [Documentation]    Reads only. Saving is S-10, by hand.
+    [Tags]    profile
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/studio
+    Wait For Page
+    FOR    ${field}    IN    about    phone    whatsapp    hours    google_maps_url    google_rating    google_review_count    cover_image_url
+        Get Element Count    form input[name="${field}"], form textarea[name="${field}"]    ==    1
+    END
+    Get Element Count    form input[name="facilities"]    ==    12
+    Get Text    id=teachers    contains    Teachers
+    Get Element Count    form:has(button:has-text("+ Add teacher")) input[name="name"]    ==    1
+
+S-10 Save profile and teachers
+    [Tags]    pending    writes    profile
+    Pending    Changes the studio's live page. Run by hand: fill About, WhatsApp, rating and facilities, add two teachers, move one up, then check the public page.
+
 S-06 Studio stays signed in, then signs out
     [Documentation]    Sign out ends every session of this studio login, so it only runs with "run.bat signout".
     [Tags]    signout

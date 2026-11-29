@@ -2,7 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
-import { getStudios } from "@/lib/data";
+import { getStudios, getTeachers } from "@/lib/data";
+import { normalizeProfile, profileRpcArgs } from "@/lib/studio-profile";
+import { StudioProfileFields } from "@/components/StudioProfileFields";
+import { TeachersEditor } from "@/components/TeachersEditor";
 import { gradient, initials } from "@/lib/styles";
 import { normalizePolicy } from "@/lib/policy";
 import { PolicyEditor } from "@/components/PolicyEditor";
@@ -19,17 +22,22 @@ async function updateProfile(formData: FormData) {
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   // Accept "12.93, 77.62" or a Google Maps link containing @lat,lng or ?q=lat,lng.
   const m = s("location").match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
-  await supabase.rpc("update_my_studio", {
+  const profileFields = normalizeProfile((k) => (k === "facilities" ? formData.getAll(k) : formData.get(k)));
+  const [a, b] = await Promise.all([
+    supabase.rpc("update_my_studio_profile", profileRpcArgs(profileFields)),
+    supabase.rpc("update_my_studio", {
     p_area: s("area") || null,
     p_address: s("address") || null,
     p_lat: m ? Number(m[1]) : null,
     p_lng: m ? Number(m[2]) : null,
     p_notify_email: s("notify_email") || null,
     p_instagram: s("instagram").replace(/^@/, "") || null,
-  });
+    }),
+  ]);
   revalidatePath("/studio");
-  revalidatePath("/studios");
-  redirect("/studio?saved=1");
+  revalidatePath("/studios", "layout");
+  revalidatePath("/");
+  redirect(a.error || b.error ? "/studio?saveerr=1" : "/studio?saved=1");
 }
 
 async function savePolicy(formData: FormData) {
@@ -69,6 +77,7 @@ async function signOutEverywhere() {
   redirect("/login?as=studio");
 }
 
+const TEACHER_MSG: Record<string, string> = { saved: "Teacher saved", removed: "Teacher removed", moved: "Order updated", name: "Add the teacher's name.", err: "Couldn't save that. Try again." };
 const PW_ERR: Record<string, string> = { ...PW_MESSAGES, match: "The two new passwords don't match.", current: "Your current password isn't right.", failed: "Couldn't update the password. Try again." };
 
 export default async function MyStudio({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -84,9 +93,10 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const [studio, details] = await Promise.all([
+  const [studio, details, teachers] = await Promise.all([
     getStudios().then((all) => all.find((s) => s.id === profile.studio_id)),
     getSupabase().then((sb) => sb!.rpc("my_studio_private").maybeSingle()),
+    getTeachers(profile.studio_id),
   ]);
   const extra = (details.data ?? {}) as { notify_email?: string | null };
   const name = studio?.name ?? "Your studio";
@@ -99,6 +109,9 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           <div className="row"><Link className="btn ghost" href="/dashboard">Dashboard</Link><Link className="btn" href="/submit">+ New workshop</Link></div>
         </div>
         {sp.saved && <p className="ok">Studio details saved</p>}
+        {sp.saveerr && <p className="err" role="alert">Couldn&apos;t save every detail. Check the fields and try again.</p>}
+        {sp.policy === "1" && <p className="ok">Refund policy saved</p>}
+        {sp.teacher && <p className={sp.teacher === "err" || sp.teacher === "name" ? "err" : "ok"} role="status">{TEACHER_MSG[sp.teacher] ?? TEACHER_MSG.err}</p>}
         {sp.password && <p className="ok">Password updated</p>}
         {sp.weak && <p className="err" role="alert">Your password is easy to guess. Please change it below. <a href="#account">Change password ↓</a></p>}
         <div className="sechead" style={{ marginTop: 28 }}><h2>Studio details</h2></div>
@@ -108,11 +121,14 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           <label className="field">Instagram<input id="instagram" name="instagram" defaultValue={studio?.instagram ?? ""} placeholder="@yourstudio" /></label>
           <label className="field w2">Map pin<input id="location" name="location" defaultValue={studio?.lat != null ? `${studio.lat}, ${studio.lng}` : ""} placeholder="Paste a Google Maps link or 12.93, 77.62" /></label>
           <label className="field w2">Email for new bookings<input id="notify_email" name="notify_email" type="email" defaultValue={extra.notify_email ?? ""} /></label>
-          <div className="row w4"><button className="btn" type="submit">Save details</button></div>
+          <StudioProfileFields s={studio ?? {}} idPrefix="sp" />
+          <div className="row w4"><button className="btn" type="submit">Save details</button>{studio && <Link className="btn ghost" href={`/studios/${studio.slug}`}>See my page</Link>}</div>
         </form>
 
+        <div className="sechead" style={{ marginTop: 28 }} id="teachers"><h2>Teachers</h2><span>shown on your page · names, Instagram, photos</span></div>
+        <TeachersEditor studioId={profile.studio_id} teachers={teachers} back="/studio" />
+
         <div className="sechead" style={{ marginTop: 28 }} id="policy"><h2>Refund policy</h2>
-          {sp.policy === "1" && <span className="ok">Policy saved</span>}
           {sp.policy === "err" && <span className="err" role="alert">Couldn&apos;t save the policy. Try again.</span>}</div>
         <form action={savePolicy} className="panel grid" style={{ marginTop: 0 }}>
           <PolicyEditor idPrefix="policy" preset={studio?.refund_policy_preset} text={studio?.refund_policy} />

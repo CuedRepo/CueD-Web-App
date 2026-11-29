@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
-import { getAllWorkshopsForAdmin } from "@/lib/data";
+import { getAllWorkshopsForAdmin, getTeachers } from "@/lib/data";
+import { normalizeProfile } from "@/lib/studio-profile";
+import { StudioProfileFields } from "@/components/StudioProfileFields";
+import { TeachersEditor } from "@/components/TeachersEditor";
 import { fmtDay, istDay } from "@/lib/format";
 import { gradient } from "@/lib/styles";
 import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
@@ -64,11 +67,19 @@ async function saveStudio(formData: FormData) {
     notify_email: email || null, payout_account_id: s("payout_account_id") || null,
     ...normalizePolicy(formData.get("refund_policy_preset"), formData.get("refund_policy")),
   };
+  // Profile fields are only on the edit form; adding a studio leaves them empty.
+  let profileFields = {};
+  if (id) {
+    const p = normalizeProfile((k) => (k === "facilities" ? formData.getAll(k) : formData.get(k)));
+    const { data: cur } = await db.from("studios").select("google_rating, google_review_count, rating_updated_at").eq("id", id).maybeSingle();
+    const changed = cur?.google_rating == null ? p.google_rating != null : Number(cur.google_rating) !== p.google_rating || cur.google_review_count !== p.google_review_count;
+    profileFields = { ...p, rating_updated_at: p.google_rating == null ? null : changed ? new Date().toISOString().slice(0, 10) : cur?.rating_updated_at ?? null };
+  }
   // Adding a studio can also create its login in the same step.
   const loginEmail = id ? "" : s("login_email").toLowerCase();
   if (loginEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmail)) redirect("/admin?studio=login-email#studios");
   const { data: saved, error } = id
-    ? await db.from("studios").update(fields).eq("id", id).select("id").maybeSingle()
+    ? await db.from("studios").update({ ...fields, ...profileFields }).eq("id", id).select("id").maybeSingle()
     : await db.from("studios").insert({ ...fields, slug: slugify(name) || `studio-${Date.now()}`, city_id: "bengaluru" }).select("id").maybeSingle();
   revalidatePath("/");
   revalidatePath("/studios");
@@ -103,6 +114,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
+  const allTeachers = await getTeachers();
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -162,6 +174,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <div className="sechead" style={{ marginTop: 28 }} id="studios"><h2>Studio setup</h2><span>details, map pin, booking email, payouts and login</span></div>
         {sp.studio && <p className={["saved", "added"].includes(sp.studio) ? "ok" : "err"} role="status">{STUDIO_MSG[sp.studio] ?? STUDIO_MSG.failed}</p>}
+        {sp.teacher && <p className={sp.teacher === "err" || sp.teacher === "name" ? "err" : "ok"} role="status">{{ saved: "Teacher saved.", removed: "Teacher removed.", moved: "Order updated.", name: "Add the teacher's name." }[sp.teacher] ?? "Couldn't save that teacher. Try again."}</p>}
         {sp.login && <p className="ok" role="status">Login ready. Username: <b>{sp.login}</b> · Password: <b>{sp.login}</b>. Ask the studio to change it under My studio → Account &amp; security.</p>}
         <div className="studioadmin">
           {studioRows.map((st) => (
@@ -184,6 +197,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <label className="field w2">Email for new bookings<input id={`ne-${st.id}`} name="notify_email" type="email" defaultValue={st.notify_email ?? ""} /></label>
                 <label className="field w4">Razorpay linked account ID (payouts)<input id={`pay-${st.id}`} name="payout_account_id" defaultValue={st.payout_account_id ?? ""} placeholder="acc_XXXXXXXXXXXXXX" /></label>
                 <PolicyEditor idPrefix={`pol-${st.id}`} preset={st.refund_policy_preset} text={st.refund_policy} />
+                <StudioProfileFields s={{ ...st, google_rating: st.google_rating == null ? null : Number(st.google_rating) }} idPrefix={`pf-${st.id}`} />
                 <div className="row w4"><button className="btn" type="submit">Save studio</button><Link className="btn ghost" href={`/studios/${st.slug}`}>View page</Link></div>
               </form>
               <form action={studioLogin} className="row" style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
@@ -191,6 +205,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <label className="field" style={{ flex: "1 1 240px" }}>Login email (gets password-reset links)<input id={`le-${st.id}`} name="login_email" type="email" required defaultValue={st.login_email ?? ""} /></label>
                 <button className="btn ghost" type="submit">{st.login_email ? "Reset password to studio name" : "Create login"}</button>
               </form>
+              <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <h3 className="formhead" style={{ margin: "0 0 10px" }}>Teachers</h3>
+                <TeachersEditor studioId={st.id} teachers={allTeachers.filter((t) => t.studio_id === st.id)} back="/admin" />
+              </div>
             </details>
           ))}
           <details className="panel">

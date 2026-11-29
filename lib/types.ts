@@ -13,6 +13,30 @@ export type Studio = {
   /** no_refunds | 24h_full | 48h_full | custom, or null for the cueD default. Use policyText() from lib/policy.ts. */
   refund_policy_preset?: string | null;
   refund_policy?: string | null;
+  // Studio page profile (feature C). All optional so older rows and sample data stay valid.
+  about?: string | null;
+  phone?: string | null;
+  /** Digits only, Indian numbers as 91XXXXXXXXXX. */
+  whatsapp?: string | null;
+  hours?: string | null;
+  google_maps_url?: string | null;
+  /** Typed in by the studio or admin from Google Maps (1 to 5), with the date it was last changed. */
+  google_rating?: number | null;
+  google_review_count?: number | null;
+  rating_updated_at?: string | null;
+  /** Keys from lib/facilities.ts. */
+  facilities?: string[];
+  cover_image_url?: string | null;
+};
+
+/** A teacher shown on a studio page. Display only: no styles, levels or logins. */
+export type Teacher = {
+  id: string;
+  studio_id: string;
+  name: string;
+  instagram: string | null;
+  photo_url: string | null;
+  sort: number;
 };
 
 export type Booking = {

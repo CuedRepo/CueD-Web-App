@@ -17,3 +17,17 @@ export const SearchIcon = () => (
 export const StopIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
 );
+
+/** Chat bubble with a phone handset, used for WhatsApp buttons. */
+export const ChatIcon = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z" /><path d="M9 9.2c.3 1.9 2.4 4.3 4.6 5 .6.2 1.1-.4 1.5-.9l.3-.4-1.6-1-.7.6c-.8-.3-1.9-1.4-2.1-2.1l.6-.7-1-1.6-.4.3c-.6.4-1.3.6-1.2.8z" fill="currentColor" stroke="none" /></svg>
+);
+export const PhoneIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M5 3.5h3.2l1.6 4.2-2 1.4a11 11 0 0 0 7.1 7.1l1.4-2 4.2 1.6V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.1 1.5 1.5 0 0 1 5 3.5z" /></svg>
+);
+export const CameraIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" /></svg>
+);
+export const RouteIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z" /><path d="M9 14v-2.5h5.5M12.5 9.5l2 2-2 2" /></svg>
+);

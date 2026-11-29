@@ -54,3 +54,50 @@ P-04 Studio page shows its refund policy
     Click    .policysect summary
     ${text}=    Get Text    .policysect .policy p
     Should Not Be Empty    ${text}    Every studio page should show a refund policy (the cueD default if the studio set none)
+
+P-05 Studio page sections are never empty
+    [Documentation]    Every section shown on a studio page has something in it; a studio with only a name shows just
+    ...                its name, Directions, the refund policy and its workshops.
+    [Tags]    profile
+    Open Guest Page    /studios
+    ${n}=    Get Element Count    .scard
+    FOR    ${i}    IN RANGE    ${n}
+        Open Guest Page    /studios
+        Click    .scard >> nth=${i} >> a:has(b)
+        Wait For Condition    Url    contains    /studios/
+        Wait For Page
+        Get Element Count    .actions a.act:has-text("Directions")    ==    1
+        ${f}=    Get Element Count    .facs
+        IF    ${f} > 0    Get Element Count    .facs li    >    0
+        ${t}=    Get Element Count    .teachers
+        IF    ${t} > 0    Get Element Count    .teachers li    >    0
+        ${a}=    Get Element Count    .studioinfo .about
+        IF    ${a} > 0
+            ${text}=    Get Text    .studioinfo .about
+            Should Not Be Empty    ${text}
+        END
+    END
+
+P-06 WhatsApp button opens a prefilled chat
+    [Tags]    profile
+    Open Guest Page    /studios
+    ${n}=    Get Element Count    .scard a.walink
+    Skip If    ${n} == 0    No studio has a WhatsApp number yet.
+    Click    .scard:has(a.walink) >> nth=0 >> a:has(b)
+    Wait For Condition    Url    contains    /studios/
+    Wait For Page
+    ${href}=    Get Attribute    .actions a.act.wa    href
+    Should Match Regexp    ${href}    ^https://wa\\.me/[0-9]{11,15}\\?text=Hi%20
+    Should Contain    ${href}    found%20you%20on%20cueD
+    Get Attribute    .actions a.act.wa    target    ==    _blank
+
+P-07 Rating chip links to Google Maps
+    [Tags]    profile
+    Open Guest Page    /studios
+    ${n}=    Get Element Count    .scard:has-text("★")
+    Skip If    ${n} == 0    No studio has a Google rating yet.
+    Click    .scard:has-text("★") >> nth=0 >> a:has(b)
+    Wait For Condition    Url    contains    /studios/
+    Wait For Page
+    Get Text    .ratechip    matches    ^★ [1-5]\\.[0-9]
+

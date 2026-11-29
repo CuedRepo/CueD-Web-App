@@ -6,6 +6,8 @@ export type AdminStudio = {
   id: string; slug: string; name: string; area: string | null; address: string | null; lat: number | null; lng: number | null;
   instagram: string | null; website: string | null; notify_email: string | null; payout_account_id: string | null; login_email: string | null;
   refund_policy_preset: string | null; refund_policy: string | null;
+  about: string | null; phone: string | null; whatsapp: string | null; hours: string | null; google_maps_url: string | null;
+  google_rating: number | null; google_review_count: number | null; rating_updated_at: string | null; facilities: string[]; cover_image_url: string | null;
 };
 
 /** Every studio with its private fields (booking email, payout account, login). Callers must check the admin role first. */
@@ -13,9 +15,10 @@ export async function getStudiosForAdmin(): Promise<AdminStudio[]> {
   const db = getAdminSupabase();
   if (!db) return [];
   const { data } = await db.from("studios")
-    .select("id, slug, name, area, address, lat, lng, instagram, website, notify_email, payout_account_id, login_email, refund_policy_preset, refund_policy")
+    .select("id, slug, name, area, address, lat, lng, instagram, website, notify_email, payout_account_id, login_email, refund_policy_preset, refund_policy, " +
+      "about, phone, whatsapp, hours, google_maps_url, google_rating, google_review_count, rating_updated_at, facilities, cover_image_url")
     .order("name");
-  return (data ?? []) as AdminStudio[];
+  return (data ?? []) as unknown as AdminStudio[];
 }
 
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 60);

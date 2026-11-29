@@ -1,6 +1,6 @@
 import { getSupabase } from "./supabase";
-import { SAMPLE_STUDIOS, SAMPLE_WORKSHOPS } from "./sample-data";
-import type { Booking, Studio, Workshop } from "./types";
+import { SAMPLE_STUDIOS, SAMPLE_TEACHERS, SAMPLE_WORKSHOPS } from "./sample-data";
+import type { Booking, Studio, Teacher, Workshop } from "./types";
 import { getAdminSupabase } from "./admin";
 import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
@@ -74,10 +74,26 @@ export async function getStudios(): Promise<Studio[]> {
   if (!supabase) return SAMPLE_STUDIOS;
   const { data, error } = await supabase
     .from("studios")
-    .select("id, slug, name, area, instagram, website, description, address, lat, lng, refund_policy_preset, refund_policy")
+    .select(STUDIO_FIELDS)
     .order("name");
   if (error) throw error;
-  return data as Studio[];
+  return (data as unknown as Studio[]).map((s) => ({ ...s, google_rating: s.google_rating == null ? null : Number(s.google_rating) }));
+}
+
+/** Public studio columns (see the column grant in migration 0013). */
+export const STUDIO_FIELDS =
+  "id, slug, name, area, instagram, website, description, address, lat, lng, refund_policy_preset, refund_policy, " +
+  "about, phone, whatsapp, hours, google_maps_url, google_rating, google_review_count, rating_updated_at, facilities, cover_image_url";
+
+/** Teachers for one studio, or for every studio when no id is given, in display order. */
+export async function getTeachers(studioId?: string): Promise<Teacher[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return SAMPLE_TEACHERS.filter((t) => !studioId || t.studio_id === studioId);
+  let q = supabase.from("studio_teachers").select("id, studio_id, name, instagram, photo_url, sort");
+  if (studioId) q = q.eq("studio_id", studioId);
+  const { data, error } = await q.order("sort").order("created_at");
+  if (error) throw error;
+  return data as Teacher[];
 }
 
 export async function getStudio(slug: string): Promise<Studio | null> {
