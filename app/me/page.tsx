@@ -18,6 +18,7 @@ async function saveProfile(formData: FormData) {
   const digits = s("phone").replace(/\D/g, "");
   const phone = digits === "" ? null : digits.length === 10 ? digits : digits.length === 12 && digits.startsWith("91") ? `+${digits}` : undefined;
   if (phone === undefined) redirect("/me?err=phone#profile");
+  if (s("full_name") && !/^\p{L}[\p{L}\p{M} .'-]{0,79}$/u.test(s("full_name"))) redirect("/me?err=name#profile");
   const ageRaw = s("age"), age = Number(ageRaw);
   if (ageRaw && !(Number.isInteger(age) && age >= 5 && age <= 100)) redirect("/me?err=age#profile");
   const { error } = await supabase.rpc("update_my_profile", {
@@ -66,7 +67,7 @@ async function deleteAccount(formData: FormData) {
   redirect("/?deleted=1");
 }
 
-const SAVE_ERR: Record<string, string> = { phone: "Enter a 10-digit mobile number (or leave it empty).", age: "Age must be between 5 and 100.", save: "Couldn't save your details. Please try again." };
+const SAVE_ERR: Record<string, string> = { name: "Use letters only for your name.", phone: "Enter a 10-digit mobile number (or leave it empty).", age: "Age must be between 5 and 100.", save: "Couldn't save your details. Please try again." };
 const DEL_ERR: Record<string, string> = { confirm: "Type DELETE to confirm.", failed: "Couldn't delete the account. Try again or contact us.", role: "Studio and admin accounts are removed by the cueD team." };
 
 type MyBooking = { id: string; amount_inr: number; fee_inr: number; status: string; created_at: string; workshop: { id: string; title: string; choreographer_name: string; starts_at: string; duration_minutes: number; studio: { name: string } } };

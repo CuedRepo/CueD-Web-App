@@ -33,7 +33,11 @@ function loadScript(src: string, ready: () => boolean) {
   });
 }
 
-export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void }) {
+/** Names: letters, spaces and . ' - only (any language). Email: needs a domain ending like .com or .in. */
+const NAME_RE = "[\\p{L}][\\p{L}\\p{M} .'\\-]{0,79}";
+const EMAIL_RE = "[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}";
+
+export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: () => void; onBooked?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>("form");
   const [msg, setMsg] = useState("");
@@ -56,6 +60,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
     setStep("done");
+    onBooked?.();
   }
 
   async function start(e: React.FormEvent<HTMLFormElement>) {
@@ -63,7 +68,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
     const fd = new FormData(e.currentTarget);
     setName(String(fd.get("name") ?? ""));
     setStep("working");
-    if (w.is_sample) { setBooking({ mode: "preview" }); setStep("done"); return; }
+    if (w.is_sample) { setBooking({ mode: "preview" }); setStep("done"); onBooked?.(); return; }
     const res = await fetch("/api/v1/bookings", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -72,7 +77,7 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
     const data = (await res.json().catch(() => ({}))) as StartResponse;
     if (!res.ok || data.error) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
     setBooking(data);
-    if (data.mode === "preview") { setStep("done"); return; }
+    if (data.mode === "preview") { setStep("done"); onBooked?.(); return; }
     if (data.mode === "free") { await confirm({}, data.booking_id); return; }
     if (data.mode === "test") { setStep("test-pay"); return; }
     if (data.mode === "cashfree") {
@@ -115,17 +120,17 @@ export function BookingSheet({ w, onClose }: { w: Workshop; onClose: () => void 
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
         {w.song && <p>♪ {w.song}</p>}
-        <p>{d.weekday} {d.date} {d.month} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
+        <p>{d.date} {d.month} · {d.weekday} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>
       <div className="sheet-body">
         {step === "form" && (
           <form onSubmit={start} className="sheet-form" key={me ? "me" : "guest"}>
             <div className="two">
-              <label className="field">Name<input name="name" required autoComplete="name" defaultValue={me?.full_name ?? ""} /></label>
+              <label className="field">Name<input name="name" required autoComplete="name" pattern={NAME_RE} title="Letters only, please (no numbers)" maxLength={80} defaultValue={me?.full_name ?? ""} /></label>
               <label className="field">Age<input name="age" type="number" required min="5" max="100" inputMode="numeric" defaultValue={me?.age ?? ""} /></label>
             </div>
             <label className="field">Phone<input name="phone" type="tel" required inputMode="tel" autoComplete="tel" pattern="[0-9+ ]{10,15}" placeholder="10-digit mobile" defaultValue={me?.phone ?? ""} /></label>
-            <label className="field">Email<input name="email" type="email" required autoComplete="email" defaultValue={me?.email ?? ""} /></label>
+            <label className="field">Email<input name="email" type="email" required autoComplete="email" pattern={EMAIL_RE} title="Enter a full email, like name@gmail.com" defaultValue={me?.email ?? ""} /></label>
             {fee > 0 && (
               <dl className="paysum">
                 <div><dt>Workshop</dt><dd>{fmtINR(w.price_inr)}</dd></div>

@@ -45,8 +45,13 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(w.interested);
   const [started, setStarted] = useState(false);
+  // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
+  const localOnly = !/^[0-9a-f-]{36}$/i.test(w.id);
+  const [filled, setFilled] = useState(w.seats_filled);
   useEffect(() => {
-    setLiked(readLiked().includes(w.id));
+    const mine = readLiked().includes(w.id);
+    setLiked(mine);
+    if (localOnly && mine) setCount(w.interested + 1); // keep this device's heart in the count after a reload
     setStarted(Date.parse(w.starts_at) <= Date.now());
     // Back from "sign in" in the booking sheet: reopen it (see BookingSheet).
     const p = new URLSearchParams(window.location.search);
@@ -56,7 +61,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       const qs = p.toString();
       window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
     }
-  }, [w.id, w.starts_at]);
+  }, [w.id, w.starts_at, w.interested, localOnly]);
   // Only one reel plays at a time: opening one closes the rest.
   useEffect(() => {
     const onPlay = (e: Event) => { if ((e as CustomEvent<string>).detail !== w.id) setShowVideo(false); };
@@ -64,7 +69,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     return () => window.removeEventListener("cued:play", onPlay);
   }, [w.id]);
   const d = dayParts(w.starts_at);
-  const full = w.capacity != null && w.seats_filled >= w.capacity;
+  const full = w.capacity != null && filled >= w.capacity;
 
   function toggleVideo() {
     setShowVideo((v) => {
@@ -89,7 +94,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   async function toggleInterest() {
     const next = !liked;
     apply(next, next ? 1 : -1);
-    if (w.is_sample) return; // sample listings only count on this device
+    if (localOnly) return;
     const res = await fetch(`/api/v1/workshops/${w.id}/interest`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: clientId() }) }).catch(() => null);
     if (!res?.ok) { apply(!next, next ? -1 : 1); return; }
     // The server is the source of truth (this device's saved state can be out of date).
@@ -118,8 +123,9 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           </div>
           <div className="date">
             <b>{d.date}</b>
-            <span>{d.weekday} · {d.month}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
+            <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
           </div>
+          <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /> Watch choreo</button>
         </div>
       )}
       <div className="cbody">
@@ -128,7 +134,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
         </div>
-        <FillBar filled={w.seats_filled} capacity={w.capacity} />
+        <FillBar filled={filled} capacity={w.capacity} />
         <div className="cfoot">
           <span className="price">{fmtINR(w.price_inr)}</span>
           {children ?? (
@@ -148,7 +154,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           )}
         </div>
       </div>
-      {booking && <BookingSheet w={w} onClose={() => setBooking(false)} />}
+      {booking && <BookingSheet w={w} onClose={() => setBooking(false)} onBooked={() => setFilled((n) => n + 1)} />}
     </article>
   );
 }

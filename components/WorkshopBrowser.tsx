@@ -39,7 +39,15 @@ function readUrl(): Filters {
 
 export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
+  // Where the current filter came from, for the chip above the results ("Trending: Meera K.").
+  const [via, setVia] = useState<"trending" | null>(null);
   useEffect(() => setF(readUrl()), []);
+  const clearAll = () => { setF(EMPTY); setVia(null); };
+  /** Enter or the Search button: close the keyboard and bring the results into view. */
+  const showResults = () => {
+    (document.getElementById("q") as HTMLInputElement | null)?.blur();
+    requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   useEffect(() => {
     const p = new URLSearchParams();
     if (f.q) p.set("q", f.q);
@@ -56,7 +64,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
       const a = (e.target as HTMLElement | null)?.closest?.("a");
       if (!a || a.target === "_blank") return;
       const u = new URL(a.href, window.location.href);
-      if (u.origin === window.location.origin && u.pathname === window.location.pathname && !u.search) setF(EMPTY);
+      if (u.origin === window.location.origin && u.pathname === window.location.pathname && !u.search) { setF(EMPTY); setVia(null); }
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -105,11 +113,12 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
         <div className="wrap hero">
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
-            <label className="search" htmlFor="q">
+            <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
               <SearchIcon />
-              <input id="q" type="search" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-              {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={() => setF(EMPTY)}>×</button>}
-            </label>
+              <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
+              {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
+              <button type="submit" className="go">Search</button>
+            </form>
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
           <div className="stats" aria-live="polite">
@@ -138,7 +147,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
         </div>
       </section>
 
-      <main className="wrap">
+      <main className="wrap" id="results">
         {top}
         {!filtersOn && trending.length > 0 && (
           <section className="sect" aria-label="Trending">
@@ -149,7 +158,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
                 const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
                 return (
                 <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.choreographer_name) }}
-                  onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); document.getElementById("q")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+                  onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
                   <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
                   <span><b>{w.choreographer_name}</b><small>{w.song ? `♪ ${w.song} · ` : ""}{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
@@ -159,7 +168,16 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top }: {
             </div>
           </section>
         )}
-        {list.length === 0 && <div className="empty">Nothing matches yet. Try fewer filters.</div>}
+        {filtersOn && (
+          <div className="filterbar" role="status">
+            <span className="filterchip">
+              {via === "trending" ? "Trending: " : "Search: "}<b>{f.q || f.choreo || "filtered"}</b>
+              <button type="button" onClick={() => { clearAll(); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Clear filter and show all workshops">×</button>
+            </span>
+            <span className="fine">{list.length} workshop{list.length === 1 ? "" : "s"}</span>
+          </div>
+        )}
+        {list.length === 0 && <div className="empty">Nothing matches yet. Try another song, artist or studio.</div>}
         {[...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
           const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : `Week of ${fmtShort(wk)}`;
