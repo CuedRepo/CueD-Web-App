@@ -52,6 +52,8 @@ export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, , st
     registration_url: null,
     song,
     video_url: null,
+    video_kind: null,
+    video_embed_url: null,
     capacity,
     seats_filled: filled,
     interested,

@@ -1,5 +1,6 @@
 import { parseInstagramHandle } from "./instagram";
 import { isMediaOfKind, isOwnMedia } from "./media";
+import { parseVideo, type VideoKind } from "./video";
 
 export type WorkshopInput = {
   title: string;
@@ -12,12 +13,17 @@ export type WorkshopInput = {
   seats_filled: number;
   registration_url: string | null;
   video_url: string | null;
+  video_kind: VideoKind | null;
   poster_url: string | null;
   artist_instagram: string | null;
 };
 
 /** Who is saving: uploaded files must sit in this studio's folder of the media bucket (the admin may use any). */
-export type SaveContext = { studioId?: string | null; admin?: boolean };
+export type SaveContext = {
+  studioId?: string | null; admin?: boolean;
+  /** API callers (older app builds): a link we can't play is saved as no video, as before, instead of failing. */
+  lenientVideo?: boolean;
+};
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 const url = (v: unknown) => (/^https?:\/\/\S+$/.test(str(v)) ? str(v) : null);
@@ -65,7 +71,15 @@ export function parseWorkshop(raw: Record<string, unknown>, partial = false, ctx
     out.seats_filled = n;
   }
   if (has("registration_url")) out.registration_url = url(raw.registration_url);
-  if (has("video_url")) out.video_url = url(raw.video_url);
+  if (has("video_url")) {
+    const v = str(raw.video_url) ? parseVideo(raw.video_url) : null;
+    const ownFile = v?.kind !== "file" || (isOwnMedia(v.src, ctx.studioId, ctx.admin) && isMediaOfKind(v.src, "video"));
+    if (str(raw.video_url) && (!v || !ownFile) && !ctx.lenientVideo) {
+      return { error: v ? "Upload the video again: that file isn't one of your studio's uploads." : "That doesn't look like a YouTube or Instagram link." };
+    }
+    out.video_url = v && ownFile ? v.src : null;
+    out.video_kind = v && ownFile ? v.kind : null;
+  }
   if (has("artist_instagram")) {
     const h = parseInstagramHandle(raw.artist_instagram);
     if (h === false) return { error: "That doesn't look like an Instagram handle. Type it like @artist." };

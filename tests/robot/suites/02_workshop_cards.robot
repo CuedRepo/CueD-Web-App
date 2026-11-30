@@ -16,7 +16,8 @@ C-01 Card shows only the agreed details
     Get Element States    ${card} >> .date    contains    visible
     Get Element States    ${card} >> .price    contains    visible
     Get Element States    ${card} >> button[aria-label="Interested"]    contains    visible
-    Get Element States    ${card} >> button.watch    contains    visible
+    ${kind}=    Get Attribute    ${card}    data-video
+    IF    '${kind}' != 'none'    Get Element States    ${card} >> button.watch    contains    visible
     Get Element Count    ${card} >> .book    ==    1
     # Styles and skill levels were removed on 28 Nov
     ${text}=    Get Text    ${card}
@@ -45,7 +46,9 @@ C-02 Interested toggles and is remembered
 
 C-03 Reel plays and stops
     Open Guest Page    /
-    ${card}=    Set Variable    article.card >> nth=0
+    ${n}=    Get Element Count    article.card:not([data-video="none"])
+    Skip If    ${n} == 0    No workshop has a video right now.
+    ${card}=    Set Variable    article.card:not([data-video="none"]) >> nth=0
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video    visible
     ${has_video}=    Get Element Count    ${card} >> .video video
@@ -125,3 +128,62 @@ C-09 Artist's Instagram handle links to their profile
     Get Attribute    ${a}    href    ==    https://www.instagram.com/${handle}/
     Get Attribute    ${a}    target    ==    _blank
     Get Attribute    ${a}    rel    contains    noopener
+
+C-10 No Watch button on a live workshop without a video
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    ${REAL_CARD}[data-video="none"]
+    Skip If    ${n} == 0    Every live workshop has a video.
+    Get Element Count    ${REAL_CARD}[data-video="none"] >> button.watch    ==    0
+
+C-11 YouTube plays inside the card
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card[data-video="youtube"]
+    Skip If    ${n} == 0    No workshop has a YouTube video yet.
+    ${card}=    Set Variable    article.card[data-video="youtube"] >> nth=0
+    Click    ${card} >> button.watch
+    Wait For Elements State    ${card} >> .video.yt iframe    visible
+    Get Attribute    ${card} >> .video.yt iframe    src    starts    https://www.youtube-nocookie.com/embed/
+    Get Attribute    ${card} >> .video.yt iframe    allow    contains    autoplay
+    ${ratio}=    Evaluate JavaScript    ${card} >> .video.yt iframe    (el) => el.getBoundingClientRect().width / el.getBoundingClientRect().height
+    Should Be True    ${ratio} > 1.7 or ${ratio} < 0.6    Player should be 16:9 (or 9:16 for Shorts), got ${ratio}
+    Click    ${card} >> button[aria-label="Close video"]
+    Wait For Elements State    ${card} >> .video    detached
+
+C-12 Uploaded video plays inside the card, muted with a sound button
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    ${REAL_CARD}[data-video="file"]
+    Skip If    ${n} == 0    No workshop has an uploaded video yet.
+    ${card}=    Set Variable    ${REAL_CARD}[data-video="file"] >> nth=0
+    Click    ${card} >> button.watch
+    Wait For Elements State    ${card} >> .video.file video    visible
+    Get Property    ${card} >> .video video    muted    ==    ${True}
+    Get Attribute    ${card} >> .video video    playsinline    ==    ${EMPTY}
+    Sleep    1.5s
+    Get Property    ${card} >> .video video    paused    ==    ${False}
+    Click    ${card} >> button.vsound
+    Get Property    ${card} >> .video video    muted    ==    ${False}
+    Click    ${card} >> button[aria-label="Close video"]
+
+C-13 Instagram reel has an Open in Instagram link
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card[data-video="instagram"]
+    Skip If    ${n} == 0    No workshop has an Instagram reel yet.
+    ${card}=    Set Variable    article.card[data-video="instagram"] >> nth=0
+    Click    ${card} >> button.watch
+    Wait For Elements State    ${card} >> .video.ig iframe    attached
+    Get Attribute    ${card} >> a.vopen    href    starts    https://www.instagram.com/
+    Get Attribute    ${card} >> a.vopen    target    ==    _blank
+    Get Text    ${card} >> a.vopen    contains    Open in Instagram
+
+C-14 Only one video plays at a time
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card:not([data-video="none"])
+    Skip If    ${n} < 2    Fewer than two workshops have a video.
+    Click    article.card:not([data-video="none"]) >> nth=0 >> button.watch
+    Click    article.card:not([data-video="none"]) >> nth=1 >> button.watch
+    Get Element Count    article.card .video    ==    1

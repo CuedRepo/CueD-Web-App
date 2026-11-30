@@ -108,7 +108,7 @@ button { font: inherit; color: inherit; }
 .video { position: relative; background: #000; color: #ddd; font-size: 13px; }
 .video .vclose { position: absolute; top: 10px; right: 10px; z-index: 3; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .video .vclose:hover { background: rgba(0,0,0,.8); }
-.video iframe { display: block; width: 100%; height: 420px; max-width: 100%; border: 0; }
+.video iframe { display: block; width: 100%; max-width: 100%; border: 0; aspect-ratio: 16 / 9; height: auto; }
 .video.none { display: grid; place-items: center; text-align: center; padding: 18px; height: 128px; }
 .cbody { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .artist { font-family: var(--f-display); font-weight: 800; font-size: 21px; line-height: 1.05; letter-spacing: -.01em; margin: 0; }
@@ -187,7 +187,7 @@ footer.site { color: var(--muted); font-size: 12px; padding-block: 48px 32px; te
 @media (max-width: 560px) { .topnav { position: relative; background: var(--stage); } .stage { padding-top: 0; } .nav { padding-block: 14px 6px; } }
 
 /* Video + booking sheet */
-.video video { display: block; width: 100%; height: 420px; object-fit: cover; background: #000; }
+.video video { display: block; width: 100%; height: auto; min-height: 200px; max-height: min(78vh, 640px); object-fit: contain; background: #000; }
 .sheet { border: 0; padding: 0; border-radius: 22px; width: min(440px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); overflow: hidden; }
 .sheet::backdrop { background: rgba(10, 8, 20, .6); backdrop-filter: blur(4px); }
 .sheet-head { position: relative; color: #fff; padding: 20px 20px 18px; display: grid; gap: 6px; justify-items: start; }
@@ -519,3 +519,20 @@ button:disabled, .book[aria-disabled=true] { cursor: url("data:image/svg+xml;utf
 .media-preview video { width: min(100%, 320px); max-height: 360px; border-radius: 12px; background: #000; }
 .media-bar { display: block; }
 .media .err, .media .fine { font-weight: 500; }
+
+/* In-card players (round 2, item F): sized by the video's shape, not a fixed height. */
+.video.yt.vertical iframe { aspect-ratio: 9 / 16; max-height: min(78vh, 640px); }
+.video.ig iframe { aspect-ratio: 9 / 15; min-height: 420px; background: #fff; }
+.vopen { display: block; padding: 9px 14px; background: var(--surface); color: var(--accent); font-weight: 600; font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--line); }
+.vopen:hover { text-decoration: underline; }
+.vsound { position: absolute; left: 10px; top: 10px; z-index: 3; border: 0; border-radius: 999px; padding: 8px 12px; background: rgba(0,0,0,.6); color: #fff; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.vsound:hover { background: rgba(0,0,0,.8); }
+/* Video source picker on the workshop form */
+.vfield { display: grid; gap: 10px; min-width: 0; }
+.vfield .seg button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 8px 10px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.vfield .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+@media (max-width: 420px) { .vfield .seg button { padding: 8px 6px; font-size: 12.5px; } }
+.vpreview { width: min(100%, 360px); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+.vpreview iframe { display: block; width: 100%; border: 0; aspect-ratio: 16 / 9; }
+.vpreview.vertical iframe { aspect-ratio: 9 / 16; max-height: 480px; }
+.vpreview.ig iframe { aspect-ratio: 9 / 15; background: #fff; }

@@ -4,6 +4,7 @@ import type { Booking, Studio, Teacher, Workshop } from "./types";
 import { getAdminSupabase } from "./admin";
 import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
+import { videoFields } from "./video";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -43,13 +44,13 @@ type Row = Omit<Workshop, "interested" | "trending">;
 /** Adds interest counts and the trending flag from the workshop_stats view. */
 async function withStats(rows: Row[]): Promise<Workshop[]> {
   const supabase = await getSupabase();
-  if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, interested: 0, trending: false }));
+  if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: 0, trending: false }));
   const { data } = await supabase
     .from("workshop_stats")
     .select("workshop_id, interested, trending")
     .in("workshop_id", rows.map((r) => r.id));
   const stats = new Map((data ?? []).map((s) => [s.workshop_id as string, s as { interested: number; trending: boolean }]));
-  return rows.map((r) => ({ ...r, interested: stats.get(r.id)?.interested ?? 0, trending: stats.get(r.id)?.trending ?? false }));
+  return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: stats.get(r.id)?.interested ?? 0, trending: stats.get(r.id)?.trending ?? false }));
 }
 
 /** Approved workshops that haven't finished yet, soonest first. */

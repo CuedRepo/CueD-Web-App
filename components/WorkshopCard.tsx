@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
-import { instagramEmbedUrl, instagramProfileUrl } from "@/lib/instagram";
+import { instagramProfileUrl } from "@/lib/instagram";
+import { parseVideo, type ParsedVideo } from "@/lib/video";
 import { gradient, initials } from "@/lib/styles";
 import { safeUrl } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
@@ -41,6 +42,41 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={filled} aria-label="Spots filled">
         <i className={tone} style={{ width: `${pct}%` }} />
       </div>
+    </div>
+  );
+}
+
+const SAMPLE_VIDEO: ParsedVideo = { kind: "file", src: "/choreo-sample.mp4", vertical: false };
+
+/** The workshop's video, playing inside the card: an uploaded clip, YouTube, or Instagram's embed. */
+function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; onClose: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  const poster = w.poster_url ? safeUrl(w.poster_url) ?? undefined : undefined;
+  const close = <button type="button" className="vclose" onClick={onClose} aria-label="Close video" title="Close">×</button>;
+  if (video.kind === "file") {
+    return (
+      <div className="video file">
+        <video ref={ref} src={video.src} poster={poster} autoPlay muted loop playsInline controls preload="metadata" aria-label={`${w.choreographer_name} choreography video`}
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)} />
+        {muted && <button type="button" className="vsound" onClick={() => { if (ref.current) { ref.current.muted = false; void ref.current.play().catch(() => {}); } }}>Tap for sound</button>}
+        {close}
+      </div>
+    );
+  }
+  if (video.kind === "youtube") {
+    return (
+      <div className={video.vertical ? "video yt vertical" : "video yt"}>
+        <iframe src={video.embed} title={`${w.choreographer_name} choreography on YouTube`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        {close}
+      </div>
+    );
+  }
+  return (
+    <div className="video ig">
+      <iframe src={video.embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+      <a className="vopen" href={video.src} target="_blank" rel="noopener noreferrer">Open in Instagram ↗</a>
+      {close}
     </div>
   );
 }
@@ -98,7 +134,8 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
 }
 
 export function WorkshopCard({ w, children }: { w: Workshop; children?: React.ReactNode }) {
-  const embed = instagramEmbedUrl(w.video_url);
+  // Sample listings without a video play the bundled placeholder clip; live listings without one have no Watch button.
+  const video = parseVideo(w.video_url) ?? (w.is_sample ? SAMPLE_VIDEO : null);
   const [showVideo, setShowVideo] = useState(false);
   const [booking, setBooking] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -171,21 +208,11 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   }
 
   return (
-    <article className="card">
-      {showVideo ? (
-        embed ? (
-          <div className="video">
-            <iframe src={embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
-            <button type="button" className="vclose" onClick={toggleVideo} aria-label="Close video" title="Close">×</button>
-          </div>
-        ) : (
-          // Placeholder until the studio adds the artist's Instagram reel.
-          <div className="video"><video src="/choreo-sample.mp4" autoPlay muted loop playsInline controls aria-label="Sample choreography video" />
-            <button type="button" className="vclose" onClick={toggleVideo} aria-label="Close video" title="Close">×</button>
-          </div>
-        )
+    <article className="card" data-video={video?.kind ?? "none"}>
+      {showVideo && video ? (
+        <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} action={<button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button>} />
+        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button> : null} />
       )}
       <div className="cbody">
         {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
