@@ -55,7 +55,7 @@ async function saveWorkshop(formData: FormData) {
     if (error) return failWith(formData, id, "That didn't save. Check the fields and try again.");
   }
   revalidatePath("/");
-  redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard?edited=1#workshops" : "/dashboard?added=1");
+  redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
 }
 
 type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
@@ -83,7 +83,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
   }
   const when = w ? istParts(w.starts_at) : null;
-  const cancel = isAdmin ? "/admin#listings" : "/dashboard";
+  const cancel = isAdmin ? "/admin#listings" : "/dashboard/workshops";
   // After an error, refill the form with what was typed (saved by failWith), not the stored values.
   let draft: Draft | null = null;
   if (sp.error) {

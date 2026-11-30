@@ -68,15 +68,15 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
   return withBookingOpen(await withStats(data as unknown as Row[]));
 }
 
-/** Every workshop of one studio (any status), for the studio dashboard. */
-export async function getStudioWorkshops(studioId: string): Promise<Workshop[]> {
+/** Every workshop of one studio (any status) from `sinceDays` ago onwards, for the studio dashboard. */
+export async function getStudioWorkshops(studioId: string, sinceDays = 7): Promise<Workshop[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
   const { data, error } = await selectWorkshops((f) => supabase
     .from("workshops")
     .select(f)
     .eq("studio_id", studioId)
-    .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .gte("starts_at", new Date(Date.now() - sinceDays * 86_400_000).toISOString())
     .order("starts_at"));
   if (error) throw error;
   return withStats(data as unknown as Row[]);

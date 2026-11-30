@@ -74,7 +74,7 @@ S-11 Check-in section is there
     [Documentation]    Reads only.
     [Tags]    tickets
     Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
-    Go To    ${BASE_URL}/dashboard
+    Go To    ${BASE_URL}/dashboard/check-in
     Wait For Page
     Get Text    id=checkin    contains    Check-in
     Get Text    main    contains    Scan a dancer's QR with your phone camera
@@ -83,7 +83,7 @@ S-12 Coupons section is there
     [Documentation]    Reads only. Creating, pausing and using a code is S-13, by hand.
     [Tags]    coupons
     Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
-    Go To    ${BASE_URL}/dashboard
+    Go To    ${BASE_URL}/dashboard/coupons
     Wait For Page
     Get Text    id=coupons    contains    Coupons
     Get Element Count    form input[name="code"]    ==    1
@@ -92,6 +92,67 @@ S-12 Coupons section is there
 S-13 Create, use, pause a code
     [Tags]    pending    writes    coupons
     Pending    By hand: create TEST20 (20% off, max ₹150), book a test workshop with it (₹150 off, fee on the rest), try it again with the same email after confirming (refused), pause it (refused as paused).
+
+S-14 Dashboard tabs
+    [Documentation]    Reads only. Each tab is its own page with a sticky tab bar; the current tab is marked.
+    [Tags]    tabs
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard
+    Wait For Page
+    Get Element Count    nav.dashtabs a[role="tab"]    ==    5
+    Get Text    nav.dashtabs a[aria-current="page"]    ==    Overview
+    Get Element Count    main table    ==    0    The Overview tab is charts and tiles only
+    FOR    ${path}    ${label}    IN    /dashboard/workshops    Workshops    /dashboard/registrations    Registrations    /dashboard/check-in    Check-in    /dashboard/coupons    Coupons
+        Click    nav.dashtabs a[href="${path}"]
+        Wait For Condition    Url    contains    ${path}
+        Get Text    nav.dashtabs a[aria-current="page"]    ==    ${label}
+    END
+
+S-15 Overview for one workshop
+    [Tags]    tabs
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard
+    Wait For Page
+    ${n}=    Get Element Count    select#ov-w option
+    Skip If    ${n} < 2    This studio has no workshops in the last 30 days.
+    ${id}=    Get Attribute    select#ov-w option >> nth=1    value
+    Select Options By    select#ov-w    value    ${id}
+    Click    form.wsfilter button[type="submit"]
+    Wait For Condition    Url    contains    w=${id}
+    Get Text    main .tiles    contains    registrations
+    Get Text    main .tiles    contains    pay at studio
+    Get Text    main .charts    contains    Registrations over time
+    Get Text    main .charts    contains    Spots filled
+    Get Text    main .charts    contains    Where bookings came from
+    Click    a:has-text("View registrations →")
+    Wait For Condition    Url    contains    /dashboard/registrations?w=${id}
+
+S-16 Registrations page for one workshop
+    [Tags]    tabs
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard/workshops
+    Wait For Page
+    ${n}=    Get Element Count    a:has-text("View registrations (")
+    Skip If    ${n} == 0    This studio has no workshops listed.
+    Click    a:has-text("View registrations (") >> nth=0
+    Wait For Condition    Url    contains    /dashboard/registrations?w=
+    Get Element Count    select#rg-w    ==    1
+    Get Attribute    a:has-text("Download CSV")    href    matches    ^/api/v1/studio/workshops/.+/attendees\?format=csv$
+    ${rows}=    Get Element Count    .regtable tbody tr
+    IF    ${rows} > 0
+        Set Viewport Size    375    812
+        Get Element States    .regtable    contains    hidden
+        Get Element States    .regcards li >> nth=0    contains    visible
+        No Sideways Scroll
+    END
+
+S-17 Old dashboard links land on the right tab
+    [Tags]    tabs
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    FOR    ${anchor}    ${path}    IN    checkin    /dashboard/check-in    workshops    /dashboard/workshops    coupons    /dashboard/coupons
+        Go To    ${BASE_URL}/dashboard?x=1#${anchor}
+        Wait For Condition    Url    contains    ${path}?x=1
+    END
 
 S-06 Studio stays signed in, then signs out
     [Documentation]    Sign out ends every session of this studio login, so it only runs with "run.bat signout".
