@@ -82,3 +82,21 @@ T-04 iPhone Safari plays the reel inline
     Click    ${card} >> button[aria-label="Close video"]
     Wait For Elements State    ${card} >> .video    detached
     Close Browser
+
+T-05 Cursor follows light and dark mode
+    [Documentation]    Light: the orange arrow. Dark: a white arrow. Both from the system setting and the theme toggle.
+    Open Guest Page    /    color=light
+    ${light}=    Evaluate JavaScript    ${None}    () => getComputedStyle(document.documentElement).cursor
+    Should Contain    ${light}    FF4D2E    The light cursor should be the orange arrow
+    Open Guest Page    /    color=dark
+    ${dark}=    Evaluate JavaScript    ${None}    () => getComputedStyle(document.documentElement).cursor
+    Should Not Be Equal    ${light}    ${dark}    The cursor should change in dark mode
+    Should Contain    ${dark}    fill='white'
+    # The theme toggle switches it too.
+    Click    button.themebtn
+    Get Attribute    html    data-theme    ==    light
+    ${toggled}=    Evaluate JavaScript    ${None}    () => getComputedStyle(document.documentElement).cursor
+    Should Be Equal    ${toggled}    ${light}
+    # Text boxes keep the I-beam.
+    ${q}=    Evaluate JavaScript    id=q    (el) => getComputedStyle(el).cursor
+    Should Be Equal    ${q}    text
