@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { testBookingsAllowed } from "./bookings";
 
 export type Attendee = {
   id: string; name: string; phone: string; email: string; age: number | null; ticket_code: string;
@@ -39,6 +40,6 @@ const cell = (v: unknown) => {
 export function attendeesCsv(list: Attendee[]): string {
   const ist = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");
   const rows = [["Name", "Phone", "Email", "Age", "Ticket", "Status", "Checked in (IST)", "Booked (IST)"]];
-  for (const a of list) rows.push([a.name, a.phone, a.email, a.age == null ? "" : String(a.age), a.ticket_code, a.status === "test" ? "Test" : "Paid", ist(a.checked_in_at), ist(a.created_at)]);
+  for (const a of list) rows.push([a.name, a.phone, a.email, a.age == null ? "" : String(a.age), a.ticket_code, a.status === "test" ? (testBookingsAllowed ? "Pay at studio" : "Test") : "Paid", ist(a.checked_in_at), ist(a.created_at)]);
   return "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }

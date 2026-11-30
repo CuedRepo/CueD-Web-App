@@ -85,7 +85,7 @@ Refunds are handled by the studio and cueD outside the app. There is no refund e
    - `cashfree` (only if `PAYMENT_PROVIDER=cashfree`): open Cashfree with `cashfree.payment_session_id` and `order_id`.
      - Web: Cashfree JS v3
      - Android and iOS: the Cashfree PG SDKs
-   - `test`: payments aren't switched on for this studio yet. Show a "test booking" step.
+   - `test`: online payment isn't switched on for this studio yet, so nothing is charged and the dancer pays at the studio. Show a "Confirm your spot" step ("Online payment isn't switched on for this studio yet, so nothing is charged now. The studio will tell you how to pay.") with a "Confirm booking" button. The booking is saved with `status: "test"`. While the live site runs with `ALLOW_TEST_BOOKINGS=true`, every paid workshop at a studio without payouts books this way; studios with payouts linked still take real payments.
    - `free`: nothing to pay.
 2. Call `POST /bookings/{id}/confirm`:
    - After a Razorpay payment, send `{ razorpay_order_id, razorpay_payment_id, razorpay_signature }`. The server checks the signature.

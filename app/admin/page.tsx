@@ -10,6 +10,8 @@ import { gradient } from "@/lib/styles";
 import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
 import Link from "next/link";
 import { getAdminSupabase } from "@/lib/admin";
+import { testBookingsAllowed } from "@/lib/bookings";
+import { payStatus } from "@/lib/pay-status";
 import { normalizePolicy } from "@/lib/policy";
 import { parseCouponForm } from "@/lib/coupon-input";
 import { couponStatus, offerText } from "@/lib/coupons";
@@ -182,6 +184,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="tiles">
               {([[o.totals.live_workshops, "live workshops"], [o.totals.bookings, "bookings"], [inr(o.totals.booked_value_inr), "booked value"], [inr(o.totals.platform_earnings_inr), `your earnings at ${o.fee_percent}%`], [inr(o.totals.convenience_fees_inr), "convenience fees (cover gateway charges)"], [o.totals.dancers, "dancers"], [o.totals.studios, "studios"]] as [string | number, string][]).map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
             </div>
+            {o.totals.test_bookings > 0 && (
+              <p className="fine" style={{ marginTop: 10 }} id="test-bookings">
+                <b>Test bookings on live: {o.totals.test_bookings}</b> ({inr(o.totals.test_bookings_value_inr)} to collect at studios). No money was taken online, so they&apos;re left out of bookings, booked value and earnings above.
+                {testBookingsAllowed ? " Test bookings are on (ALLOW_TEST_BOOKINGS) until online payments go live." : ""}
+              </p>
+            )}
             <div className="agrid">
               <section className="panel"><div className="sechead"><h2>Bookings by platform</h2><span>{o.totals.bookings} total</span></div>
                 {(["web", "android", "ios"] as const).map((k) => <div className="hrow" key={k}><span>{SRC[k]}</span><div className="hbar"><i style={{ width: `${pct(o.by_platform[k], o.totals.bookings)}%` }} /></div><b>{o.by_platform[k]} · {pct(o.by_platform[k], o.totals.bookings)}%</b></div>)}
@@ -216,7 +224,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <table>
                 <thead><tr><th>Dancer</th><th>Workshop</th><th>Studio</th><th>Platform</th><th>Amount</th><th>When</th></tr></thead>
                 <tbody>{o.recent_bookings.map((b) => (
-                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{b.amount_inr === 0 && b.status !== "test" ? "Free" : inr(b.amount_inr)} {b.status === "test" && <span className="pill off">Test</span>}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
+                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{b.amount_inr === 0 && b.status !== "test" ? "Free" : inr(b.amount_inr)} {b.status === "test" && <span className={`pill ${payStatus(b, testBookingsAllowed).tone}`}>{payStatus(b, testBookingsAllowed).label}</span>}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
                 ))}
                 {o.recent_bookings.length === 0 && <tr><td colSpan={6} className="sub">No bookings yet.</td></tr>}</tbody>
               </table>

@@ -162,3 +162,40 @@ B-07 Paid booking end to end
 B-08 Cancelled payment
     [Tags]    pending    payments
     Pending    Needs Razorpay keys and a studio payout ID.
+
+B-10 Paid workshops at studios without payouts show Book (test bookings on)
+    [Documentation]    With ALLOW_TEST_BOOKINGS=true on the site, no workshop says "Opens soon": every one shows Book,
+    ...                Full or Started.
+    [Tags]    guest    test-bookings
+    Open Guest Page    /
+    ${n}=    Get Element Count    ${REAL_CARD}:has(.price:not(:text-is("Free")))
+    Skip If    ${n} == 0    No paid real workshop is listed right now.
+    Get Element Count    ${REAL_CARD} >> .book.soon    ==    0    A workshop still says Opens soon: is ALLOW_TEST_BOOKINGS=true set on this site?
+    Get Element Count    ${REAL_CARD}:has(.price:not(:text-is("Free"))):has(button.book)    >    0
+
+B-11 Paid booking without payouts completes with "Confirm your spot"
+    [Documentation]    Saves a real test booking (status test, no money taken), so it only runs with
+    ...                --variable WRITE_TESTS:True, on a preview or test database.
+    [Tags]    guest    test-bookings    writes
+    Skip If    not ${WRITE_TESTS}    Saves a real booking. Run with --variable WRITE_TESTS:True on a preview site.
+    Open Guest Page    /
+    ${card}=    Set Variable    ${REAL_CARD}:has(button.book):not(:has(.price:text-is("Free"))) >> nth=0
+    ${n}=    Get Element Count    ${REAL_CARD}:has(button.book):not(:has(.price:text-is("Free")))
+    Skip If    ${n} == 0    No bookable paid real workshop is listed right now.
+    Click    ${card} >> button.book
+    Wait For Elements State    dialog.sheet    visible
+    ${stamp}=    Get Time    epoch
+    ${phone}=    Evaluate    "98" + str(${stamp})[-8:]
+    Fill Text    dialog.sheet input[name="name"]    ${T_NAME}
+    Fill Text    dialog.sheet input[name="age"]    ${T_AGE}
+    Fill Text    dialog.sheet input[name="phone"]    ${phone}
+    Fill Text    dialog.sheet input[name="email"]    robot.${stamp}@example.com
+    Check Checkbox    dialog.sheet input[name="accept_policy"]
+    Click    dialog.sheet button[type="submit"]
+    Get Text    dialog.sheet h3.formhead    ==    Confirm your spot
+    Get Text    dialog.sheet .testnote    contains    nothing is charged now
+    ${page}=    Get Text    dialog.sheet
+    Should Not Contain    ${page}    Test mode
+    Click    dialog.sheet button:has-text("Confirm booking")
+    Get Text    dialog.sheet .done h3    contains    You're in
+    Get Element Count    dialog.sheet .miniticket    ==    1

@@ -211,8 +211,9 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         {step === "working" && <p className="fine center">One moment…</p>}
         {step === "test-pay" && (
           <div className="sheet-form">
-            <p className="testnote">Test mode: payments aren&apos;t switched on for this studio yet, so no money is taken.</p>
-            <button className="btn big" type="button" onClick={() => confirm()}>Complete test booking</button>
+            <h3 className="formhead">Confirm your spot</h3>
+            <p className="testnote">Online payment isn&apos;t switched on for this studio yet, so nothing is charged now. The studio will tell you how to pay.</p>
+            <button className="btn big" type="button" onClick={() => confirm()}>Confirm booking</button>
           </div>
         )}
         {step === "done" && (

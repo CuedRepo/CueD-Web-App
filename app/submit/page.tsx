@@ -6,6 +6,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
 import { getAdminSupabase } from "@/lib/admin";
 import { parseWorkshop } from "@/lib/workshop-input";
+import { testBookingsAllowed } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshop · cueD" };
@@ -87,7 +88,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     try { draft = JSON.parse((await cookies()).get(DRAFT_COOKIE)?.value ?? "null") as Draft | null; } catch { draft = null; }
   }
   const v = (k: keyof Draft, stored: string | number | null | undefined) => draft?.[k] ?? (stored == null ? "" : String(stored));
-  // A studio without payouts can publish paid workshops, but dancers see "Opens soon" until payments are set up.
+  // A studio without payouts can publish paid workshops. With test bookings on (ALLOW_TEST_BOOKINGS), dancers book
+  // without paying online and the studio collects at the door; otherwise dancers see "Opens soon".
   let paymentsOn = true;
   if (!isAdmin && canSubmit) {
     const { data } = await (await getSupabase())!.rpc("my_studio_private").maybeSingle();
@@ -118,7 +120,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={v("price_inr", w?.price_inr)} /></label>
             <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={v("capacity", w?.capacity)} /></label>
             <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue={v("seats_filled", w?.seats_filled ?? 0)} /></label>
-            {!paymentsOn && <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>}
+            {!paymentsOn && (testBookingsAllowed
+              ? <p className="fine w4">Dancers can book now. Online payment isn&apos;t on yet, so collect payment at the studio.</p>
+              : <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>)}
             <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" defaultValue={v("video_url", w?.video_url)} /></label>
             <div className="row w4"><button className="btn" type="submit">{w ? "Save changes" : "Publish"}</button><Link className="btn ghost" href={cancel}>Cancel</Link></div>
           </form>

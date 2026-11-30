@@ -29,7 +29,9 @@ export async function notifyStudioOfBooking(bookingId: string) {
   const when = new Date(booking.workshop.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
   const subject = `New booking: ${booking.name} for ${booking.workshop.choreographer_name} (${when})`;
   const html = `<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
-<p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>Paid: ₹${booking.amount_inr}${booking.status === "test" ? " (test mode, no money taken)" : ""}<br>Ticket: <b style="font-family:monospace">${esc(booking.ticket_code)}</b></p>
+<p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>${booking.status === "test"
+    ? `Price: ₹${booking.amount_inr} (test booking, no money taken online)<br><b>Collect ₹${booking.amount_inr} from the dancer.</b><br>`
+    : `Paid: ₹${booking.amount_inr}<br>`}Ticket: <b style="font-family:monospace">${esc(booking.ticket_code)}</b></p>
 <p>All registrations are on your cueD studio dashboard. At the door, scan the dancer's QR with your phone camera and tap Check in.</p>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -63,7 +65,7 @@ export async function notifyDancerOfBooking(bookingId: string) {
   const when = istWhen(b.workshop.starts_at);
   const place = b.studio.address ?? b.studio.area;
   const policy = b.policy_text ?? policyText(b.studio);
-  const paid = b.status === "test" ? "Test booking: no money was taken." : b.amount_inr > 0 ? `Paid ₹${b.amount_inr + (b.fee_inr ?? 0)}` : "Free workshop";
+  const paid = b.status === "test" ? `Booked. Nothing was charged online; the studio will tell you how to pay ₹${b.amount_inr}.` :b.amount_inr > 0 ? `Paid ₹${b.amount_inr + (b.fee_inr ?? 0)}` : "Free workshop";
   const subject = `You're in: ${b.workshop.choreographer_name} at ${b.studio.name}, ${when}`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#15122B">
 <h1 style="font-size:24px;margin:0 0 6px">You're in, ${esc(first)}!</h1>
