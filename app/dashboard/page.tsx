@@ -11,6 +11,9 @@ import { couponStatus, offerText } from "@/lib/coupons";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
 import { checkInMessage, istTime, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { revenueWindowStart, upcomingFill, weeklyRevenue } from "@/lib/analytics";
+import { RevenueChart } from "@/components/RevenueChart";
+import { FillChart } from "@/components/FillChart";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · cueD" };
@@ -129,10 +132,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const extra = (details.data ?? {}) as { payout_account_id?: string | null };
   // Coupons and how much each has been used (only confirmed bookings count).
   const sbc = (await getSupabase())!;
-  const [{ data: couponData }, { data: redemptionData }] = await Promise.all([
+  const [{ data: couponData }, { data: redemptionData }, { data: paidData }] = await Promise.all([
     sbc.from("coupons").select("id, code, kind, value, max_discount_inr, min_order_inr, valid_from, valid_until, max_uses, max_uses_per_email, workshop_ids, active, created_at").eq("studio_id", profile.studio_id).order("created_at", { ascending: false }),
     sbc.from("coupon_redemptions").select("coupon_id, discount_inr"),
+    // Paid bookings for the revenue chart: only the two columns it needs, and test bookings never count.
+    sbc.from("bookings").select("amount_inr, paid_at, created_at").eq("studio_id", profile.studio_id).eq("status", "paid").gte("created_at", revenueWindowStart()).limit(5000),
   ]);
+  const revenueWeeks = weeklyRevenue((paidData ?? []) as { amount_inr: number; paid_at: string | null; created_at: string }[]);
   const coupons = (couponData ?? []) as CouponRow[];
   const uses = new Map<string, { n: number; inr: number }>();
   for (const r of redemptionData ?? []) {
@@ -174,6 +180,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <div className="tiles">{tiles.map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
         {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
+
+        <div className="charts" id="analytics">
+          <RevenueChart weeks={revenueWeeks} />
+          <FillChart rows={upcomingFill(workshops)} />
+        </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="checkin"><h2>Check-in</h2>
           {ciWorkshop && <span className="ci-count" aria-live="polite">{checkedIn} / {attendees.length} checked in</span>}</div>
