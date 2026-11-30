@@ -7,6 +7,7 @@ import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/l
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
+import { StudioSelect } from "./StudioFinder";
 
 const WHEN = [
   ["all", "Any day"],
@@ -121,6 +122,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
               <button type="submit" className="go">Search</button>
             </form>
+            {!lockStudio && studios.length > 0 && <StudioSelect studios={studios} id="ws-studio-pick" dark />}
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
           <div className="stats" aria-live="polite">

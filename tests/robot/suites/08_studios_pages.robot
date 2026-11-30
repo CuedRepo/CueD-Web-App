@@ -101,3 +101,53 @@ P-07 Rating chip links to Google Maps
     Wait For Page
     Get Text    .ratechip    matches    ^★ [1-5]\\.[0-9]
 
+
+P-08 Search filters studios by name, area or address
+    [Tags]    finder
+    Open Guest Page    /studios
+    Get Text    .hero h1    ==    Find your studio
+    ${all}=    Get Element Count    #all-studios .scard
+    ${area}=    Get Text    #all-studios .scard >> nth=0 >> span >> nth=1
+    Fill Text    id=sq    zzzz-no-such-studio
+    Get Element Count    #all-studios .scard    ==    0
+    Get Text    #all-studios .empty    contains    No studio matches
+    Fill Text    id=sq    ${EMPTY}
+    Get Element Count    #all-studios .scard    ==    ${all}
+    ${name}=    Get Text    #all-studios .scard >> nth=0 >> b
+    Fill Text    id=sq    ${name}
+    Get Text    #all-studios .scard >> nth=0 >> b    ==    ${name}
+
+P-09 All studios are A to Z, then the map, then near you
+    [Tags]    finder
+    Open Guest Page    /studios
+    ${names}=    Evaluate JavaScript    ${None}    () => [...document.querySelectorAll("#all-studios .scard b")].map((b) => b.textContent)
+    ${sorted}=    Evaluate    sorted(${names}, key=lambda s: s.lower())
+    Should Be Equal    ${names}    ${sorted}    Studios should be listed A to Z
+    ${order}=    Evaluate JavaScript    ${None}    () => { const all = document.getElementById("all-studios"), near = document.getElementById("near-you"), map = document.querySelector(".map"); return !!(all.compareDocumentPosition(near) & 4) && (!map || (!!(all.compareDocumentPosition(map) & 4) && !!(map.compareDocumentPosition(near) & 4))); }
+    Should Be True    ${order}    Expected All studios, then the map, then Studios near you
+
+P-10 Studio dropdowns open the studio's page
+    [Tags]    finder
+    FOR    ${path}    ${pick}    IN    /studios    studio-pick    /    ws-studio-pick
+        Open Guest Page    ${path}
+        ${slug}=    Get Attribute    select#${pick} option >> nth=1    value
+        Select Options By    select#${pick}    value    ${slug}
+        Wait For Condition    Url    contains    /studios/${slug}
+        Wait For Page
+        Get Element Count    article.card, .empty    >    0
+    END
+
+P-11 Near you never asks on load, and explains when location is off
+    [Tags]    finder
+    Open Guest Page    /studios
+    Get Element Count    #near-you .scard    ==    0
+    # Location refused: stubbed in the page so no real permission prompt appears.
+    Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok, err) => err({ code: 1 }) } })
+    Click    #near-you button:has-text("Show studios near me")
+    Get Text    #near-you .err    ==    Location is off. Turn it on to see studios near you.
+    # Location allowed: Koramangala.
+    Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 12.9352, longitude: 77.6245 } }) } })
+    Click    #near-you button:has-text("Show studios near me")
+    ${n}=    Get Element Count    #near-you .scard
+    Skip If    ${n} == 0    No studio has a map pin yet.
+    Get Text    #near-you .scard >> nth=0 >> .dist    matches    ^[0-9.]+ (m|km) away$
