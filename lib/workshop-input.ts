@@ -1,3 +1,6 @@
+import { parseInstagramHandle } from "./instagram";
+import { isMediaOfKind, isOwnMedia } from "./media";
+
 export type WorkshopInput = {
   title: string;
   choreographer_name: string;
@@ -9,7 +12,12 @@ export type WorkshopInput = {
   seats_filled: number;
   registration_url: string | null;
   video_url: string | null;
+  poster_url: string | null;
+  artist_instagram: string | null;
 };
+
+/** Who is saving: uploaded files must sit in this studio's folder of the media bucket (the admin may use any). */
+export type SaveContext = { studioId?: string | null; admin?: boolean };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 const url = (v: unknown) => (/^https?:\/\/\S+$/.test(str(v)) ? str(v) : null);
@@ -19,7 +27,7 @@ const int = (v: unknown) => (str(v) === "" ? null : Number.isFinite(Number(v)) ?
  * Validates a workshop from a form or JSON body. Accepts either `starts_at` (ISO) or
  * `date` (YYYY-MM-DD) + `time` (HH:MM, Bengaluru time). `partial` allows updates of only some fields.
  */
-export function parseWorkshop(raw: Record<string, unknown>, partial = false): { data: Partial<WorkshopInput> } | { error: string } {
+export function parseWorkshop(raw: Record<string, unknown>, partial = false, ctx: SaveContext = {}): { data: Partial<WorkshopInput> } | { error: string } {
   const out: Partial<WorkshopInput> = {};
   const has = (k: string) => raw[k] !== undefined;
   const need = (k: string) => !partial || has(k);
@@ -58,5 +66,15 @@ export function parseWorkshop(raw: Record<string, unknown>, partial = false): { 
   }
   if (has("registration_url")) out.registration_url = url(raw.registration_url);
   if (has("video_url")) out.video_url = url(raw.video_url);
+  if (has("artist_instagram")) {
+    const h = parseInstagramHandle(raw.artist_instagram);
+    if (h === false) return { error: "That doesn't look like an Instagram handle. Type it like @artist." };
+    out.artist_instagram = h;
+  }
+  if (has("poster_url")) {
+    const p = str(raw.poster_url);
+    if (p && !(isOwnMedia(p, ctx.studioId, ctx.admin) && isMediaOfKind(p, "poster"))) return { error: "Upload the poster again: that file isn't one of your studio's uploads." };
+    out.poster_url = p || null;
+  }
   return { data: out };
 }

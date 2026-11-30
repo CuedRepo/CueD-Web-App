@@ -23,8 +23,20 @@ async function withBookingOpen(list: Workshop[]): Promise<Workshop[]> {
   return list.map((w) => ({ ...w, booking_open: w.is_sample || !w.price_inr || linked.has(w.studio.slug) }));
 }
 
-export const WORKSHOP_FIELDS =
+const BASE_WORKSHOP_FIELDS =
   "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy)";
+/** Columns added by migration 0019. */
+export const MEDIA_FIELDS = "poster_url, artist_instagram";
+export const WORKSHOP_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}`;
+
+/**
+ * Runs a workshops query with every public column. If the database is missing the newer media columns
+ * (code deployed before migration 0019 was run), it runs again without them instead of failing the page.
+ */
+export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
+  const r = await run(WORKSHOP_FIELDS);
+  return r.error?.code === "42703" ? run(BASE_WORKSHOP_FIELDS) : r;
+}
 
 type Row = Omit<Workshop, "interested" | "trending">;
 
@@ -45,12 +57,12 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
   const supabase = await getSupabase();
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   if (!supabase) return SAMPLE_WORKSHOPS.filter((w) => w.starts_at >= since);
-  const { data, error } = await supabase
+  const { data, error } = await selectWorkshops((f) => supabase
     .from("workshops")
-    .select(WORKSHOP_FIELDS)
+    .select(f)
     .eq("status", "approved")
     .gte("starts_at", since)
-    .order("starts_at");
+    .order("starts_at"));
   if (error) throw error;
   return withBookingOpen(await withStats(data as unknown as Row[]));
 }
@@ -59,12 +71,12 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
 export async function getStudioWorkshops(studioId: string): Promise<Workshop[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await selectWorkshops((f) => supabase
     .from("workshops")
-    .select(WORKSHOP_FIELDS)
+    .select(f)
     .eq("studio_id", studioId)
     .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
-    .order("starts_at");
+    .order("starts_at"));
   if (error) throw error;
   return withStats(data as unknown as Row[]);
 }
@@ -104,11 +116,11 @@ export async function getStudio(slug: string): Promise<Studio | null> {
 export async function getAllWorkshopsForAdmin(): Promise<Workshop[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await selectWorkshops((f) => supabase
     .from("workshops")
-    .select(WORKSHOP_FIELDS)
+    .select(f)
     .gte("starts_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
-    .order("starts_at");
+    .order("starts_at"));
   if (error) throw error;
   return withStats(data as unknown as Row[]);
 }
@@ -132,7 +144,7 @@ export async function getStudioBookings(studioId: string): Promise<Booking[]> {
 export async function getWorkshop(id: string): Promise<Workshop | null> {
   const supabase = await getSupabase();
   if (!supabase) return SAMPLE_WORKSHOPS.find((w) => w.id === id) ?? null;
-  const { data } = await supabase.from("workshops").select(WORKSHOP_FIELDS).eq("id", id).eq("status", "approved").maybeSingle();
+  const { data } = await selectWorkshops((f) => supabase.from("workshops").select(f).eq("id", id).eq("status", "approved").maybeSingle());
   if (!data) return null;
   return (await withStats([data as unknown as Row]))[0];
 }

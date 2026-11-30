@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
+import { safeUrl } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
 import { policyText } from "@/lib/policy";
 import { PolicyText } from "./PolicyText";
@@ -49,6 +50,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [agreed, setAgreed] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
   const d = dayParts(w.starts_at);
+  const poster = w.poster_url ? safeUrl(w.poster_url) : null;
   // Coupon: checked on the server (POST /api/v1/coupons/validate) and again when the booking starts.
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeInput, setCodeInput] = useState("");
@@ -153,7 +155,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
       // padding, so taps on the sheet hit its children), so close when the dialog is the target.
       onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
     >
-      <div className="sheet-head" style={{ background: gradient(w.choreographer_name) }}>
+      <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(7,6,14,.35), rgba(7,6,14,.88)), url("${poster}")` } : { background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
         {w.song && <p>♪ {w.song}</p>}

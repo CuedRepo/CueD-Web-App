@@ -24,6 +24,8 @@ export const openapi = {
           starts_at: { type: "string", format: "date-time" }, duration_minutes: { type: "integer" }, price_inr: { type: ["integer", "null"] },
           capacity: { type: ["integer", "null"] }, seats_filled: { type: "integer" }, interested: { type: "integer" }, trending: { type: "boolean" },
           video_url: { type: ["string", "null"], description: "Instagram post or reel" }, registration_url: { type: ["string", "null"] },
+          poster_url: { type: ["string", "null"], description: "Uploaded poster (JPG/PNG/WebP). When null, draw one from the artist and song." },
+          artist_instagram: { type: ["string", "null"], description: "The artist's Instagram handle, without @. Link to https://www.instagram.com/{handle}/" },
           is_sample: { type: "boolean" },
           studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"] } } },
         },
@@ -59,6 +61,8 @@ export const openapi = {
           starts_at: { type: "string", format: "date-time", description: "Or send date (YYYY-MM-DD) + time (HH:MM, IST)" },
           duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
           registration_url: { type: "string" }, video_url: { type: "string" },
+          artist_instagram: { type: ["string", "null"], description: "@handle, handle or an instagram.com profile link; stored as the bare handle" },
+          poster_url: { type: ["string", "null"], description: "public_url from POST /studio/uploads (kind poster). Must be a file in this studio's folder; empty or null removes it." },
         },
       },
       Booking: {
@@ -161,6 +165,15 @@ export const openapi = {
     },
     "/studio/workshops/{id}": {
       patch: { summary: "Update a workshop (e.g. seats_filled)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 200: { description: "Saved" }, 404: err } },
+    },
+    "/studio/uploads": {
+      post: {
+        summary: "Get a one-time URL to upload a poster or video straight to storage",
+        description: "Then PUT the file to upload_url (or use supabase-js storage.from('workshop-media').uploadToSignedUrl(path, token, file)), and save public_url as the workshop's poster_url or video_url. Posters: JPG, PNG or WebP up to 5 MB. Videos: MP4, WebM or MOV up to 50 MB. Studios upload into their own folder; the site admin must send studio_id.",
+        security: auth,
+        requestBody: json({ type: "object", required: ["kind", "content_type", "size"], properties: { kind: { enum: ["poster", "video"] }, content_type: { type: "string", examples: ["image/webp", "video/mp4"] }, size: { type: "integer", description: "bytes" }, studio_id: { type: "string", description: "Admin only" } } }),
+        responses: { 201: { description: "Created", ...json({ type: "object", properties: { upload_url: { type: "string" }, token: { type: "string" }, path: { type: "string" }, public_url: { type: "string" }, max_bytes: { type: "integer" } } }) }, 400: err, 401: err, 403: err, 413: err, 503: err },
+      },
     },
     "/studio/workshops/{id}/attendees": {
       get: {

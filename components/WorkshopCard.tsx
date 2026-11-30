@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
-import { instagramEmbedUrl } from "@/lib/instagram";
-import { gradient } from "@/lib/styles";
+import { instagramEmbedUrl, instagramProfileUrl } from "@/lib/instagram";
+import { gradient, initials } from "@/lib/styles";
+import { safeUrl } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 
@@ -44,6 +45,58 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
   );
 }
 
+/** Full-size poster over the page. Tap outside the image, press Esc or tap × to close. */
+function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="lightbox" onClose={onClose} aria-label={alt} onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster from our own bucket */}
+      <img src={src} alt={alt} />
+      <button type="button" className="lightbox-x" onClick={() => ref.current?.close()} aria-label="Close poster">×</button>
+    </dialog>
+  );
+}
+
+/**
+ * The top of a card: the studio's uploaded poster, or one drawn from the artist and song. Both are 4:3 so the grid
+ * stays even. The date, tags and `action` (the Watch button) sit on top.
+ */
+export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode }) {
+  const [zoom, setZoom] = useState(false);
+  const src = w.poster_url ? safeUrl(w.poster_url) : null;
+  const d = dayParts(w.starts_at);
+  return (
+    <div className={src ? "poster hasimg" : "poster drawn"} style={src ? undefined : { background: gradient(w.choreographer_name) }}>
+      {src ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster from our own bucket */}
+          <img className="pimg" src={src} alt="" loading="lazy" decoding="async" />
+          <button type="button" className="pzoom" onClick={() => setZoom(true)} aria-label={`View ${w.choreographer_name}'s poster`} />
+        </>
+      ) : (
+        <div className="pdraw" aria-hidden="true">
+          <span className="pinit">{initials(w.choreographer_name)}</span>
+          {w.song && <span className="psong">{w.song}</span>}
+        </div>
+      )}
+      <div className="ptop">
+        <span className="tags">
+          {w.trending && <span className="tag hot">Trending</span>}
+          {w.is_sample && <span className="tag">Sample</span>}
+        </span>
+        {!src && <span className="pmark" aria-hidden="true">cue<b>D</b></span>}
+      </div>
+      <div className="date">
+        <b>{d.date}</b>
+        <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
+      </div>
+      {action}
+      {zoom && src && <PosterLightbox src={src} alt={`Poster: ${w.choreographer_name}${w.song ? `, ${w.song}` : ""}`} onClose={() => setZoom(false)} />}
+    </div>
+  );
+}
+
 export function WorkshopCard({ w, children }: { w: Workshop; children?: React.ReactNode }) {
   const embed = instagramEmbedUrl(w.video_url);
   const [showVideo, setShowVideo] = useState(false);
@@ -75,7 +128,6 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     window.addEventListener("cued:play", onPlay);
     return () => window.removeEventListener("cued:play", onPlay);
   }, [w.id]);
-  const d = dayParts(w.starts_at);
   const full = w.capacity != null && filled >= w.capacity;
 
   function toggleVideo() {
@@ -133,23 +185,12 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           </div>
         )
       ) : (
-        <div className="poster" style={{ background: gradient(w.choreographer_name) }}>
-          <div className="ptop">
-            <span className="tags">
-              {w.trending && <span className="tag hot">Trending</span>}
-              {w.is_sample && <span className="tag">Sample</span>}
-            </span>
-          </div>
-          <div className="date">
-            <b>{d.date}</b>
-            <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
-          </div>
-          <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button>
-        </div>
+        <Poster w={w} action={<button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button>} />
       )}
       <div className="cbody">
         {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
         <p className="artist">{w.choreographer_name}</p>
+        {w.artist_instagram && <a className="handle" href={instagramProfileUrl(w.artist_instagram)} target="_blank" rel="noopener noreferrer">@{w.artist_instagram}</a>}
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
         </div>

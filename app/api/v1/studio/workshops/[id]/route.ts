@@ -8,7 +8,7 @@ export const OPTIONS = preflight;
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const c = await requireStudio(req);
   if (c instanceof NextResponse) return c;
-  const parsed = parseWorkshop(await readJson<Record<string, unknown>>(req), true);
+  const parsed = parseWorkshop(await readJson<Record<string, unknown>>(req), true, { studioId: c.studioId });
   if ("error" in parsed) return fail(400, "invalid_workshop", parsed.error);
   if (Object.keys(parsed.data).length === 0) return fail(400, "nothing_to_update", "Send at least one field.");
   const { data, error } = await c.db.from("workshops").update(parsed.data)
