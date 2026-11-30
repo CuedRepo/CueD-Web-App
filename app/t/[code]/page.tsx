@@ -38,7 +38,7 @@ async function checkIn(formData: FormData) {
   if (!supabase || !isTicketCode(code)) redirect(`/t/${code}`);
   const { data } = await supabase.rpc("check_in_ticket", { p_code: code, p_undo: undo }).maybeSingle();
   const r = (data ?? { status: "not_found" }) as CheckInResult;
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   redirect(`/t/${code}?ci=${r.status}${undo ? "&undo=1" : ""}`);
 }
 
