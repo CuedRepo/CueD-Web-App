@@ -1,6 +1,7 @@
 import "server-only";
 import { getAdminSupabase } from "./admin";
 import { istDay } from "./format";
+import { avgFillPercent } from "./analytics";
 import { USER_ROLES } from "./supabase";
 
 export type Overview = {
@@ -57,12 +58,11 @@ export async function getOverview(): Promise<Overview | null> {
 
   const studioRows = studios.map((s) => {
     const mine = bookings.filter((b) => b.studio_id === s.id), up = live.filter((w) => w.studio_id === s.id);
-    const withCap = up.filter((w) => w.capacity);
     const revenue = mine.reduce((n, b) => n + b.amount_inr, 0);
     return {
       id: s.id, name: s.name, live_workshops: up.length, bookings: mine.length, revenue_inr: revenue,
       platform_earnings_inr: Math.round((revenue * fee) / 100),
-      avg_fill_percent: withCap.length ? Math.round((withCap.reduce((n, w) => n + w.seats_filled / (w.capacity as number), 0) / withCap.length) * 100) : null,
+      avg_fill_percent: avgFillPercent(up),
       interested: up.reduce((n, w) => n + (interest.get(w.id) ?? 0), 0),
       payouts_linked: Boolean(s.payout_account_id), has_login: Boolean(s.login_email),
     };

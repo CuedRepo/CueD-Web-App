@@ -90,7 +90,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     if (f.studio && w.studio.slug !== f.studio) return false;
     if (f.choreo && w.choreographer_name !== f.choreo) return false;
     if (f.q) {
-      const hay = `${w.title} ${w.choreographer_name} ${w.studio.name} ${w.song ?? ""}`.toLowerCase();
+      const hay = `${w.title} ${w.choreographer_name} ${w.studio.name} ${w.studio.area ?? ""} ${w.song ?? ""}`.toLowerCase();
       if (!f.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
     }
     return true;

@@ -100,7 +100,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
     <tr key={b.id}>
       <td>{fmtDay(istDay(b.workshop.starts_at))}<span className="sub">{fmtRange(b.workshop.starts_at, b.workshop.duration_minutes)}</span></td>
       <td><span className="swatch" style={{ background: gradient(b.workshop.choreographer_name) }} /><b>{b.workshop.choreographer_name}</b><span className="sub">{b.workshop.title} · {b.workshop.studio.name}</span></td>
-      <td>₹{(b.amount_inr + (b.fee_inr ?? 0)).toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</td>
+      <td>{b.amount_inr + (b.fee_inr ?? 0) === 0 && b.status !== "test" ? <span className="pill live">Free</span> : <>₹{(b.amount_inr + (b.fee_inr ?? 0)).toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</>}</td>
       <td>{b.ticket_code ? <Link className="btn ghost" href={`/t/${b.ticket_code}`}>Ticket</Link> : null}{b.checked_in_at && <span className="sub">Checked in</span>}</td>
     </tr>
   );

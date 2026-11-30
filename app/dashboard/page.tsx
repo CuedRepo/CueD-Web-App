@@ -3,15 +3,15 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudioBookings, getStudioWorkshops, getStudios } from "@/lib/data";
-import { fmtDay, fmtRange, istDay } from "@/lib/format";
+import { fmtDay, fmtRange, istDay, workshopLine } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
 import { parseCouponForm } from "@/lib/coupon-input";
 import { couponStatus, offerText } from "@/lib/coupons";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
-import { checkInMessage, istTime, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { CHECK_IN_OPENS_HOURS, checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { revenueWindowStart, upcomingFill, weeklyRevenue } from "@/lib/analytics";
+import { avgFillPercent, revenueWindowStart, upcomingFill, weeklyRevenue } from "@/lib/analytics";
 import { RevenueChart } from "@/components/RevenueChart";
 import { FillChart } from "@/components/FillChart";
 
@@ -23,15 +23,19 @@ async function updateSpots(formData: FormData) {
   const supabase = await getSupabase();
   const { profile } = await getViewer();
   if (!supabase || profile?.role !== "studio" || !profile.studio_id) redirect("/login?as=studio");
-  const filled = Math.max(0, Number(formData.get("seats_filled")) || 0);
+  const filled = Math.max(0, Math.floor(Number(formData.get("seats_filled")) || 0));
   const capRaw = String(formData.get("capacity") ?? "").trim();
-  const { error } = await supabase
+  const capacity = capRaw === "" ? null : Math.max(1, Math.floor(Number(capRaw)) || 1);
+  // Same rule as the New/Edit form: never more spots filled than there are spots.
+  if (capacity != null && filled > capacity) redirect("/dashboard?err=overfill#workshops");
+  const { data, error } = await supabase
     .from("workshops")
-    .update({ seats_filled: filled, capacity: capRaw === "" ? null : Math.max(1, Number(capRaw) || 1) })
+    .update({ seats_filled: filled, capacity })
     .eq("id", String(formData.get("id")))
-    .eq("studio_id", profile.studio_id);
+    .eq("studio_id", profile.studio_id)
+    .select("id");
   revalidatePath("/");
-  redirect(error ? "/dashboard?err=spots#workshops" : "/dashboard?spots=1#workshops");
+  redirect(error || !data?.length ? "/dashboard?err=spots#workshops" : "/dashboard?spots=1#workshops");
 }
 
 /** Hides a workshop from dancers, or shows it again. */
@@ -135,8 +139,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [{ data: couponData }, { data: redemptionData }, { data: paidData }] = await Promise.all([
     sbc.from("coupons").select("id, code, kind, value, max_discount_inr, min_order_inr, valid_from, valid_until, max_uses, max_uses_per_email, workshop_ids, active, created_at").eq("studio_id", profile.studio_id).order("created_at", { ascending: false }),
     sbc.from("coupon_redemptions").select("coupon_id, discount_inr"),
-    // Paid bookings for the revenue chart: only the two columns it needs, and test bookings never count.
-    sbc.from("bookings").select("amount_inr, paid_at, created_at").eq("studio_id", profile.studio_id).eq("status", "paid").gte("created_at", revenueWindowStart()).limit(5000),
+    // Paid bookings for the revenue chart: only the columns it needs. Test bookings and free (₹0) bookings never count.
+    sbc.from("bookings").select("amount_inr, paid_at, created_at").eq("studio_id", profile.studio_id).eq("status", "paid").gt("amount_inr", 0).gte("created_at", revenueWindowStart()).limit(5000),
   ]);
   const revenueWeeks = weeklyRevenue((paidData ?? []) as { amount_inr: number; paid_at: string | null; created_at: string }[]);
   const coupons = (couponData ?? []) as CouponRow[];
@@ -159,17 +163,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ciMsg = sp.ci ? checkInMessage({ status: sp.ci as CheckInResult["status"], name: sp.who ?? null, checked_in_at: attendees.find((a) => a.name === sp.who)?.checked_in_at ?? null }, sp.undo === "1") : null;
   const revenue = bookings.filter((b) => b.status === "paid").reduce((n, b) => n + b.amount_inr, 0);
   const name = studio?.name ?? "Your studio";
-  const live = workshops.filter((w) => w.status === "approved");
-  const filled = live.reduce((n, w) => n + w.seats_filled, 0);
-  const capacity = live.reduce((n, w) => n + (w.capacity ?? 0), 0);
+  // Tiles count upcoming live workshops only, the same set the admin overview uses.
+  const fill = avgFillPercent(upcomingLive);
   const tiles: [string | number, string][] = [
-    [live.length, "upcoming"],
+    [upcomingLive.length, "upcoming"],
     [bookings.length, "registrations"],
     [`₹${revenue.toLocaleString("en-IN")}`, "paid to you"],
-    [live.reduce((n, w) => n + w.interested, 0), "interested"],
-    [filled, "spots filled"],
-    [capacity ? `${Math.round((filled / capacity) * 100)}%` : "–", "avg fill"],
+    [upcomingLive.reduce((n, w) => n + w.interested, 0), "interested"],
+    [upcomingLive.reduce((n, w) => n + w.seats_filled, 0), "spots filled"],
+    [fill == null ? "–" : `${fill}%`, "avg fill"],
   ];
+  const ciOpen = ciWorkshop ? checkInOpen(ciWorkshop.starts_at) : true;
   return (
     <>
       <section className="stage"><div className="wrap hero small"><h1>Your <span>dashboard</span></h1></div></section>
@@ -195,7 +199,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <form method="get" action="/dashboard#checkin" className="checkin-search">
               <label className="field">Workshop
                 <select id="ci-w" name="w" defaultValue={ciId}>
-                  {workshops.map((w) => <option key={w.id} value={w.id}>{fmtDay(istDay(w.starts_at))} · {istTime(w.starts_at)} · {w.choreographer_name}</option>)}
+                  {workshops.map((w) => <option key={w.id} value={w.id}>{fmtDay(istDay(w.starts_at))} · {istTime(w.starts_at)} · {w.choreographer_name} · {w.song || w.title}</option>)}
                 </select>
               </label>
               <label className="field">Search<input id="ci-q" name="q" type="search" defaultValue={q} placeholder="Name, phone or ticket code" /></label>
@@ -203,7 +207,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {ciId && <a className="btn ghost" href={`/api/v1/studio/workshops/${ciId}/attendees?format=csv`} download>Download list (CSV)</a>}
             </form>
             {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}
-            <p className="fine">Scan a dancer&apos;s QR with your phone camera. It opens their ticket, where you can tap Check in.</p>
+            <p className="fine">Scan a dancer&apos;s QR with your phone camera. It opens their ticket, where you can tap Check in.
+              {!ciOpen && ciWorkshop && <> Check-in for this workshop opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</>}</p>
             <div className="tablewrap" style={{ marginTop: 0 }}>
               <table>
                 <thead><tr><th>Dancer</th><th>Ticket</th><th>Status</th><th></th></tr></thead>
@@ -220,7 +225,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                           <input type="hidden" name="q" value={q} />
                           {a.checked_in_at
                             ? <><input type="hidden" name="undo" value="1" /><PendingButton className="btn ghost">Undo</PendingButton></>
-                            : <PendingButton pendingText="Checking in…">Check in</PendingButton>}
+                            : ciOpen ? <PendingButton pendingText="Checking in…">Check in</PendingButton> : <span className="sub">Not open yet</span>}
                         </form>
                       </td>
                     </tr>
@@ -235,7 +240,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         <div className="sechead" style={{ marginTop: 28 }} id="workshops"><h2>Workshops</h2>
           {sp.spots && <span className="ok">Spots saved</span>}{sp.hidden && <span className="ok">Hidden from dancers</span>}{sp.shown && <span className="ok">Live again</span>}
-          {sp.err && <span className="err" role="alert">Couldn&apos;t save that. Try again.</span>}</div>
+          {sp.err && <span className="err" role="alert">{sp.err === "overfill" ? "Filled can't be more than capacity." : "Couldn't save that. Try again."}</span>}</div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Filled / capacity</th><th></th></tr></thead>
@@ -243,7 +248,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {workshops.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}<span className="sub">{fmtRange(w.starts_at, w.duration_minutes)}</span></td>
-                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{workshopLine(w)}</span></td>
                   <td>♥ {w.interested} {w.trending && <span className="pill trend">Trending</span>}</td>
                   <td>
                     <form action={updateSpots} className="seat">
@@ -346,7 +351,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td><b>{b.name}</b>{b.age ? <span className="sub">Age {b.age}</span> : null}</td>
                   <td><a href={`tel:${b.phone}`}>{b.phone}</a><span className="sub"><a href={`mailto:${b.email}`}>{b.email}</a></span></td>
                   <td>{b.workshop.choreographer_name}<span className="sub">{fmtDay(istDay(b.workshop.starts_at))} · {b.workshop.title}</span></td>
-                  <td>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}{b.coupon_discount_inr ? <span className="sub">₹{b.coupon_discount_inr.toLocaleString("en-IN")} off with {b.coupon?.code ?? "a code"}</span> : null}</td>
+                  <td>{b.amount_inr === 0 && b.status !== "test" ? <span className="pill live">Free</span> : <>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</>}{b.coupon_discount_inr ? <span className="sub">₹{b.coupon_discount_inr.toLocaleString("en-IN")} off with {b.coupon?.code ?? "a code"}</span> : null}</td>
                 </tr>
               ))}
               {bookings.length === 0 && <tr><td colSpan={5} className="sub">No registrations yet. They appear here the moment a dancer pays.</td></tr>}

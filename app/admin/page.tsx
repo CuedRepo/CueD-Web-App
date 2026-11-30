@@ -5,7 +5,7 @@ import { getAllWorkshopsForAdmin, getTeachers } from "@/lib/data";
 import { normalizeProfile } from "@/lib/studio-profile";
 import { StudioProfileFields } from "@/components/StudioProfileFields";
 import { TeachersEditor } from "@/components/TeachersEditor";
-import { fmtDay, istDay } from "@/lib/format";
+import { fmtDay, istDay, workshopLine } from "@/lib/format";
 import { gradient } from "@/lib/styles";
 import { getDancerAccounts, getOverview } from "@/lib/admin-stats";
 import Link from "next/link";
@@ -216,7 +216,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <table>
                 <thead><tr><th>Dancer</th><th>Workshop</th><th>Studio</th><th>Platform</th><th>Amount</th><th>When</th></tr></thead>
                 <tbody>{o.recent_bookings.map((b) => (
-                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{inr(b.amount_inr)} {b.status === "test" && <span className="pill off">Test</span>}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
+                  <tr key={b.id}><td><b>{b.name}</b>{b.age ? <span className="sub">{b.age} yrs</span> : null}</td><td>{b.artist}<span className="sub">{b.workshop}</span></td><td>{b.studio}</td><td>{SRC[b.source] ?? "Website"}</td><td>{b.amount_inr === 0 && b.status !== "test" ? "Free" : inr(b.amount_inr)} {b.status === "test" && <span className="pill off">Test</span>}</td><td>{fmtDay(istDay(b.created_at))}</td></tr>
                 ))}
                 {o.recent_bookings.length === 0 && <tr><td colSpan={6} className="sub">No bookings yet.</td></tr>}</tbody>
               </table>
@@ -349,6 +349,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span>edit, hide or show any workshop · <Link href="/submit">+ New workshop</Link></span></div>
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}
+        {sp.listing === "added" && <p className="ok" role="status">Workshop published. It&apos;s live on the site.</p>}
+        {sp.listing === "saved" && <p className="ok" role="status">Workshop updated.</p>}
         <div className="tablewrap">
           <table>
             <thead><tr><th>Date</th><th>Workshop</th><th>Studio</th><th>Filled</th><th>Checked in</th><th>Interested</th><th></th></tr></thead>
@@ -356,7 +358,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {all.map((w) => (
                 <tr key={w.id}>
                   <td>{fmtDay(istDay(w.starts_at))}</td>
-                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{w.title}{w.song ? ` · ♪ ${w.song}` : ""}</span></td>
+                  <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{workshopLine(w)}</span></td>
                   <td>{w.studio.name}</td>
                   <td>{w.capacity ? `${w.seats_filled}/${w.capacity}` : "–"}</td>
                   <td>{checkins.get(w.id) ?? 0}</td>

@@ -32,3 +32,7 @@ export const weekStart = (day: string) => addDays(day, -((new Date(day + "T00:00
 
 export const fmtINR = (n: number | null) => (n == null ? "TBA" : n === 0 ? "Free" : "₹" + n.toLocaleString("en-IN"));
 export const fmtHours = (minutes: number) => `${+(minutes / 60).toFixed(1)}h`;
+
+/** "Title · ♪ Song" for listing rows. The song is left out when it's the same as the title (titles default to the song). */
+export const workshopLine = (w: { title: string; song?: string | null }) =>
+  w.song && w.song.trim().toLowerCase() !== w.title.trim().toLowerCase() ? `${w.title} · ♪ ${w.song}` : w.title;

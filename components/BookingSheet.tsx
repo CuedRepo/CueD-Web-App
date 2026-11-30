@@ -74,10 +74,12 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const removeCode = () => { setApplied(null); setCodeInput(""); setCodeErr(""); };
 
   const [me, setMe] = useState<{ full_name?: string; phone?: string; email?: string; age?: number; role?: string } | null>(null);
+  // Until we know who's signed in, show nothing: a studio login must never see the form flash before its "can't book" note.
+  const [meLoaded, setMeLoaded] = useState(false);
   useEffect(() => {
     dialog.current?.showModal();
     // Signed-in dancers get their saved details filled in; guests just type them.
-    fetch("/api/v1/me").then((r) => (r.ok ? r.json() : null)).then((j) => j?.data && setMe(j.data)).catch(() => {});
+    fetch("/api/v1/me").then((r) => (r.ok ? r.json() : null)).then((j) => j?.data && setMe(j.data)).catch(() => {}).finally(() => setMeLoaded(true));
   }, []);
 
   async function confirm(extra: Partial<RazorpayResult> = {}, bookingId = booking?.booking_id) {
@@ -158,13 +160,14 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         <p>{d.date} {d.month} · {d.weekday} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>
       <div className="sheet-body">
-        {step === "form" && me?.role === "studio" && (
+        {step === "form" && !meLoaded && <p className="fine center">One moment…</p>}
+        {step === "form" && meLoaded && me?.role === "studio" && (
           <div className="sheet-form">
             <p>Studio accounts can&apos;t book workshops. To book a class, sign out and use a dancer account.</p>
             <div><button type="button" className="btn ghost" onClick={() => dialog.current?.close()}>Close</button></div>
           </div>
         )}
-        {step === "form" && me?.role !== "studio" && (
+        {step === "form" && meLoaded && me?.role !== "studio" && (
           <form ref={form} onSubmit={start} className="sheet-form" key={me ? "me" : "guest"}>
             <div className="two">
               <label className="field">Name<input name="name" required autoComplete="name" pattern={NAME_RE} title="Letters only, please (no numbers)" maxLength={80} defaultValue={me?.full_name ?? ""} /></label>
@@ -200,7 +203,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
               <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
             </label>
             <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
-            <p className="fine">UPI, cards and netbanking. Your details go only to {w.studio.name}.{" "}
+            <p className="fine">{price > 0 ? "UPI, cards and netbanking. " : ""}Your details go only to {w.studio.name}.{" "}
               {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>sign in</a> to save it to your profile.</>}
             </p>
           </form>

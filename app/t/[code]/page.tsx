@@ -7,7 +7,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { directions } from "@/lib/maps";
 import { gradient } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
-import { SAMPLE_TICKET_CODE, checkInMessage, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { CHECK_IN_OPENS_HOURS, SAMPLE_TICKET_CODE, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ticket · cueD", robots: { index: false, follow: false } };
@@ -81,7 +81,10 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             {t && <a className="btn ghost" href={directions({ ...t.studio })} target="_blank" rel="noopener noreferrer">Directions ↗</a>}
             <p className="fine">Show this QR at the door. Studio staff scan it with their phone camera.</p>
 
-            {staff && confirmed && (
+            {staff && confirmed && !t?.checked_in_at && !checkInOpen(t!.workshop.starts_at) && (
+              <p className="fine">Check-in opens {istWhen(checkInOpensAt(t!.workshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</p>
+            )}
+            {staff && confirmed && (t?.checked_in_at || checkInOpen(t!.workshop.starts_at)) && (
               <form action={checkIn} className="ticket-staff">
                 <input type="hidden" name="code" value={code} />
                 {t?.checked_in_at
