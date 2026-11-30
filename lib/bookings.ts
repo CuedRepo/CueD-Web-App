@@ -16,6 +16,7 @@ import { CONVENIENCE_FEE_PERCENT } from "./fees";
 import { priceOrder } from "./pricing";
 import { couponMessage, findCoupon } from "./coupons";
 import { policyText } from "./policy";
+import { sameDancer } from "./same-dancer";
 
 export type StartResult =
   | { ok: false; status: number; code: string; message: string }
@@ -33,6 +34,17 @@ export type StartResult =
     };
 
 const bad = (status: number, code: string, message: string) => ({ ok: false as const, status, code, message });
+
+const ALREADY_BOOKED = "You've already booked this workshop with this email or phone. Your ticket is in your email.";
+
+/**
+ * True when this workshop already has a confirmed booking for the same email or phone (one seat per dancer).
+ * `exceptId` skips the booking being confirmed. Compared in code: a workshop has at most a few hundred bookings.
+ */
+export async function alreadyBooked(db: NonNullable<ReturnType<typeof getAdminSupabase>>, workshopId: string, email: string, phone: string, exceptId?: string) {
+  const { data } = await db.from("bookings").select("id, email, phone").eq("workshop_id", workshopId).in("status", ["paid", "test"]);
+  return (data ?? []).some((b) => b.id !== exceptId && sameDancer({ email, phone }, { email: b.email as string, phone: b.phone as string }));
+}
 
 /**
  * Holds a pending booking. `acceptPolicy` says the dancer ticked "I agree" to the studio's refund policy;
@@ -62,6 +74,7 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   } | null;
   if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't open for booking.");
   if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
+  if (await alreadyBooked(db, w.id, email, phone)) return bad(409, "already_booked", ALREADY_BOOKED);
 
   const listPrice = w.price_inr ?? 0;
   // One optional coupon from this workshop's studio, priced with the shared rules in lib/pricing.ts.
@@ -142,7 +155,7 @@ export async function confirmBooking(
   if (!db) return bad(503, "not_configured", "The database isn't connected yet.");
   const { data: b } = await db
     .from("bookings")
-    .select("id, status, amount_inr, provider, provider_order_id, ticket_code, studio:studios(payout_account_id)")
+    .select("id, status, amount_inr, provider, provider_order_id, ticket_code, workshop_id, email, phone, studio:studios(payout_account_id)")
     .eq("id", bookingId)
     .maybeSingle();
   if (!b) return bad(404, "not_found", "Booking not found.");
@@ -166,6 +179,8 @@ export async function confirmBooking(
   } else {
     const studio = b.studio as unknown as { payout_account_id: string | null } | null;
     if (b.amount_inr > 0 && providerReady && studio?.payout_account_id) return bad(402, "payment_required", "Payment required.");
+    // No money has moved, so a second seat for the same dancer (two bookings started at once) can still be refused.
+    if (await alreadyBooked(db, b.workshop_id, b.email, b.phone, b.id)) return bad(409, "already_booked", ALREADY_BOOKED);
     status = b.amount_inr === 0 ? "paid" : "test";
   }
   const { data: settled, error } = await db.rpc("settle_booking", { p_booking: b.id, p_status: status, p_payment: paymentId });

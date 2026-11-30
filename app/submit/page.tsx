@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
@@ -11,6 +12,19 @@ export const metadata = { title: "Workshop · cueD" };
 
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
+/** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
+const FIELDS = ["studio_id", "song", "choreographer_name", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "video_url"] as const;
+type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
+const DRAFT_COOKIE = "workshop_draft";
+
+/** Saves what was typed (for 2 minutes, only readable by /submit), then goes back to the form with the message. */
+async function failWith(formData: FormData, id: string | null, msg: string): Promise<never> {
+  const draft: Draft = {};
+  for (const k of FIELDS) draft[k] = String(formData.get(k) ?? "").slice(0, 300);
+  (await cookies()).set(DRAFT_COOKIE, JSON.stringify(draft), { path: "/submit", maxAge: 120, httpOnly: true, sameSite: "lax", secure: true });
+  redirect(back(id, msg));
+}
+
 /** Creates a workshop, or saves changes to one (when the form carries an id). */
 async function saveWorkshop(formData: FormData) {
   "use server";
@@ -18,13 +32,13 @@ async function saveWorkshop(formData: FormData) {
   const { user, profile } = await getViewer();
   if (!supabase || !user) redirect("/login?next=/submit");
   const isAdmin = profile?.role === "admin";
-  const studioId = isAdmin ? String(formData.get("studio_id") ?? "") : profile?.studio_id;
-  if (!studioId) redirect("/submit");
   const id = String(formData.get("id") ?? "") || null;
+  const studioId = isAdmin ? String(formData.get("studio_id") ?? "") : profile?.studio_id;
+  if (!studioId) return failWith(formData, id, "Pick a studio.");
   const parsed = parseWorkshop(Object.fromEntries(formData));
-  if ("error" in parsed) redirect(back(id, parsed.error));
-  if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) redirect(back(id, "The date and time are in the past."));
-  if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) redirect(back(id, "Filled can't be more than capacity."));
+  if ("error" in parsed) return failWith(formData, id, parsed.error);
+  if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
+  if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
   // Admins write with the service-role client (the admin check is above), as row security could
   // otherwise reject their changes without an error. Studios keep their own row-security rules.
   const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
@@ -32,13 +46,13 @@ async function saveWorkshop(formData: FormData) {
     let q = db.from("workshops").update({ ...parsed.data, studio_id: studioId }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
-    if (error || !data?.length) redirect(back(id, "That didn't save. Check the fields and try again."));
+    if (error || !data?.length) return failWith(formData, id, "That didn't save. Check the fields and try again.");
   } else {
     const { error } = await db.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id });
-    if (error) redirect(back(id, "That didn't save. Check the fields and try again."));
+    if (error) return failWith(formData, id, "That didn't save. Check the fields and try again.");
   }
   revalidatePath("/");
-  redirect(isAdmin ? "/admin#listings" : id ? "/dashboard?edited=1#workshops" : "/dashboard?added=1");
+  redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard?edited=1#workshops" : "/dashboard?added=1");
 }
 
 type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; video_url: string | null };
@@ -67,12 +81,24 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   }
   const when = w ? istParts(w.starts_at) : null;
   const cancel = isAdmin ? "/admin#listings" : "/dashboard";
+  // After an error, refill the form with what was typed (saved by failWith), not the stored values.
+  let draft: Draft | null = null;
+  if (sp.error) {
+    try { draft = JSON.parse((await cookies()).get(DRAFT_COOKIE)?.value ?? "null") as Draft | null; } catch { draft = null; }
+  }
+  const v = (k: keyof Draft, stored: string | number | null | undefined) => draft?.[k] ?? (stored == null ? "" : String(stored));
+  // A studio without payouts can publish paid workshops, but dancers see "Opens soon" until payments are set up.
+  let paymentsOn = true;
+  if (!isAdmin && canSubmit) {
+    const { data } = await (await getSupabase())!.rpc("my_studio_private").maybeSingle();
+    paymentsOn = Boolean((data as { payout_account_id?: string | null } | null)?.payout_account_id);
+  }
   return (
     <>
       <section className="stage"><div className="wrap hero small"><h1>{w ? "Edit" : "New"} <span>workshop</span></h1></div></section>
       <main className="wrap">
         {!canSubmit ? (
-          <div className="panel narrow"><p>This account isn&apos;t linked to a studio yet. Ask the cueD team to link it.</p></div>
+          <div className="panel narrow"><p>Only studios publish workshops. This account isn&apos;t a studio login: studios sign in with their studio name under Sign in → Studio.</p><Link className="btn ghost" href="/">Browse workshops</Link></div>
         ) : sp.id && !w ? (
           <div className="panel narrow"><p>That workshop wasn&apos;t found for this account.</p><Link className="btn ghost" href={cancel}>Back</Link></div>
         ) : (
@@ -81,18 +107,19 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             {w && <input type="hidden" name="id" value={w.id} />}
             {studios.length > 0 && (
               <label className="field w4">Studio
-                <select id="studio_id" name="studio_id" required defaultValue={w?.studio_id}>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+                <select id="studio_id" name="studio_id" required defaultValue={v("studio_id", w?.studio_id)}><option value="" disabled>Pick a studio</option>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             )}
-            <label className="field w2">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={w?.song ?? ""} /></label>
-            <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" defaultValue={w?.choreographer_name ?? ""} /></label>
-            <label className="field">Date<input id="date" name="date" type="date" required defaultValue={when?.date} /></label>
-            <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={when?.time} /></label>
-            <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={w?.duration_minutes ?? 120} /></label>
-            <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={w?.price_inr ?? ""} /></label>
-            <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={w?.capacity ?? ""} /></label>
-            <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue={w?.seats_filled ?? 0} /></label>
-            <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" defaultValue={w?.video_url ?? ""} /></label>
+            <label className="field w2">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
+            <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" defaultValue={v("choreographer_name", w?.choreographer_name)} /></label>
+            <label className="field">Date<input id="date" name="date" type="date" required defaultValue={v("date", when?.date)} /></label>
+            <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={v("time", when?.time)} /></label>
+            <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? 120)} /></label>
+            <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={v("price_inr", w?.price_inr)} /></label>
+            <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={v("capacity", w?.capacity)} /></label>
+            <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue={v("seats_filled", w?.seats_filled ?? 0)} /></label>
+            {!paymentsOn && <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>}
+            <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" defaultValue={v("video_url", w?.video_url)} /></label>
             <div className="row w4"><button className="btn" type="submit">{w ? "Save changes" : "Publish"}</button><Link className="btn ghost" href={cancel}>Cancel</Link></div>
           </form>
         )}

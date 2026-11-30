@@ -87,7 +87,7 @@ export const openapi = {
         summary: "Toggle Interested for this device",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
         requestBody: json({ type: "object", required: ["client_id"], properties: { client_id: { type: "string", description: "Random id stored on the device" } } }),
-        responses: { 200: { description: "OK", ...json({ type: "object", properties: { interested: { type: "boolean" } } }) }, 400: err },
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { interested: { type: "boolean" } } }) }, 400: err, 429: err },
       },
     },
     "/studios": { get: { summary: "All studios with location", responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },

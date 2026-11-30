@@ -6,7 +6,7 @@ export const OPTIONS = preflight;
 
 /**
  * POST /api/v1/studio/check-in  { code, undo? }
- * 200 { status: "ok" | "already_checked_in", ... } on success; 403 not_your_studio, 409 not_confirmed, 404 not_found.
+ * 200 { status: "ok" | "already_checked_in", ... } on success; 403 not_your_studio, 409 not_confirmed or too_early (check-in opens 4 hours before the start), 404 not_found.
  * The QR encodes https://www.getcued.in/t/{code}; apps can send that URL or just the code.
  */
 export async function POST(req: Request) {
@@ -23,5 +23,6 @@ export async function POST(req: Request) {
   if (r.status === "not_found") return fail(404, "not_found", message);
   if (r.status === "not_your_studio") return fail(403, "not_your_studio", message);
   if (r.status === "not_confirmed") return fail(409, "not_confirmed", message);
+  if (r.status === "too_early") return fail(409, "too_early", message);
   return ok({ status: r.status, booking_id: r.booking_id, name: r.name, workshop_id: r.workshop_id, checked_in_at: r.checked_in_at, message });
 }

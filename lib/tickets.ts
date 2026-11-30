@@ -12,7 +12,12 @@ export const ticketQrUrl = (code: string) => `${SITE_URL}/t/${code}/qr.png`;
 /** Code shown on the sample ticket (sample listings never create real bookings). */
 export const SAMPLE_TICKET_CODE = "SAMPLE2345";
 
-export type CheckInStatus = "ok" | "already_checked_in" | "not_your_studio" | "not_confirmed" | "not_found";
+export type CheckInStatus = "ok" | "already_checked_in" | "not_your_studio" | "not_confirmed" | "too_early" | "not_found";
+
+/** Doors: check-in opens this many hours before the workshop starts (the database enforces the same rule, migration 0018). */
+export const CHECK_IN_OPENS_HOURS = 4;
+export const checkInOpensAt = (startsAt: string) => new Date(Date.parse(startsAt) - CHECK_IN_OPENS_HOURS * 3600_000).toISOString();
+export const checkInOpen = (startsAt: string, now: number = Date.now()) => now >= Date.parse(checkInOpensAt(startsAt));
 export type CheckInResult = { status: CheckInStatus; booking_id: string | null; name: string | null; workshop_id: string | null; checked_in_at: string | null };
 
 /** "7:02 pm" in Bengaluru time. */
@@ -30,6 +35,7 @@ export function checkInMessage(r: Pick<CheckInResult, "status" | "name" | "check
     case "already_checked_in": return `Already checked in at ${r.checked_in_at ? istTime(r.checked_in_at) : "an earlier time"}.`;
     case "not_your_studio": return "This ticket is for another studio's workshop.";
     case "not_confirmed": return "This booking isn't confirmed (not paid), so it can't be checked in.";
+    case "too_early": return `Too early: check-in opens ${CHECK_IN_OPENS_HOURS} hours before the workshop starts.`;
     default: return "No ticket with that code.";
   }
 }

@@ -7,6 +7,7 @@ export const OPTIONS = preflight;
 /**
  * POST /api/v1/bookings  { workshop_id, name, phone, email, age, accept_policy } — no sign-in needed. Studio logins get 403.
  * Optional coupon_code (one per booking; errors like 400 coupon_expired with a message to show).
+ * 409 already_booked when this email or phone already has a seat in the workshop; 409 full when it is full.
  * accept_policy must be true (the dancer ticked "I agree" to the studio's refund policy), else 400 policy_not_accepted.
  * Apps send `X-Client-Platform: android` or `ios` so the admin overview can split bookings by app.
  * Returns mode "cashfree" or "razorpay" with checkout options (web JS or the Android/iOS SDK),

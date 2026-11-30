@@ -37,7 +37,18 @@ export function weeklyRevenue(
   return out;
 }
 
-export type FillRow = { id: string; when: string; name: string; title: string; filled: number; capacity: number | null };
+/**
+ * "Avg fill" everywhere (studio dashboard and admin): spots filled ÷ spots offered, across upcoming workshops
+ * that have a capacity. Pass upcoming live workshops only. Null when none has a capacity.
+ */
+export function avgFillPercent(workshops: { seats_filled: number; capacity: number | null }[]): number | null {
+  const withCap = workshops.filter((w) => w.capacity);
+  const cap = withCap.reduce((n, w) => n + (w.capacity as number), 0);
+  if (!cap) return null;
+  return Math.round((withCap.reduce((n, w) => n + Math.min(w.seats_filled, w.capacity as number), 0) / cap) * 100);
+}
+
+export type FillRow ={ id: string; when: string; name: string; title: string; filled: number; capacity: number | null };
 
 /** Upcoming live workshops, soonest first, with spots filled against capacity. */
 export function upcomingFill(
