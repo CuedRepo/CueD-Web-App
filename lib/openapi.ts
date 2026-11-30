@@ -97,7 +97,7 @@ export const openapi = {
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { interested: { type: "boolean" } } }) }, 400: err, 429: err },
       },
     },
-    "/studios": { get: { summary: "All studios with location", responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
+    "/studios": { get: { summary: "All studios with location", parameters: [{ name: "q", in: "query", schema: { type: "string" }, description: "Optional: every word must appear in the name, area or address" }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
     "/studios/{slug}": { get: { summary: "One studio with its profile, teachers and workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
     "/bookings": {
       post: {

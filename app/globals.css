@@ -592,3 +592,24 @@ button:disabled, .book[aria-disabled=true] { cursor: url("data:image/svg+xml;utf
   .regline2 a { color: inherit; }
   .regline2 .mono-code { font-size: 12.5px; letter-spacing: .06em; }
 }
+
+/* Studios page (round 2, item A) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.studiopick select { font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 36px 13px 14px; max-width: 240px; cursor: pointer;
+  appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.studiopick.dark select { color: var(--stage-ink); background-color: rgba(255,255,255,.1); border-color: rgba(255,255,255,.16); }
+.studiopick.dark select:focus { border-color: var(--accent); }
+.studiopick.dark option { color: #15122B; background: #fff; }
+@media (max-width: 560px) { .searchrow .studiopick { flex: 1 1 100%; } .studiopick select { max-width: none; width: 100%; } }
+.linkcard { position: relative; }
+.linkcard .cardlink { color: inherit; text-decoration: none; }
+.linkcard .cardlink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.linkcard small a { position: relative; z-index: 1; }
+.linkcard:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.linkcard .cardlink:focus-visible { outline: none; }
+.sgrid .scard { align-items: flex-start; }
+.sgrid .scard > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.sgrid .scard small.row { display: flex; gap: 6px 16px; margin-top: 4px; }
+.sgrid .scard small a { color: var(--accent); font-weight: 600; font-size: 13px; text-decoration: none; }
+.dist { font-style: normal; font-weight: 700; color: var(--accent); margin-right: 6px; }
+.nearbox { display: grid; gap: 12px; justify-items: start; }
