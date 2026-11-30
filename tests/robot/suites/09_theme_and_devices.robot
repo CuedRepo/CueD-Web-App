@@ -66,7 +66,9 @@ T-04 iPhone Safari plays the reel inline
     New Context    &{iphone}
     New Page    ${BASE_URL}/
     Wait For Page
-    ${card}=    Set Variable    article.card >> nth=0
+    ${n}=    Get Element Count    article.card:not([data-video="none"])
+    Skip If    ${n} == 0    No workshop has a video right now.
+    ${card}=    Set Variable    article.card:not([data-video="none"]) >> nth=0
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video    visible
     ${has_video}=    Get Element Count    ${card} >> .video video

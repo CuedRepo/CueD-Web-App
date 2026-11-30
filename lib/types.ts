@@ -67,6 +67,10 @@ export type Workshop = {
   video_url: string | null;
   /** Uploaded poster in the workshop-media bucket (migration 0019). Without one, cards draw a poster from the artist and song. */
   poster_url?: string | null;
+  /** "file" (uploaded clip), "youtube" or "instagram", worked out from video_url (lib/video.ts). */
+  video_kind?: "file" | "youtube" | "instagram" | null;
+  /** Player URL: the YouTube or Instagram embed, or the clip itself for an upload. */
+  video_embed_url?: string | null;
   /** The artist's Instagram handle, without @. */
   artist_instagram?: string | null;
   capacity: number | null;

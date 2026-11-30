@@ -8,6 +8,7 @@ import { getAdminSupabase } from "@/lib/admin";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { MediaUpload } from "@/components/MediaUpload";
+import { VideoField } from "@/components/VideoField";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshop · cueD" };
@@ -127,7 +128,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
               : <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>)}
             <div className="w4"><MediaUpload kind="poster" name="poster_url" label="Poster" defaultUrl={v("poster_url", w?.poster_url)} studioField={isAdmin ? "studio_id" : undefined}
               hint="Optional. No poster? We'll make one from the artist and song." /></div>
-            <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" defaultValue={v("video_url", w?.video_url)} /></label>
+            <div className="w4"><VideoField defaultUrl={v("video_url", w?.video_url) || null} studioField={isAdmin ? "studio_id" : undefined} /></div>
             <div className="row w4"><button className="btn" type="submit">{w ? "Save changes" : "Publish"}</button><Link className="btn ghost" href={cancel}>Cancel</Link></div>
           </form>
         )}
