@@ -7,7 +7,9 @@ import { USER_ROLES } from "./supabase";
 export type Overview = {
   generated_at: string;
   fee_percent: number;
-  totals: { live_workshops: number; workshops: number; bookings: number; booked_value_inr: number; platform_earnings_inr: number; convenience_fees_inr: number; dancers: number; dancer_accounts: number; studios: number };
+  totals: { live_workshops: number; workshops: number; bookings: number; booked_value_inr: number; platform_earnings_inr: number; convenience_fees_inr: number; dancers: number; dancer_accounts: number; studios: number;
+    /** Bookings confirmed with no money taken online (test bookings, "pay at studio"). Never part of earnings. */
+    test_bookings: number; test_bookings_value_inr: number };
   by_platform: { web: number; android: number; ios: number };
   signups_by_platform: { web: number; android: number; ios: number };
   last_14_days: { day: string; bookings: number; value_inr: number }[];
@@ -86,6 +88,8 @@ export async function getOverview(): Promise<Overview | null> {
       dancers: new Set(bookings.map((b) => b.email.toLowerCase())).size,
       dancer_accounts: profiles.filter((p) => USER_ROLES.includes(p.role)).length,
       studios: studios.length,
+      test_bookings: allBookings.filter((b) => b.status === "test").length,
+      test_bookings_value_inr: allBookings.filter((b) => b.status === "test").reduce((n, b) => n + b.amount_inr, 0),
     },
     by_platform: plat,
     signups_by_platform: signups,

@@ -14,6 +14,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { avgFillPercent, revenueWindowStart, upcomingFill, weeklyRevenue } from "@/lib/analytics";
 import { RevenueChart } from "@/components/RevenueChart";
 import { FillChart } from "@/components/FillChart";
+import { testBookingsAllowed } from "@/lib/bookings";
+import { payStatus } from "@/lib/pay-status";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · cueD" };
@@ -216,7 +218,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   {shownAttendees.map((a) => (
                     <tr key={a.id}>
                       <td><b>{a.name}</b><span className="sub"><a href={`tel:${a.phone}`}>{a.phone}</a>{a.age ? ` · Age ${a.age}` : ""}</span></td>
-                      <td><span className="mono-code" style={{ fontSize: 14 }}>{a.ticket_code}</span>{a.status === "test" && <span className="sub">Test booking</span>}</td>
+                      <td><span className="mono-code" style={{ fontSize: 14 }}>{a.ticket_code}</span>{a.status === "test" && <span className="sub">{payStatus(a, testBookingsAllowed).label}</span>}</td>
                       <td>{a.checked_in_at ? <span className="pill live">In · {istTime(a.checked_in_at)}</span> : <span className="pill off">Not yet</span>}</td>
                       <td>
                         <form action={dashCheckIn}>
@@ -340,7 +342,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </form>
         </details>
 
-        <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on" : "test mode · payments not set up yet"}</span></div>
+        <div className="sechead" style={{ marginTop: 28 }}><h2>Registrations</h2><span>{extra.payout_account_id ? "payments on" : testBookingsAllowed ? "online payment off · collect at the studio" : "payments not set up yet"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>Booked</th><th>Dancer</th><th>Contact</th><th>Workshop</th><th>Paid</th></tr></thead>
@@ -351,7 +353,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td><b>{b.name}</b>{b.age ? <span className="sub">Age {b.age}</span> : null}</td>
                   <td><a href={`tel:${b.phone}`}>{b.phone}</a><span className="sub"><a href={`mailto:${b.email}`}>{b.email}</a></span></td>
                   <td>{b.workshop.choreographer_name}<span className="sub">{fmtDay(istDay(b.workshop.starts_at))} · {b.workshop.title}</span></td>
-                  <td>{b.amount_inr === 0 && b.status !== "test" ? <span className="pill live">Free</span> : <>₹{b.amount_inr.toLocaleString("en-IN")} {b.status === "test" ? <span className="pill off">Test</span> : <span className="pill live">Paid</span>}</>}{b.coupon_discount_inr ? <span className="sub">₹{b.coupon_discount_inr.toLocaleString("en-IN")} off with {b.coupon?.code ?? "a code"}</span> : null}</td>
+                  <td>{(() => { const ps = payStatus(b, testBookingsAllowed); return ps.label === "Free" ? <span className="pill live">Free</span> : <>₹{b.amount_inr.toLocaleString("en-IN")} <span className={`pill ${ps.tone}`}>{ps.label}</span></>; })()}{b.coupon_discount_inr ? <span className="sub">₹{b.coupon_discount_inr.toLocaleString("en-IN")} off with {b.coupon?.code ?? "a code"}</span> : null}</td>
                 </tr>
               ))}
               {bookings.length === 0 && <tr><td colSpan={5} className="sub">No registrations yet. They appear here the moment a dancer pays.</td></tr>}

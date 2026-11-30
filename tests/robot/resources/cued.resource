@@ -34,6 +34,9 @@ ${T_AGE}                25
 ${T_PHONE}              9876543210
 ${T_EMAIL}              robot.test@example.com
 ${SAMPLE_CARD}          article.card:has(.tag:text-is("Sample"))
+${REAL_CARD}            article.card:not(:has(.tag:text-is("Sample")))
+# Set to True to let cases that save a real booking run (only on a preview or test database).
+${WRITE_TESTS}          ${False}
 
 
 *** Keywords ***
