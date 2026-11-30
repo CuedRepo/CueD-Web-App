@@ -7,6 +7,7 @@ import { getStudios } from "@/lib/data";
 import { getAdminSupabase } from "@/lib/admin";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { testBookingsAllowed } from "@/lib/bookings";
+import { MediaUpload } from "@/components/MediaUpload";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshop · cueD" };
@@ -14,7 +15,7 @@ export const metadata = { title: "Workshop · cueD" };
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
 /** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
-const FIELDS = ["studio_id", "song", "choreographer_name", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "video_url"] as const;
+const FIELDS = ["studio_id", "song", "choreographer_name", "artist_instagram", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "poster_url", "video_url"] as const;
 type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 const DRAFT_COOKIE = "workshop_draft";
 
@@ -36,7 +37,7 @@ async function saveWorkshop(formData: FormData) {
   const id = String(formData.get("id") ?? "") || null;
   const studioId = isAdmin ? String(formData.get("studio_id") ?? "") : profile?.studio_id;
   if (!studioId) return failWith(formData, id, "Pick a studio.");
-  const parsed = parseWorkshop(Object.fromEntries(formData));
+  const parsed = parseWorkshop(Object.fromEntries(formData), false, { studioId, admin: isAdmin });
   if ("error" in parsed) return failWith(formData, id, parsed.error);
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
@@ -56,7 +57,7 @@ async function saveWorkshop(formData: FormData) {
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard?edited=1#workshops" : "/dashboard?added=1");
 }
 
-type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; video_url: string | null };
+type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
 
 /** Date and time in Bengaluru for the form's date/time inputs. */
 function istParts(iso: string) {
@@ -75,7 +76,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   if (canSubmit && sp.id) {
     const supabase = (await getSupabase())!;
     const { data } = await supabase.from("workshops")
-      .select("id, studio_id, song, choreographer_name, starts_at, duration_minutes, price_inr, capacity, seats_filled, video_url")
+      .select("id, studio_id, song, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
       .eq("id", sp.id).maybeSingle();
     w = data as Existing | null;
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
@@ -114,6 +115,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             )}
             <label className="field w2">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
             <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" defaultValue={v("choreographer_name", w?.choreographer_name)} /></label>
+            <label className="field w4">Artist&apos;s Instagram<input id="artist_instagram" name="artist_instagram" placeholder="@artist or instagram.com/artist" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} defaultValue={v("artist_instagram", w?.artist_instagram ? `@${w.artist_instagram}` : "")} /></label>
             <label className="field">Date<input id="date" name="date" type="date" required defaultValue={v("date", when?.date)} /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={v("time", when?.time)} /></label>
             <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? 120)} /></label>
@@ -123,6 +125,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             {!paymentsOn && (testBookingsAllowed
               ? <p className="fine w4">Dancers can book now. Online payment isn&apos;t on yet, so collect payment at the studio.</p>
               : <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>)}
+            <div className="w4"><MediaUpload kind="poster" name="poster_url" label="Poster" defaultUrl={v("poster_url", w?.poster_url)} studioField={isAdmin ? "studio_id" : undefined}
+              hint="Optional. No poster? We'll make one from the artist and song." /></div>
             <label className="field w4">Instagram reel<input id="video_url" name="video_url" type="url" placeholder="https://www.instagram.com/reel/…" defaultValue={v("video_url", w?.video_url)} /></label>
             <div className="row w4"><button className="btn" type="submit">{w ? "Save changes" : "Publish"}</button><Link className="btn ghost" href={cancel}>Cancel</Link></div>
           </form>

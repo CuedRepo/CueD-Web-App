@@ -65,6 +65,10 @@ export type Workshop = {
   registration_url: string | null;
   song: string | null;
   video_url: string | null;
+  /** Uploaded poster in the workshop-media bucket (migration 0019). Without one, cards draw a poster from the artist and song. */
+  poster_url?: string | null;
+  /** The artist's Instagram handle, without @. */
+  artist_instagram?: string | null;
   capacity: number | null;
   seats_filled: number;
   interested: number;

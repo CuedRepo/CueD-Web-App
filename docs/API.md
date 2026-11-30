@@ -33,6 +33,11 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 
 Each workshop includes the artist, song, `starts_at` (ISO, UTC), duration, `price_inr`, `capacity`, `seats_filled`, `interested`, `trending`, `video_url` (Instagram reel) and the studio (`slug`, `name`, `area`, `refund_policy_preset`, `refund_policy`).
 
+Also (new, may be `null`):
+
+- `poster_url`: the studio's poster image. Show it 4:3 with `object-fit: cover`; tap to see it full size. When it's `null`, draw a poster from the artist and song, as the website does.
+- `artist_instagram`: the artist's handle without `@`. Show `@handle` under the artist's name, linking to `https://www.instagram.com/{handle}/`.
+
 ### Studio profile
 
 Each studio also has (any of these can be `null` or empty, so hide what's missing):
@@ -132,7 +137,8 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | GET | `/studio/me` | Studio details, booking email, whether payments are on, the profile fields and `teachers`, the refund policy (`refund_policy_preset`, `refund_policy`) and `refund_policy_text` (what dancers see) |
 | PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }`. Optional `{ refund_policy_preset, refund_policy }` (`no_refunds`, `24h_full`, `48h_full`, `custom` with up to 1,500 characters of text, or `null` for the cueD default). A body with only the policy fields leaves the other details unchanged. Profile fields (`about`, `phone`, `whatsapp`, `hours`, `google_maps_url`, `google_rating`, `google_review_count`, `facilities`, `cover_image_url`) can be sent on their own; ones you leave out keep their values. Teachers are edited on the website for now. |
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards) |
-| POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` |
+| POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url`, and optional `artist_instagram` (`@handle`, `handle` or a profile link; saved as the handle) and `poster_url` (from `/studio/uploads`) |
+| POST | `/studio/uploads` | `{ kind: "poster" or "video", content_type, size }` returns `{ upload_url, token, path, public_url }`. PUT the file to `upload_url` (or `uploadToSignedUrl(path, token, file)` with supabase-js), then send `public_url` as `poster_url` or `video_url`. Posters: JPG, PNG or WebP, up to 5 MB (resize to 1600px wide first). Videos: MP4, WebM or MOV, up to 50 MB. Only files in the studio's own folder are accepted on save. |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }` |
 | GET | `/studio/workshops/{id}/attendees` | Check-in list for one workshop: `{ checked_in, total, data: [{ name, phone, email, age, ticket_code, ticket_url, status, checked_in_at }] }`. Add `?format=csv` for a spreadsheet. |
 | POST | `/studio/check-in` | `{ code, undo? }`. `code` can be the 10-character code or the scanned ticket URL. Returns `status` `ok` or `already_checked_in` (with `checked_in_at`); errors `404 not_found`, `403 not_your_studio`, `409 not_confirmed`. |

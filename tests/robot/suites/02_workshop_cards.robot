@@ -77,3 +77,51 @@ C-05 Nearly full shows "N left" in orange or red
     Skip If    ${n} == 0    No workshop has 5 or fewer spots left right now.
     ${tone}=    Get Attribute    .fillrow span:text-matches("^[1-5] left$") >> nth=0    class
     Should Match Regexp    ${tone}    hot|warm    "N left" should be coloured orange/red
+
+C-06 Every card has a 4:3 poster, uploaded or drawn
+    [Tags]    poster
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card .poster
+    Should Be True    ${n} > 0    No cards listed
+    ${ratio}=    Evaluate JavaScript    article.card >> nth=0 >> .poster    (el) => Math.round(el.getBoundingClientRect().width / el.getBoundingClientRect().height * 100) / 100
+    Should Be True    1.3 <= ${ratio} <= 1.36    The poster should be 4:3, got ${ratio}
+    ${heights}=    Evaluate JavaScript    ${None}    () => new Set([...document.querySelectorAll(".cards")].slice(0, 1).flatMap((c) => [...c.querySelectorAll(".card .poster")].map((p) => Math.round(p.getBoundingClientRect().height)))).size
+    Should Be Equal As Integers    ${heights}    1    Posters in one row of cards should all be the same height
+
+C-07 Default poster shows the artist's initials, the song and the cueD mark
+    [Tags]    poster
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card .poster.drawn
+    Skip If    ${n} == 0    Every listed workshop has an uploaded poster.
+    ${card}=    Set Variable    article.card:has(.poster.drawn) >> nth=0
+    ${init}=    Get Text    ${card} >> .pinit
+    Should Match Regexp    ${init}    ^[A-Z0-9]{1,2}$
+    Get Text    ${card} >> .pmark    ==    cueD
+    ${song}=    Get Element Count    ${card} >> .song
+    IF    ${song} > 0    Get Element Count    ${card} >> .psong    ==    1
+
+C-08 Uploaded poster opens full size
+    [Tags]    poster
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card .poster.hasimg
+    Skip If    ${n} == 0    No workshop has an uploaded poster yet.
+    ${card}=    Set Variable    article.card:has(.poster.hasimg) >> nth=0
+    Get Attribute    ${card} >> img.pimg    src    contains    /storage/v1/object/public/workshop-media/
+    Click    ${card} >> button.pzoom
+    Wait For Elements State    dialog.lightbox    visible
+    Get Element Count    dialog.lightbox img    ==    1
+    Click    dialog.lightbox .lightbox-x
+    Wait For Elements State    dialog.lightbox    detached
+
+C-09 Artist's Instagram handle links to their profile
+    [Tags]    poster
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card a.handle
+    Skip If    ${n} == 0    No workshop has the artist's Instagram yet.
+    ${a}=    Set Variable    article.card a.handle >> nth=0
+    ${text}=    Get Text    ${a}
+    Should Match Regexp    ${text}    ^@[A-Za-z0-9._]{1,30}$
+    ${handle}=    Evaluate    """${text}"""[1:]
+    Get Attribute    ${a}    href    ==    https://www.instagram.com/${handle}/
+    Get Attribute    ${a}    target    ==    _blank
+    Get Attribute    ${a}    rel    contains    noopener
