@@ -208,8 +208,8 @@ export const openapi = {
       post: {
         summary: "Check a dancer in by ticket code (or undo)",
         security: auth,
-        requestBody: json({ type: "object", required: ["code"], properties: { code: { type: "string", description: "The 10-character code, or the scanned URL https://www.getcued.in/t/{code}" }, undo: { type: "boolean" } } }),
-        responses: { 200: { description: "status ok or already_checked_in", ...json({ type: "object", properties: { status: { enum: ["ok", "already_checked_in"] }, name: { type: "string" }, checked_in_at: { type: ["string", "null"] }, message: { type: "string" } } }) }, 400: err, 401: err, 403: err, 404: err, 409: err },
+        requestBody: json({ type: "object", required: ["code"], properties: { code: { type: "string", description: "The 10-character code (any case), or the scanned URL https://www.getcued.in/t/{code} (query and hash ignored)" }, undo: { type: "boolean" } } }),
+        responses: { 200: { description: "status ok or already_checked_in", ...json({ type: "object", properties: { status: { enum: ["ok", "already_checked_in"] }, booking_id: { type: "string" }, name: { type: "string" }, workshop_id: { type: "string", description: "May be another of the studio's workshops" }, checked_in_at: { type: ["string", "null"], format: "date-time" }, message: { type: "string" } } }) }, 400: err, 401: err, 403: err, 404: err, 409: err },
       },
     },
     "/studio/bookings": {

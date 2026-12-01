@@ -77,7 +77,49 @@ S-11 Check-in section is there
     Go To    ${BASE_URL}/dashboard/check-in
     Wait For Page
     Get Text    id=checkin    contains    Check-in
-    Get Text    main    contains    Scan a dancer's QR with your phone camera
+    Get Text    main    contains    Your phone's own camera opens the dancer's ticket
+
+S-19 Scan QR button, and typing a code when there's no camera
+    [Documentation]    The camera is blocked in this browser on purpose, so the scanner offers the code box.
+    ...                Checking a real dancer in needs a test booking's code: pass --variable TEST_TICKET:ABCDEFGH23
+    ...                (a confirmed free or test booking at this studio, on a workshop starting within 4 hours).
+    [Tags]    tickets    scan
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard/check-in
+    Wait For Page
+    ${n}=    Get Element Count    button.scanbtn
+    Skip If    ${n} == 0    This studio has no workshops in the last week.
+    Get Text    button.scanbtn    ==    Scan QR
+    Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" })) } })
+    Click    button.scanbtn
+    Wait For Elements State    .scanner .scan-help    visible
+    Get Text    .scanner .scan-help    contains    Camera is blocked
+    Fill Text    id=scan-code    hello
+    Click    .scan-manual button[type="submit"]
+    Get Text    .scan-result    ==    That isn't a cueD ticket
+    IF    '${TEST_TICKET}' != ''
+        Sleep    2.5s    Let the last result clear
+        Fill Text    id=scan-code    ${TEST_TICKET}
+        Click    .scan-manual button[type="submit"]
+        Wait For Elements State    .scan-result    visible
+        Get Text    .scan-result    matches    ^(.+ is checked in · [0-9]{1,2}:[0-9]{2} [ap]m|Already checked in at .+)
+        Click    .scanner .scan-x
+        Wait For Elements State    .scanner    detached
+        Go To    ${BASE_URL}/dashboard/check-in?q=${TEST_TICKET}
+        Get Text    main table    contains    In ·
+    ELSE
+        Click    .scanner .scan-x
+        Wait For Elements State    .scanner    detached
+    END
+
+S-20 Registrations has a Scan shortcut
+    [Tags]    tickets    scan
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard/registrations
+    Wait For Page
+    ${n}=    Get Element Count    a.btn:text-is("Scan")
+    Skip If    ${n} == 0    This studio has no workshops in the last 30 days.
+    Get Attribute    a.btn:text-is("Scan")    href    matches    ^/dashboard/check-in\\?w=.+&scan=1$
 
 S-12 Coupons section is there
     [Documentation]    Reads only. Creating, pausing and using a code is S-13, by hand.

@@ -45,6 +45,7 @@ export default async function RegistrationsTab({ searchParams }: { searchParams:
             <label className="field">Search<input id="rg-q" name="q" type="search" defaultValue={q} placeholder="Name, phone, email or ticket" /></label>
             <button className="btn ghost" type="submit">Show</button>
             <a className="btn ghost" href={`/api/v1/studio/workshops/${w.id}/attendees?format=csv`} download>Download CSV</a>
+            <Link className="btn ghost" href={`/dashboard/check-in?w=${w.id}&scan=1`}>Scan</Link>
           </form>
           <p className="wshead"><b>{w.choreographer_name}</b>{w.song ? ` · ♪ ${w.song}` : ""} · {istWhen(w.starts_at)} · {w.capacity ? `${w.seats_filled}/${w.capacity} filled` : `${w.seats_filled} filled`}</p>
 
