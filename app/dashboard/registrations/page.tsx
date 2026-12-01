@@ -6,6 +6,7 @@ import { fmtDay, istDay } from "@/lib/format";
 import { istTime, istWhen } from "@/lib/tickets";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
+import { SearchIcon } from "@/components/Icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registrations · Dashboard · cueD" };
@@ -43,7 +44,7 @@ export default async function RegistrationsTab({ searchParams }: { searchParams:
               </select>
             </label>
             <label className="field">Search<input id="rg-q" name="q" type="search" defaultValue={q} placeholder="Name, phone, email or ticket" /></label>
-            <button className="btn ghost" type="submit">Show</button>
+            <button className="btn ghost iconbtn" type="submit" aria-label="Search"><SearchIcon /></button>
             <a className="btn ghost" href={`/api/v1/studio/workshops/${w.id}/attendees?format=csv`} download>Download CSV</a>
             <Link className="btn ghost" href={`/dashboard/check-in?w=${w.id}&scan=1`}>Scan</Link>
           </form>

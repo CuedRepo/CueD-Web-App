@@ -77,10 +77,9 @@ export function StudioFinder({ studios }: { studios: FinderStudio[] }) {
           <h1>Find your <span>studio</span></h1>
           <div className="searchrow">
             <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); (document.getElementById("sq") as HTMLInputElement | null)?.blur(); document.getElementById("all-studios")?.scrollIntoView({ behavior: "smooth" }); }}>
-              <SearchIcon />
               <input id="sq" type="search" enterKeyHint="search" aria-label="Search studios by name, area or address" placeholder="Search studios, areas, addresses" value={q} onChange={(e) => setQ(e.target.value)} />
               {q && <button type="button" className="clear" aria-label="Clear search" onClick={() => setQ("")}>×</button>}
-              <button type="submit" className="go">Search</button>
+              <button type="submit" className="go" aria-label="Search"><SearchIcon /></button>
             </form>
             <StudioSelect studios={studios} id="studio-pick" dark />
           </div>

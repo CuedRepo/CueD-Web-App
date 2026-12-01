@@ -9,6 +9,7 @@ import { CHECK_IN_OPENS_HOURS, checkInMessage, checkInOpen, checkInOpensAt, istT
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
 import { ScanCheckIn } from "@/components/ScanCheckIn";
+import { SearchIcon } from "@/components/Icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Check-in · Dashboard · cueD" };
@@ -66,7 +67,7 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
               </select>
             </label>
             <label className="field">Search<input id="ci-q" name="q" type="search" defaultValue={q} placeholder="Name, phone or ticket code" /></label>
-            <button className="btn ghost" type="submit">Show</button>
+            <button className="btn ghost iconbtn" type="submit" aria-label="Search"><SearchIcon /></button>
             {ciId && <a className="btn ghost" href={`/api/v1/studio/workshops/${ciId}/attendees?format=csv`} download>Download list (CSV)</a>}
           </form>
           {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}

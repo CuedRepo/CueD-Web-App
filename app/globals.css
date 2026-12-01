@@ -888,53 +888,63 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
 .map .leaflet-control-attribution { background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); }
 .map .leaflet-control-attribution a { color: var(--muted); }
 
+/* Icon-only search buttons (dashboard search forms), square and matching the field height. */
+.btn.iconbtn { display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; flex: none; }
+
 /* ───────────────────────────────── Motion ─────────────────────────────────
-   Calm, quick and only on transform/opacity. Nothing moves for people who ask for reduced motion. */
+   Slow, soft ease-out (--ease) on transform/opacity only. Nothing moves for people who ask for reduced motion. */
+:root { --ease: cubic-bezier(.22, 1, .36, 1); }
 @view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; animation-timing-function: var(--ease); }
 @media (prefers-reduced-motion: no-preference) {
   /* Hero: each line rises in, one after another. */
-  @keyframes rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
-  .hero > * { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
-  .hero > :nth-child(2) { animation-delay: .08s; }
-  .hero > :nth-child(3) { animation-delay: .16s; }
-  .hero > :nth-child(4) { animation-delay: .24s; }
-  .hero > :nth-child(n+5) { animation-delay: .32s; }
+  @keyframes rise { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+  .hero > * { animation: rise 1.2s var(--ease) both; }
+  .hero > :nth-child(2) { animation-delay: .14s; }
+  .hero > :nth-child(3) { animation-delay: .28s; }
+  .hero > :nth-child(4) { animation-delay: .42s; }
+  .hero > :nth-child(n+5) { animation-delay: .56s; }
   /* The red light in the hero band drifts slowly. */
   @keyframes drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-6%, 5%, 0) scale(1.12); } }
-  .stage::before { animation: drift 16s ease-in-out infinite alternate; will-change: transform; }
+  .stage::before { animation: drift 26s ease-in-out infinite alternate; will-change: transform; }
   /* Fill bars grow in from the left. */
   @keyframes grow { from { transform: scaleX(0); } }
-  .bar i, .fill-bar, .hbar i { transform-origin: left; animation: grow 1s cubic-bezier(.2,.7,.2,1) .2s both; }
+  .bar i, .fill-bar, .hbar i { transform-origin: left; animation: grow 1.8s var(--ease) .4s both; }
   /* Posters ease in a little on hover. */
-  .pimg, .pdraw { transition: transform .7s cubic-bezier(.2,.7,.2,1); }
+  .pimg, .pdraw { transition: transform 1.4s var(--ease); }
   .card:hover .pimg, .card:hover .pdraw { transform: scale(1.04); }
-  .poster .watch { transition: transform .2s ease, background .2s ease; }
+  .poster .watch { transition: transform .45s var(--ease), background .3s ease; }
   .poster .watch:hover { transform: translateY(-1px) scale(1.03); }
+  /* Cards, buttons and chips lift gently (overrides the quicker defaults above). */
+  .card, .tcard, .scard { transition: transform .6s var(--ease); }
+  .btn, .book, .ibtn { transition: transform .4s var(--ease), filter .3s ease, box-shadow .3s ease; }
   /* Nav and dashboard tabs: the underline slides in on hover. */
   .pills a:not(.navcta)::after, .dashtabs a::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--accent);
-    transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+    transform: scaleX(0); transform-origin: left; transition: transform .55s var(--ease); }
   .dashtabs a::after { left: 12px; right: 12px; bottom: -1px; }
   .pills a:not(.navcta):hover::after, .pills a[aria-current="page"]::after, .dashtabs a:hover::after, .dashtabs a[aria-current="page"]::after { transform: scaleX(1); }
   /* Chips, studio cards and actions respond to hover. */
-  .studiochip, .scard, .act, .facs li, .chip, .ratechip { transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+  .studiochip, .act, .facs li, .chip, .ratechip { transition: transform .5s var(--ease), background .35s ease, border-color .35s ease; }
   .studiochip:hover, .act:hover { transform: translateY(-2px); }
   .facs li:hover { border-color: var(--accent); }
-  .galgrid img { transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+  .galgrid img { transition: transform 1.2s var(--ease); }
   .galgrid button:hover img { transform: scale(1.05); }
-  .teachers li .tav { transition: transform .3s cubic-bezier(.2,.7,.2,1); }
+  .teachers li .tav { transition: transform .6s var(--ease); }
   .teachers li:hover .tav { transform: scale(1.06); }
+  .policysect summary::after { transition: transform .5s var(--ease); }
   /* Booking sheet slides up. */
-  @keyframes sheetin { from { opacity: 0; translate: 0 24px; } }
-  .sheet[open] { animation: sheetin .35s cubic-bezier(.2,.7,.2,1); }
-  .lightbox[open] img { animation: rise .35s cubic-bezier(.2,.7,.2,1); }
-  /* Scroll reveal: content fades up as it enters the screen (browsers with scroll-driven animations; others just show it). */
+  @keyframes sheetin { from { opacity: 0; translate: 0 32px; } }
+  .sheet[open] { animation: sheetin .7s var(--ease); }
+  .lightbox[open] img { animation: rise .7s var(--ease); }
+  /* Scroll reveal: content fades up as it enters the screen, spread over a longer stretch of scrolling and
+     eased, so it glides in rather than snapping (browsers with scroll-driven animations; others just show it). */
   @supports (animation-timeline: view()) {
-    @keyframes reveal { from { opacity: 0; translate: 0 28px; } to { opacity: 1; translate: 0 0; } }
+    @keyframes reveal { from { opacity: 0; translate: 0 36px; } to { opacity: 1; translate: 0 0; } }
     .card, .tcard, .scard, .sechead, .weekhead, .studioinfo > *, .galgrid li, .facs li, .teachers li, .policysect, .tile, .chart, .tablewrap, .footrow {
-      animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
+      animation: reveal var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 30%;
     }
     /* The footer wordmark grows into place as you reach the end. */
-    @keyframes markin { from { opacity: .15; translate: 0 60px; scale: .94; } to { opacity: 1; translate: 0 0; scale: 1; } }
-    .footmark { animation: markin linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    @keyframes markin { from { opacity: .15; translate: 0 70px; scale: .94; } to { opacity: 1; translate: 0 0; scale: 1; } }
+    .footmark { animation: markin var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 55%; }
   }
 }
