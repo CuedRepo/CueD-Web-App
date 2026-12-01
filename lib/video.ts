@@ -89,3 +89,28 @@ export function videoFields(url: string | null | undefined): { video_kind: Video
   const v = url ? parseVideo(url) : null;
   return { video_kind: v?.kind ?? null, video_embed_url: v ? v.embed ?? v.src : null };
 }
+
+/** What a playing <video> element can tell us about its sound. Browsers expose this in different ways. */
+export type AudioProbe = {
+  currentTime: number;
+  audioTracks?: { length: number };
+  mozHasAudio?: boolean;
+  webkitAudioDecodedByteCount?: number;
+  webkitVideoDecodedByteCount?: number;
+};
+
+/**
+ * Whether a clip has a sound track: true, false, or null when the browser can't tell (yet).
+ * Firefox has mozHasAudio, Safari has audioTracks, Chrome counts decoded audio bytes once some of the clip
+ * has played (only trusted after video has been decoded too, so a slow start never reads as "no sound").
+ * Callers treat null as "has sound", so the sound button is only hidden when we're sure.
+ */
+export function clipHasSound(v: AudioProbe): boolean | null {
+  if (typeof v.mozHasAudio === "boolean") return v.mozHasAudio;
+  if (v.audioTracks && typeof v.audioTracks.length === "number") return v.audioTracks.length > 0;
+  if (typeof v.webkitAudioDecodedByteCount === "number") {
+    if (v.webkitAudioDecodedByteCount > 0) return true;
+    if (v.currentTime >= 1 && (v.webkitVideoDecodedByteCount ?? 0) > 0) return false;
+  }
+  return null;
+}

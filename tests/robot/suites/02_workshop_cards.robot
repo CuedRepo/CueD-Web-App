@@ -53,7 +53,6 @@ C-03 Reel plays and stops
     Wait For Elements State    ${card} >> .video    visible
     ${has_video}=    Get Element Count    ${card} >> .video video
     IF    ${has_video} > 0
-        Get Property    ${card} >> .video video    muted    ==    ${True}
         Sleep    1.5s
         Get Property    ${card} >> .video video    paused    ==    ${False}
     ELSE
@@ -151,7 +150,9 @@ C-11 YouTube plays inside the card
     Click    ${card} >> button[aria-label="Close video"]
     Wait For Elements State    ${card} >> .video    detached
 
-C-12 Uploaded video plays inside the card, muted with a sound button
+C-12 Uploaded video plays inside the card, with sound or a working sound button
+    [Documentation]    The Watch tap lets the clip start with sound. If the browser still starts it muted,
+    ...                "Tap for sound" turns the sound on and then disappears.
     [Tags]    video
     Open Guest Page    /
     ${n}=    Get Element Count    ${REAL_CARD}[data-video="file"]
@@ -159,12 +160,18 @@ C-12 Uploaded video plays inside the card, muted with a sound button
     ${card}=    Set Variable    ${REAL_CARD}[data-video="file"] >> nth=0
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video.file video    visible
-    Get Property    ${card} >> .video video    muted    ==    ${True}
     Get Attribute    ${card} >> .video video    playsinline    ==    ${EMPTY}
     Sleep    1.5s
     Get Property    ${card} >> .video video    paused    ==    ${False}
-    Click    ${card} >> button.vsound
-    Get Property    ${card} >> .video video    muted    ==    ${False}
+    ${nosound}=    Get Element Count    ${card} >> .vnote
+    ${button}=    Get Element Count    ${card} >> button.vsound
+    IF    ${nosound} == 0 and ${button} > 0
+        Click    ${card} >> button.vsound
+        Get Property    ${card} >> .video video    muted    ==    ${False}
+        Wait For Elements State    ${card} >> button.vsound    detached
+    ELSE IF    ${nosound} == 0
+        Get Property    ${card} >> .video video    muted    ==    ${False}
+    END
     Click    ${card} >> button[aria-label="Close video"]
 
 C-13 Instagram reel has an Open in Instagram link
@@ -187,3 +194,17 @@ C-14 Only one video plays at a time
     Click    article.card:not([data-video="none"]) >> nth=0 >> button.watch
     Click    article.card:not([data-video="none"]) >> nth=1 >> button.watch
     Get Element Count    article.card .video    ==    1
+
+C-15 Sample clip says it has no sound
+    [Documentation]    The bundled sample clip has no audio track, so instead of a sound button that does
+    ...                nothing, the card says so.
+    [Tags]    video
+    Open Guest Page    /
+    ${n}=    Get Element Count    ${SAMPLE_CARD}[data-video="file"]
+    Skip If    ${n} == 0    No sample listing with the bundled clip is up.
+    ${card}=    Set Variable    ${SAMPLE_CARD}[data-video="file"] >> nth=0
+    Click    ${card} >> button.watch
+    Wait For Elements State    ${card} >> .vnote    visible    timeout=10s
+    Get Text    ${card} >> .vnote    ==    No sound in this clip
+    Get Element Count    ${card} >> button.vsound    ==    0
+    Click    ${card} >> button[aria-label="Close video"]
