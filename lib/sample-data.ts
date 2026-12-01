@@ -33,21 +33,30 @@ export const SAMPLE_PHOTOS: StudioPhoto[] = ["floor", "mirrors", "sound", "chang
 // title, studio, choreographer, style (unused: styles aren't shown), start, minutes, price, song, capacity, filled, interested (48h)
 type Row = [string, string, string, string, string, number, number, string, number, number, number];
 const rows: Row[] = [
-  ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
-  ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
-  ["Floorwork and release basics", "rtribe", "Kabir R.", "Contemporary", "2026-11-29T10:30:00+05:30", 120, 800, "Sample: ambient piano", 30, 12, 3],
-  ["Bollywood remix choreography", "dance-in", "Ishita P.", "Bollywood", "2026-11-29T17:00:00+05:30", 90, 600, "Sample: film-song remix", 50, 18, 6],
-  ["Guest masterclass: commercial choreo", "vins-dance-co", "Visiting artist (TBA)", "Commercial", "2026-12-05T12:00:00+05:30", 120, 1500, "Sample: pop single", 60, 57, 31],
-  ["Popping drills + musicality", "dna", "Rohan D.", "Popping", "2026-12-05T18:00:00+05:30", 90, 800, "Sample: funk", 30, 15, 4],
-  ["Krump character and stomps", "rtribe", "Tara N.", "Krump", "2026-12-06T11:00:00+05:30", 120, 700, "Sample: krump beat", 30, 9, 2],
-  ["Semi-classical piece, 2 sections", "dance-in", "Ishita P.", "Semi-classical", "2026-12-06T15:00:00+05:30", 90, 700, "Sample: semi-classical film song", 25, 14, 5],
-  ["Heels basics: walks, turns, floor", "vins-dance-co", "Meera K.", "Heels", "2026-12-12T16:30:00+05:30", 120, 900, "Sample: pop R&B", 25, 22, 12],
-  ["Hip-hop choreography, 2 tracks", "dna", "Aarav S.", "Hip-hop", "2026-12-13T11:00:00+05:30", 90, 800, "Sample: two hip-hop songs", 40, 21, 7],
-  ["Partnering and lifts lab", "rtribe", "Kabir R.", "Contemporary", "2026-12-13T17:30:00+05:30", 120, 1000, "Sample: contemporary instrumental", 20, 11, 3],
-  ["Year-end Bollywood intensive", "dance-in", "Visiting artist (TBA)", "Bollywood", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample: film-song medley", 80, 41, 18],
-  ["Dancehall steps and vibes", "vins-dance-co", "Tara N.", "Dancehall", "2026-12-20T16:00:00+05:30", 120, 700, "Sample: dancehall", 40, 16, 5],
-  ["Locking fundamentals", "dna", "Rohan D.", "Locking", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
+  ["Groove foundations + 32-count combo", "vins-dance-co", "Gaurav Thukral", "Hip-hop", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
+  ["Heels choreo to a slow R&B track", "dna", "Sonali Bhadauria", "Heels", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
+  ["Floorwork and release basics", "rtribe", "Alexander Noel", "Contemporary", "2026-11-29T10:30:00+05:30", 120, 800, "Sample: ambient piano", 30, 12, 3],
+  ["Bollywood remix choreography", "dance-in", "Anvi Shetty", "Bollywood", "2026-11-29T17:00:00+05:30", 90, 600, "Sample: film-song remix", 50, 18, 6],
+  ["Guest masterclass: commercial choreo", "vins-dance-co", "Jordan", "Commercial", "2026-12-05T12:00:00+05:30", 120, 1500, "Sample: pop single", 60, 57, 31],
+  ["Popping drills + musicality", "dna", "Sagar Bora", "Popping", "2026-12-05T18:00:00+05:30", 90, 800, "Sample: funk", 30, 15, 4],
+  ["Krump character and stomps", "rtribe", "Himanshu Dulani", "Krump", "2026-12-06T11:00:00+05:30", 120, 700, "Sample: krump beat", 30, 9, 2],
+  ["Semi-classical piece, 2 sections", "dance-in", "Anvi Shetty", "Semi-classical", "2026-12-06T15:00:00+05:30", 90, 700, "Sample: semi-classical film song", 25, 14, 5],
+  ["Heels basics: walks, turns, floor", "vins-dance-co", "Sonali Bhadauria", "Heels", "2026-12-12T16:30:00+05:30", 120, 900, "Sample: pop R&B", 25, 22, 12],
+  ["Hip-hop choreography, 2 tracks", "dna", "Gaurav Thukral", "Hip-hop", "2026-12-13T11:00:00+05:30", 90, 800, "Sample: two hip-hop songs", 40, 21, 7],
+  ["Partnering and lifts lab", "rtribe", "Alexander Noel", "Contemporary", "2026-12-13T17:30:00+05:30", 120, 1000, "Sample: contemporary instrumental", 20, 11, 3],
+  ["Year-end Bollywood intensive", "dance-in", "Anvi Shetty", "Bollywood", "2026-12-19T10:00:00+05:30", 180, 1800, "Sample: film-song medley", 80, 41, 18],
+  ["Dancehall steps and vibes", "vins-dance-co", "Himanshu Dulani", "Dancehall", "2026-12-20T16:00:00+05:30", 120, 700, "Sample: dancehall", 40, 16, 5],
+  ["Locking fundamentals", "dna", "Sagar Bora", "Locking", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
 ];
+
+// SAMPLE posters: test photos of the sample artists, in public/sample-artists (served from the live site, since poster
+// links must be full https:// URLs). Supabase seed: supabase/seed/sample-artists.sql uses the same files.
+const ARTIST_PHOTO: Record<string, string> = {
+  "Anvi Shetty": "anvi-shetty", "Gaurav Thukral": "gaurav-thukral", "Himanshu Dulani": "himanshu-dulani", "Jordan": "jordan",
+  "Sagar Bora": "sagar-bora", "Sonali Bhadauria": "sonali-bhadauria", "Alexander Noel": "alexander-noel",
+};
+export const samplePoster = (artist: string) =>
+  ARTIST_PHOTO[artist] ? `https://www.getcued.in/sample-artists/${ARTIST_PHOTO[artist]}.jpg` : null;
 
 function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested]: Row): Workshop {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;
@@ -69,6 +78,7 @@ function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, s
     interested,
     trending: interested >= 10 || filled >= 0.8 * capacity,
     is_sample: true,
+    poster_url: samplePoster(choreo),
   };
 }
 
