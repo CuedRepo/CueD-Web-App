@@ -67,21 +67,21 @@ export async function notifyDancerOfBooking(bookingId: string) {
   const policy = b.policy_text ?? policyText(b.studio);
   const paid = b.status === "test" ? `Booked. Nothing was charged online; the studio will tell you how to pay ₹${b.amount_inr}.` :b.amount_inr > 0 ? `Paid ₹${b.amount_inr + (b.fee_inr ?? 0)}` : "Free workshop";
   const subject = `You're in: ${b.workshop.choreographer_name} at ${b.studio.name}, ${when}`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#15122B">
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0B0A0A">
 <h1 style="font-size:24px;margin:0 0 6px">You're in, ${esc(first)}!</h1>
-<p style="margin:0 0 18px;color:#6B6787">See you on the floor. Show this QR at the door.</p>
-<div style="border:1px solid #E7E3F0;border-radius:16px;padding:18px;text-align:center">
+<p style="margin:0 0 18px;color:#6B645C">See you on the floor. Show this QR at the door.</p>
+<div style="border:1px solid #E3DCD1;border-radius:16px;padding:18px;text-align:center">
   <p style="margin:0;font-size:20px;font-weight:bold">${esc(b.workshop.choreographer_name)}</p>
   ${b.workshop.song ? `<p style="margin:4px 0 0">&#9834; ${esc(b.workshop.song)}</p>` : ""}
-  <p style="margin:8px 0 0"><b>${esc(when)}</b><br>${esc(b.studio.name)}${place ? `<br><span style="color:#6B6787">${esc(place)}</span>` : ""}</p>
+  <p style="margin:8px 0 0"><b>${esc(when)}</b><br>${esc(b.studio.name)}${place ? `<br><span style="color:#6B645C">${esc(place)}</span>` : ""}</p>
   <img src="${ticketQrUrl(b.ticket_code)}" width="220" height="220" alt="Ticket QR code ${esc(b.ticket_code)}" style="display:block;margin:16px auto 8px;border:0">
   <p style="margin:0;font-family:monospace;font-size:22px;letter-spacing:3px;font-weight:bold">${esc(b.ticket_code)}</p>
-  <p style="margin:14px 0 0"><a href="${ticketUrl(b.ticket_code)}" style="background:#FF4D2E;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">View ticket</a>
-  &nbsp; <a href="${esc(directions(b.studio))}" style="color:#FF4D2E;font-weight:bold">Directions</a></p>
+  <p style="margin:14px 0 0"><a href="${ticketUrl(b.ticket_code)}" style="background:#C8160F;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">View ticket</a>
+  &nbsp; <a href="${esc(directions(b.studio))}" style="color:#C8160F;font-weight:bold">Directions</a></p>
 </div>
 <p style="margin:16px 0 4px;font-size:13px"><b>${esc(b.studio.name)} refund policy</b></p>
-<p style="margin:0;font-size:13px;color:#6B6787">${esc(policy)}</p>
-<p style="margin:16px 0 0;font-size:13px;color:#6B6787">${esc(paid)} · ${esc(b.workshop.title)}</p>
+<p style="margin:0;font-size:13px;color:#6B645C">${esc(policy)}</p>
+<p style="margin:16px 0 0;font-size:13px;color:#6B645C">${esc(paid)} · ${esc(b.workshop.title)}</p>
 </div>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",

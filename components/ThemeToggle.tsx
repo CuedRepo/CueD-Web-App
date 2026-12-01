@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 
 type Mode = "light" | "dark";
 
-/** Flips between light and dark; remembers the choice per browser. Defaults to the system setting. */
+/** Flips between light and dark; remembers the choice per browser. Defaults to dark. */
 export function ThemeToggle() {
   const [mode, setMode] = useState<Mode | null>(null);
   useEffect(() => {
     const set = document.documentElement.dataset.theme as Mode | undefined;
-    setMode(set ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    setMode(set ?? "dark"); // dark is the default look; light (cream) only when chosen
   }, []);
   const flip = () => {
     const next: Mode = mode === "dark" ? "light" : "dark";

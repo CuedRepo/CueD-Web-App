@@ -134,7 +134,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         name: o.name,
         description: o.description,
         prefill: o.prefill,
-        theme: { color: "#FF4D2E" },
+        theme: { color: "#C8160F" },
         handler: (r: RazorpayResult) => confirm(r, data.booking_id),
         modal: { ondismiss: () => setStep("form") },
       });
@@ -155,7 +155,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
       // padding, so taps on the sheet hit its children), so close when the dialog is the target.
       onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
     >
-      <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(7,6,14,.35), rgba(7,6,14,.88)), url("${poster}")` } : { background: gradient(w.choreographer_name) }}>
+      <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.35), rgba(8,7,7,.88)), url("${poster}")` } : { background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
         {w.song && <p>♪ {w.song}</p>}

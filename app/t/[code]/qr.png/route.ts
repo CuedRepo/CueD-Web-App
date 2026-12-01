@@ -9,7 +9,7 @@ import { isTicketCode, normalizeCode, ticketUrl } from "@/lib/tickets";
 export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
   const code = normalizeCode((await params).code);
   if (!isTicketCode(code)) return new Response("Not found", { status: 404 });
-  const png = await QRCode.toBuffer(ticketUrl(code), { type: "png", errorCorrectionLevel: "M", margin: 2, width: 480, color: { dark: "#15122B", light: "#FFFFFF" } });
+  const png = await QRCode.toBuffer(ticketUrl(code), { type: "png", errorCorrectionLevel: "M", margin: 2, width: 480, color: { dark: "#0B0A0A", light: "#FFFFFF" } });
   return new Response(new Uint8Array(png), {
     headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" },
   });
