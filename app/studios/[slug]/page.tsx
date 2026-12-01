@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase";
-import { getStudio, getTeachers, getUpcomingWorkshops } from "@/lib/data";
+import { getStudio, getStudioPhotos, getTeachers, getUpcomingWorkshops } from "@/lib/data";
+import { StudioGallery } from "@/components/StudioGallery";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { StudioMap } from "@/components/StudioMap";
 import { CameraIcon, ChatIcon, PhoneIcon, RouteIcon } from "@/components/Icons";
@@ -49,9 +50,10 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   if (!studio) notFound();
   // A studio login sees only its own public page, not other studios'.
   if (profile?.role === "studio" && profile.studio_id && profile.studio_id !== studio.id) redirect("/dashboard");
-  const [workshops, teachers] = await Promise.all([
+  const [workshops, teachers, photos] = await Promise.all([
     getUpcomingWorkshops().then((all) => all.filter((w) => w.studio.slug === slug)),
     getTeachers(studio.id),
+    getStudioPhotos(studio.id),
   ]);
 
   const rating = ratingLabel(studio);
@@ -104,6 +106,12 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
                   </div>
                 )}
                 {map && <StudioMap studios={[studio]} height={about ? 220 : 260} />}
+              </section>
+            )}
+            {photos.length > 0 && (
+              <section className="sect" aria-labelledby="gal-h">
+                <div className="sechead"><h2 id="gal-h">Gallery</h2><span>{photos.length} photo{photos.length === 1 ? "" : "s"}</span></div>
+                <StudioGallery studio={studio.name} photos={photos.map((p) => ({ id: p.id, url: p.url }))} />
               </section>
             )}
             {facilities.length > 0 && (

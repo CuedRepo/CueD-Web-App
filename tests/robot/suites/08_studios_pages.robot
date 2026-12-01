@@ -151,3 +151,41 @@ P-11 Near you never asks on load, and explains when location is off
     ${n}=    Get Element Count    #near-you .scard
     Skip If    ${n} == 0    No studio has a map pin yet.
     Get Text    #near-you .scard >> nth=0 >> .dist    matches    ^[0-9.]+ (m|km) away$
+
+P-12 Studio gallery opens, steps through and closes
+    [Documentation]    Reads only. Opens the first studio page that has a Gallery.
+    [Tags]    gallery
+    Open Guest Page    /studios
+    ${slugs}=    Evaluate JavaScript    ${None}    () => [...new Set([...document.querySelectorAll("#all-studios .scard a[href^='/studios/']")].map((a) => a.getAttribute("href")))]
+    ${found}=    Set Variable    ${False}
+    FOR    ${href}    IN    @{slugs}
+        Open Guest Page    ${href}
+        ${n}=    Get Element Count    .galgrid button
+        IF    ${n} > 0
+            ${found}=    Set Variable    ${True}
+            BREAK
+        END
+    END
+    Skip If    not ${found}    No studio has gallery photos yet.
+    Get Text    id=gal-h    ==    Gallery
+    Get Attribute    .galgrid img >> nth=0    loading    ==    lazy
+    ${n}=    Get Element Count    .galgrid button
+    Click    .galgrid button >> nth=0
+    Wait For Elements State    dialog.gallerybox    visible
+    Get Text    dialog.gallerybox .galpos    ==    1 / ${n}
+    IF    ${n} > 1
+        Click    dialog.gallerybox .galnav.next
+        Get Text    dialog.gallerybox .galpos    ==    2 / ${n}
+        Keyboard Key    press    ArrowLeft
+        Get Text    dialog.gallerybox .galpos    ==    1 / ${n}
+        Click    dialog.gallerybox .galnav.prev
+        Get Text    dialog.gallerybox .galpos    ==    ${n} / ${n}
+    END
+    Click    dialog.gallerybox .lightbox-x
+    Wait For Elements State    dialog.gallerybox    detached
+    ${focused}=    Evaluate JavaScript    ${None}    () => document.activeElement === document.querySelectorAll(".galgrid button")[0]
+    Should Be True    ${focused}    Focus should return to the thumbnail
+    Click    .galgrid button >> nth=0
+    Wait For Elements State    dialog.gallerybox    visible
+    Keyboard Key    press    Escape
+    Wait For Elements State    dialog.gallerybox    detached

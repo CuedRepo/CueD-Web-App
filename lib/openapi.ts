@@ -50,8 +50,10 @@ export const openapi = {
           google_review_count: { type: ["integer", "null"] }, rating_updated_at: { type: ["string", "null"], format: "date" },
           facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: ["string", "null"] },
           teachers: { type: "array", items: { $ref: "#/components/schemas/Teacher" } },
+          photos: { type: "array", items: { type: "object", properties: { id: { type: "string" }, url: { type: "string" } } }, description: "Gallery photos in display order (GET /studios/{slug} only); up to 12" },
         },
       },
+      Photo: { type: "object", properties: { id: { type: "string" }, url: { type: "string" }, sort: { type: "integer" } } },
       Facility: { enum: ["ac", "changing_room", "showers", "lockers", "washrooms", "mirrors", "wooden_floor", "sound_system", "parking", "water", "waiting_area", "wheelchair"] },
       Teacher: {
         type: "object", description: "Display only",
@@ -101,7 +103,7 @@ export const openapi = {
       },
     },
     "/studios": { get: { summary: "All studios with location", parameters: [{ name: "q", in: "query", schema: { type: "string" }, description: "Optional: every word must appear in the name, area or address" }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
-    "/studios/{slug}": { get: { summary: "One studio with its profile, teachers and workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
+    "/studios/{slug}": { get: { summary: "One studio with its profile, teachers, gallery photos and workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
     "/bookings": {
       post: {
         summary: "Start a booking (no sign-in)",
@@ -189,12 +191,21 @@ export const openapi = {
     },
     "/studio/uploads": {
       post: {
-        summary: "Get a one-time URL to upload a poster or video straight to storage",
-        description: "Then PUT the file to upload_url (or use supabase-js storage.from('workshop-media').uploadToSignedUrl(path, token, file)), and save public_url as the workshop's poster_url or video_url. Posters: JPG, PNG or WebP up to 5 MB. Videos: MP4, WebM or MOV up to 50 MB. Studios upload into their own folder; the site admin must send studio_id.",
+        summary: "Get a one-time URL to upload a poster, video or gallery photo straight to storage",
+        description: "Then PUT the file to upload_url (or use supabase-js storage.from('workshop-media').uploadToSignedUrl(path, token, file)), and save public_url as the workshop's poster_url or video_url. Posters and photos: JPG, PNG or WebP up to 5 MB. Videos: MP4, WebM or MOV up to 50 MB. For a photo, then call POST /studio/photos with public_url. Studios upload into their own folder; the site admin must send studio_id.",
         security: auth,
-        requestBody: json({ type: "object", required: ["kind", "content_type", "size"], properties: { kind: { enum: ["poster", "video"] }, content_type: { type: "string", examples: ["image/webp", "video/mp4"] }, size: { type: "integer", description: "bytes" }, studio_id: { type: "string", description: "Admin only" } } }),
+        requestBody: json({ type: "object", required: ["kind", "content_type", "size"], properties: { kind: { enum: ["poster", "video", "photo"] }, content_type: { type: "string", examples: ["image/webp", "video/mp4"] }, size: { type: "integer", description: "bytes" }, studio_id: { type: "string", description: "Admin only" } } }),
         responses: { 201: { description: "Created", ...json({ type: "object", properties: { upload_url: { type: "string" }, token: { type: "string" }, path: { type: "string" }, public_url: { type: "string" }, max_bytes: { type: "integer" } } }) }, 400: err, 401: err, 403: err, 413: err, 503: err },
       },
+    },
+    "/studio/photos": {
+      get: { summary: "This studio's gallery photos, in order", security: auth, parameters: [{ name: "studio_id", in: "query", schema: { type: "string" }, description: "Admin only" }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Photo" } }, max: { type: "integer", const: 12 } } }) }, 401: err, 403: err } },
+      post: { summary: "Add a photo at the end (max 12)", security: auth, requestBody: json({ type: "object", required: ["url"], properties: { url: { type: "string", description: "public_url from POST /studio/uploads (kind photo); must be in this studio's folder" }, studio_id: { type: "string", description: "Admin only" } } }), responses: { 201: { description: "Added", ...json({ type: "object", properties: { data: { $ref: "#/components/schemas/Photo" } } }) }, 400: { ...err, description: "invalid_url" }, 401: err, 403: err, 409: { ...err, description: "photo_limit" } } },
+      patch: { summary: "Reorder the whole gallery", security: auth, requestBody: json({ type: "object", required: ["order"], properties: { order: { type: "array", items: { type: "string" }, description: "Every photo id, once each, in the new order" }, studio_id: { type: "string", description: "Admin only" } } }), responses: { 200: { description: "OK" }, 400: err, 401: err } },
+    },
+    "/studio/photos/{id}": {
+      patch: { summary: "Move one photo a place up or down", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ type: "object", required: ["move"], properties: { move: { enum: ["up", "down"] }, studio_id: { type: "string", description: "Admin only" } } }), responses: { 200: { description: "OK, the gallery in its new order" }, 400: err, 404: err } },
+      delete: { summary: "Remove a photo (its file is deleted too, best effort)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }, { name: "studio_id", in: "query", schema: { type: "string" }, description: "Admin only" }], responses: { 200: { description: "Deleted" }, 404: err } },
     },
     "/studio/workshops/{id}/attendees": {
       get: {

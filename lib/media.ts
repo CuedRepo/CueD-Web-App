@@ -2,13 +2,15 @@
 // Safe to import anywhere: it only reads the public Supabase URL.
 
 export const MEDIA_BUCKET = "workshop-media";
-export type MediaKind = "poster" | "video";
+/** poster and video belong to workshops; photo is a studio gallery photo (round 3). */
+export type MediaKind = "poster" | "video" | "photo";
 
 export const MEDIA_TYPES: Record<MediaKind, Record<string, string>> = {
   poster: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" },
   video: { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" },
+  photo: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" },
 };
-export const MEDIA_MAX_BYTES: Record<MediaKind, number> = { poster: 5 * 1024 * 1024, video: 50 * 1024 * 1024 };
+export const MEDIA_MAX_BYTES: Record<MediaKind, number> = { poster: 5 * 1024 * 1024, video: 50 * 1024 * 1024, photo: 5 * 1024 * 1024 };
 
 /** Public URL prefix of the bucket, e.g. https://xyz.supabase.co/storage/v1/object/public/workshop-media/ (null without Supabase). */
 export function mediaBase(supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL): string | null {

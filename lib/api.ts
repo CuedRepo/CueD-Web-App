@@ -6,7 +6,7 @@ import { getSupabase } from "./supabase";
 /** Mobile apps and other sites call the API directly, so every v1 response allows cross-origin use. */
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
   "access-control-allow-headers": "authorization, content-type",
   "access-control-max-age": "86400",
 };
@@ -44,4 +44,24 @@ export async function requireStudio(req: Request): Promise<StudioCaller | NextRe
   const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
   if (profile?.role !== "studio" || !profile.studio_id) return fail(403, "not_a_studio", "This account isn't linked to a studio.");
   return { db, userId: user.id, studioId: profile.studio_id as string };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A studio login (its own studio, whatever the request says) or the site admin, who must name the studio
+ * with `studioId` (from the body or ?studio_id=). Returns the error response to send otherwise.
+ */
+export async function requireStudioOrAdmin(req: Request, studioId?: unknown): Promise<(StudioCaller & { admin: boolean }) | NextResponse> {
+  const db = await clientFor(req);
+  if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return fail(401, "unauthorized", "Sign in as a studio first.");
+  const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
+  if (profile?.role === "studio" && profile.studio_id) return { db, userId: user.id, studioId: profile.studio_id as string, admin: false };
+  if (profile?.role === "admin") {
+    if (typeof studioId !== "string" || !UUID.test(studioId)) return fail(400, "studio_required", "Send studio_id: which studio this is for.");
+    return { db, userId: user.id, studioId, admin: true };
+  }
+  return fail(403, "not_a_studio", "This account isn't linked to a studio.");
 }

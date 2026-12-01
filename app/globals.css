@@ -694,3 +694,27 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 .scan-help .formhead { margin: 0; }
 .scan-manual { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .scan-manual input { font-family: var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
+/* Studio photo gallery (round 3, item A) */
+.galgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 720px) { .galgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
+@media (min-width: 1040px) { .galgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.galgrid li { min-width: 0; }
+.galgrid button { display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--chip); cursor: zoom-in; }
+.galgrid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; transition: transform .2s; }
+.galgrid button:hover img { transform: scale(1.03); }
+.galgrid.edit li { display: grid; gap: 6px; }
+.galgrid.edit img { border-radius: 12px; border: 1px solid var(--line); }
+.galgrid.edit .row { gap: 4px; flex-wrap: nowrap; }
+.galgrid.edit .btn { padding: 8px 10px; font-size: 13px; }
+.galleryedit { display: grid; gap: 12px; }
+.galhead { justify-content: space-between; align-items: center; }
+.galcount { font-family: var(--f-display); font-size: 22px; font-weight: 800; }
+.galuploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.galuploads li { display: grid; gap: 4px; min-width: 0; }
+.galuploads .fine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallerybox { overflow: visible; }
+.galpos { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); color: #fff; font-family: var(--f-mono); font-size: 14px; background: rgba(0,0,0,.45); padding: 4px 10px; border-radius: 999px; }
+.galnav { position: fixed; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 32px; line-height: 1; cursor: pointer; }
+.galnav:hover { background: rgba(255,255,255,.28); }
+.galnav.prev { left: 10px; }
+.galnav.next { right: 10px; }
