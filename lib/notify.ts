@@ -31,7 +31,7 @@ export async function notifyStudioOfBooking(bookingId: string) {
   const html = `<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
 <p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>${booking.status === "test"
     ? `Price: ₹${booking.amount_inr} (test booking, no money taken online)<br><b>Collect ₹${booking.amount_inr} from the dancer.</b><br>`
-    : `Paid: ₹${booking.amount_inr}<br>`}Ticket: <b style="font-family:monospace">${esc(booking.ticket_code)}</b></p>
+    : `Paid: ₹${booking.amount_inr}<br>`}Ticket: <b style="letter-spacing:1px">${esc(booking.ticket_code)}</b></p>
 <p>All registrations are on your cueD studio dashboard. At the door, scan the dancer's QR with your phone camera and tap Check in.</p>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -75,7 +75,7 @@ export async function notifyDancerOfBooking(bookingId: string) {
   ${b.workshop.song ? `<p style="margin:4px 0 0">&#9834; ${esc(b.workshop.song)}</p>` : ""}
   <p style="margin:8px 0 0"><b>${esc(when)}</b><br>${esc(b.studio.name)}${place ? `<br><span style="color:#6B645C">${esc(place)}</span>` : ""}</p>
   <img src="${ticketQrUrl(b.ticket_code)}" width="220" height="220" alt="Ticket QR code ${esc(b.ticket_code)}" style="display:block;margin:16px auto 8px;border:0">
-  <p style="margin:0;font-family:monospace;font-size:22px;letter-spacing:3px;font-weight:bold">${esc(b.ticket_code)}</p>
+  <p style="margin:0;font-size:22px;letter-spacing:3px;font-weight:bold">${esc(b.ticket_code)}</p>
   <p style="margin:14px 0 0"><a href="${ticketUrl(b.ticket_code)}" style="background:#C8160F;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">View ticket</a>
   &nbsp; <a href="${esc(directions(b.studio))}" style="color:#C8160F;font-weight:bold">Directions</a></p>
 </div>

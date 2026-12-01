@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 // Fonts are bundled from npm (self-hosted), so builds never depend on reaching Google Fonts.
-import "@fontsource/anton";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
 import { getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";

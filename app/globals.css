@@ -9,8 +9,9 @@
   --series-1: #F2352A; --series-2: #E9DFD2; --series-3: #7A726A;
   --f-display: "Helvetica Neue", Helvetica, "Inter Variable", Arial, sans-serif;
   --f-body: "Helvetica Neue", Helvetica, "Inter Variable", Arial, sans-serif;
-  --f-poster: "Anton", "Helvetica Neue", Impact, sans-serif;
-  --f-mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+  /* One family for all text: the poster and mono slots point at the same stack. */
+  --f-poster: var(--f-body);
+  --f-mono: var(--f-body);
   --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   color-scheme: dark;
 }
@@ -707,8 +708,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 .galnav.next { right: 10px; }
 
 /* ───────────────────────────────────────────────────────────────────────────────────────────────
-   Red/black grain look (Dec 2026). Poster headlines in Anton, everything else Helvetica Neue,
-   small mono labels, thin rules and tighter corners. Kept as one layer so it is easy to tune.
+   Red/black grain look (Dec 2026). One typeface (Helvetica Neue) for all text,
+   uppercase spaced labels, thin rules and tighter corners. Kept as one layer so it is easy to tune.
    ─────────────────────────────────────────────────────────────────────────────────────────────── */
 ::selection { background: var(--accent-fill); color: #fff; }
 body { font-size: 15px; letter-spacing: -.003em; -webkit-font-smoothing: antialiased; }
@@ -716,35 +717,50 @@ body { font-size: 15px; letter-spacing: -.003em; -webkit-font-smoothing: antiali
 body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; background-image: var(--grain); background-size: 180px; opacity: .07; mix-blend-mode: overlay; }
 :root[data-theme="light"] body::after { opacity: .12; mix-blend-mode: multiply; }
 
-/* Poster type: Anton is one weight, so these reset to 400 rather than faking bold. */
+/* Type: one family (Helvetica Neue) everywhere, no italics. Hierarchy comes from size, weight, tracking and case:
+   display (huge, bold, tight) → section (large, bold) → title (bold) → body (regular) → label (small caps-spaced). */
+em, i, cite, dfn, var, address { font-style: normal; }
+body { font-variant-numeric: tabular-nums; }
+/* Display + section headings: bold, tight tracking, sentence case. */
 .hero h1, .sechead h2, .weekhead h2, .dashhead h1, .narrow h1, .sheet-head h2, .ticket-head h2, .done h3,
 .psong, .pinit, .date b, .tcard .rank, .footmark {
-  font-family: var(--f-poster); font-weight: 400; text-transform: uppercase; letter-spacing: .005em;
+  font-family: var(--f-display); font-weight: 700; text-transform: none; letter-spacing: -.045em;
 }
-.hero h1 { font-size: clamp(52px, 10.5vw, 132px); line-height: .88; max-width: 12ch; }
-.hero.small h1 { font-size: clamp(42px, 7.5vw, 88px); }
+.hero h1 { font-size: clamp(46px, 8.6vw, 112px); line-height: .92; max-width: 13ch; }
+.hero.small h1 { font-size: clamp(38px, 6.4vw, 76px); }
 .hero h1 span { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); }
-.sechead h2, .weekhead h2 { font-size: clamp(34px, 5vw, 58px); line-height: .92; }
-.dashhead h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: .95; }
-.narrow h1 { font-size: 40px; line-height: .95; }
-.sheet-head h2 { font-size: 34px; line-height: .95; }
-.ticket-head h2 { font-size: 38px; line-height: .95; }
-.done h3 { font-size: 30px; }
-.date b { font-size: 54px; line-height: .8; }
-.tcard .rank { font-size: 60px; line-height: .8; }
-.psong { font-size: clamp(28px, 12cqw, 46px); line-height: .92; text-shadow: none; }
-.pinit { font-size: clamp(150px, 56cqw, 260px); color: rgba(255,255,255,.1); letter-spacing: -.02em; }
-.artist { font-weight: 700; letter-spacing: -.02em; }
-
-/* Mono labels, in the [BRACKETS] and /01 style. */
-.sechead span, .weekhead .range, .studiorow-label, th, .stylelbl, .ticket-for, .stats, .chart-head > span:first-child {
-  font-family: var(--f-mono); font-style: italic; text-transform: uppercase; letter-spacing: .06em; font-weight: 400;
+.sechead h2, .weekhead h2 { font-size: clamp(30px, 4.2vw, 52px); line-height: .95; }
+.dashhead h1 { font-size: clamp(28px, 3.8vw, 40px); line-height: 1; }
+.narrow h1 { font-size: 36px; line-height: 1; }
+.sheet-head h2 { font-size: 30px; line-height: 1; }
+.ticket-head h2 { font-size: 34px; line-height: 1; }
+.done h3 { font-size: 26px; letter-spacing: -.03em; }
+/* Big numbers: light weight against bold titles. */
+.date b { font-size: 56px; line-height: .8; font-weight: 300; letter-spacing: -.06em; }
+.tcard .rank { font-size: 64px; line-height: .8; font-weight: 300; letter-spacing: -.06em; }
+.stats b { font-size: 30px; font-weight: 300; letter-spacing: -.04em; text-transform: none; }
+.tile b, .chart-head b { font-family: var(--f-display); font-weight: 300; letter-spacing: -.04em; }
+.price { font-weight: 700; letter-spacing: -.01em; }
+/* Poster text: the song big and bold, the initial a huge faint light-weight letter. */
+.psong { font-size: clamp(26px, 11cqw, 42px); line-height: .95; text-shadow: none; }
+.pinit { font-size: clamp(150px, 56cqw, 260px); font-weight: 300; color: rgba(255,255,255,.1); letter-spacing: -.08em; }
+/* Titles and body. */
+.artist { font-weight: 700; letter-spacing: -.025em; font-size: 22px; }
+.tcard b, .scard b, .studiochip b, .formhead, form.grid h2 { font-weight: 700; letter-spacing: -.02em; }
+.where, .fillrow, td .sub, .fine { letter-spacing: 0; }
+/* Labels: small, medium weight, uppercase and spaced out. Brackets kept from the reference look. */
+.sechead span, .weekhead .range, .studiorow-label, th, .stylelbl, .ticket-for, .stats, .chart-head > span:first-child,
+.weekhead::before, .footrow, .footbase, .fillrow, .tag, .pill {
+  font-family: var(--f-body); font-style: normal; text-transform: uppercase; letter-spacing: .08em; font-weight: 500;
 }
-.sechead span, .weekhead .range { font-size: 11.5px; }
+.sechead span, .weekhead .range, .studiorow-label, .stats, .footrow, .footbase { font-size: 11px; }
+.fillrow { font-size: 10.5px; }
+.weekhead::before { font-size: 11px; color: var(--muted); }
 .studiorow-label::before, .stylelbl::before { content: "["; }
 .studiorow-label::after, .stylelbl::after { content: "]"; }
-.stats { font-size: 11.5px; gap: 28px; }
-.stats b { font-style: normal; font-size: 26px; letter-spacing: 0; }
+.stats { gap: 30px; }
+.footmark { font-weight: 700; letter-spacing: -.07em; }
+.wordmark i { font-weight: 700; }
 
 /* Stage band: black, with a blurred red light and grain. */
 .stage { background-color: var(--stage); }
