@@ -864,3 +864,77 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
 .scan-result.ok { background: #0E7A52; } .scan-result.warn { background: #A86300; } .scan-result.bad { background: var(--accent-fill); }
 .scan-manual input, .codebox input, .mono-code { font-family: var(--f-body); }
 .footmark { letter-spacing: -.06em; }
+
+/* Public studio page in the same look. */
+.act { border-radius: 999px; font-size: 14px; font-weight: 600; }
+.act.wa { background: #F2ECE4; border-color: #F2ECE4; color: #0B0A0A; }
+.act.wa:hover { background: #fff; }
+.ratechip { border-radius: 4px; font-weight: 600; }
+.studiometa { gap: 6px 16px; }
+.studiometa > a:not(.ratechip) { text-decoration: none; border-bottom: 1px solid currentColor; }
+.studioinfo .about { font-size: 16px; line-height: 1.6; }
+.studioinfo .hours b { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+/* Facilities: plain text chips; the emoji icons clashed with the palette. */
+.facs li { border-radius: 4px; padding: 9px 14px; font-weight: 500; background: transparent; }
+.facs li > span[aria-hidden="true"] { display: none; }
+.teachers b { font-weight: 600; letter-spacing: -.01em; }
+.tav { font-weight: 700; letter-spacing: -.03em; }
+.policysect summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.policysect summary::after { content: "+"; font-size: 20px; font-weight: 300; transition: transform .25s ease; }
+.policysect[open] summary::after { transform: rotate(45deg); }
+/* Maps go monochrome so the red pins carry the colour: dark tiles in dark mode, grey in cream mode. */
+.map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(1) brightness(.85) contrast(1.05); }
+:root[data-theme="light"] .map .leaflet-tile-pane { filter: grayscale(1) contrast(1.02); }
+.map .leaflet-control-attribution { background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); }
+.map .leaflet-control-attribution a { color: var(--muted); }
+
+/* ───────────────────────────────── Motion ─────────────────────────────────
+   Calm, quick and only on transform/opacity. Nothing moves for people who ask for reduced motion. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: each line rises in, one after another. */
+  @keyframes rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
+  .hero > * { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+  .hero > :nth-child(2) { animation-delay: .08s; }
+  .hero > :nth-child(3) { animation-delay: .16s; }
+  .hero > :nth-child(4) { animation-delay: .24s; }
+  .hero > :nth-child(n+5) { animation-delay: .32s; }
+  /* The red light in the hero band drifts slowly. */
+  @keyframes drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-6%, 5%, 0) scale(1.12); } }
+  .stage::before { animation: drift 16s ease-in-out infinite alternate; will-change: transform; }
+  /* Fill bars grow in from the left. */
+  @keyframes grow { from { transform: scaleX(0); } }
+  .bar i, .fill-bar, .hbar i { transform-origin: left; animation: grow 1s cubic-bezier(.2,.7,.2,1) .2s both; }
+  /* Posters ease in a little on hover. */
+  .pimg, .pdraw { transition: transform .7s cubic-bezier(.2,.7,.2,1); }
+  .card:hover .pimg, .card:hover .pdraw { transform: scale(1.04); }
+  .poster .watch { transition: transform .2s ease, background .2s ease; }
+  .poster .watch:hover { transform: translateY(-1px) scale(1.03); }
+  /* Nav and dashboard tabs: the underline slides in on hover. */
+  .pills a:not(.navcta)::after, .dashtabs a::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--accent);
+    transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+  .dashtabs a::after { left: 12px; right: 12px; bottom: -1px; }
+  .pills a:not(.navcta):hover::after, .pills a[aria-current="page"]::after, .dashtabs a:hover::after, .dashtabs a[aria-current="page"]::after { transform: scaleX(1); }
+  /* Chips, studio cards and actions respond to hover. */
+  .studiochip, .scard, .act, .facs li, .chip, .ratechip { transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+  .studiochip:hover, .act:hover { transform: translateY(-2px); }
+  .facs li:hover { border-color: var(--accent); }
+  .galgrid img { transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+  .galgrid button:hover img { transform: scale(1.05); }
+  .teachers li .tav { transition: transform .3s cubic-bezier(.2,.7,.2,1); }
+  .teachers li:hover .tav { transform: scale(1.06); }
+  /* Booking sheet slides up. */
+  @keyframes sheetin { from { opacity: 0; translate: 0 24px; } }
+  .sheet[open] { animation: sheetin .35s cubic-bezier(.2,.7,.2,1); }
+  .lightbox[open] img { animation: rise .35s cubic-bezier(.2,.7,.2,1); }
+  /* Scroll reveal: content fades up as it enters the screen (browsers with scroll-driven animations; others just show it). */
+  @supports (animation-timeline: view()) {
+    @keyframes reveal { from { opacity: 0; translate: 0 28px; } to { opacity: 1; translate: 0 0; } }
+    .card, .tcard, .scard, .sechead, .weekhead, .studioinfo > *, .galgrid li, .facs li, .teachers li, .policysect, .tile, .chart, .tablewrap, .footrow {
+      animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
+    }
+    /* The footer wordmark grows into place as you reach the end. */
+    @keyframes markin { from { opacity: .15; translate: 0 60px; scale: .94; } to { opacity: 1; translate: 0 0; scale: 1; } }
+    .footmark { animation: markin linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  }
+}
