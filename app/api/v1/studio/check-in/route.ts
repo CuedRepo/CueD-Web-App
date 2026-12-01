@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fail, ok, preflight, readJson, requireStudio } from "@/lib/api";
-import { checkInMessage, isTicketCode, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { revalidatePath } from "next/cache";
+import { checkInMessage, parseTicketCode, type CheckInResult } from "@/lib/tickets";
 
 export const OPTIONS = preflight;
 
@@ -13,8 +14,8 @@ export async function POST(req: Request) {
   const c = await requireStudio(req);
   if (c instanceof NextResponse) return c;
   const b = await readJson<{ code: string; undo: boolean }>(req);
-  const code = normalizeCode(String(b.code ?? "").split("/t/").pop()?.split(/[/?#]/)[0]);
-  if (!isTicketCode(code)) return fail(400, "invalid_code", "That doesn't look like a cueD ticket code.");
+  const code = parseTicketCode(b.code);
+  if (!code) return fail(400, "invalid_code", "That doesn't look like a cueD ticket code.");
   const undo = b.undo === true;
   const { data, error } = await c.db.rpc("check_in_ticket", { p_code: code, p_undo: undo }).maybeSingle();
   if (error) return fail(500, "check_in_failed", error.message);
@@ -24,5 +25,7 @@ export async function POST(req: Request) {
   if (r.status === "not_your_studio") return fail(403, "not_your_studio", message);
   if (r.status === "not_confirmed") return fail(409, "not_confirmed", message);
   if (r.status === "too_early") return fail(409, "too_early", message);
+  // The dashboard's Check-in and Registrations tabs show the new time.
+  if (r.status === "ok") revalidatePath("/dashboard", "layout");
   return ok({ status: r.status, booking_id: r.booking_id, name: r.name, workshop_id: r.workshop_id, checked_in_at: r.checked_in_at, message });
 }

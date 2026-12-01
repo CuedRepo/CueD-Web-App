@@ -26,6 +26,8 @@ ${STUDIO_USER}          ${EMPTY}
 ${STUDIO_PASS}          ${EMPTY}
 ${STUDIO2_USER}         ${EMPTY}
 ${STUDIO2_PASS}         ${EMPTY}
+# A confirmed free/test booking's ticket code at STUDIO_USER, for S-19's real check-in (optional).
+${TEST_TICKET}          ${EMPTY}
 &{DESKTOP}              width=1280    height=860
 &{PHONE}                width=375    height=812
 # Safe values used on sample listings only. Nothing is sent for samples.

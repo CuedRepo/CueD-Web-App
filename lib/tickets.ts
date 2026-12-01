@@ -6,6 +6,17 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcue
 export const isTicketCode = (s: string) => /^[A-HJ-NP-Z2-9]{10}$/.test(s);
 export const normalizeCode = (s: unknown) => String(s ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+/**
+ * The ticket code in what a scanner or app sends: the QR's URL (https://www.getcued.in/t/{code}, with or without a
+ * query or hash, any case) or the bare 10-character code. Null when it isn't a cueD ticket.
+ */
+export function parseTicketCode(input: unknown): string | null {
+  const s = String(input ?? "").trim();
+  if (!s || s.length > 300) return null;
+  const code = normalizeCode(/\/t\//i.test(s) ? s.split(/\/t\//i).pop()?.split(/[/?#]/)[0] : s);
+  return isTicketCode(code) ? code : null;
+}
+
 export const ticketUrl = (code: string) => `${SITE_URL}/t/${code}`;
 export const ticketQrUrl = (code: string) => `${SITE_URL}/t/${code}/qr.png`;
 
