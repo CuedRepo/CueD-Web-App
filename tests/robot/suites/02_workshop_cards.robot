@@ -70,7 +70,7 @@ C-04 Full workshop shows Full instead of Book
     ${card}=    Set Variable    article.card:has(.book[aria-disabled="true"]:text-is("Full")) >> nth=0
     Get Text    ${card} >> .book    ==    Full
     Get Element Count    ${card} >> button.book    ==    0
-    Get Text    ${card} >> .fillrow span >> nth=1    ==    full
+    Get Text    ${card} >> .fillrow span >> nth=1    ==    Full
     Get Attribute    ${card} >> .bar i    style    contains    100%
     # Round 3: a full workshop says the studio may still let people in, with a contact link
     Get Text    ${card} >> .fullnote    contains    Walk-ins?

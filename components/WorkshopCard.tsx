@@ -37,8 +37,8 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
   return (
     <div className="fill">
       <div className="fillrow">
-        <span>{filled}/{capacity} filled</span>
-        {left <= 5 && <span className={tone}>{left === 0 ? "full" : `${left} left`}</span>}
+        <span>{filled}/{capacity} Filled</span>
+        {left <= 5 && <span className={tone}>{left === 0 ? "Full" : `${left} left`}</span>}
       </div>
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={filled} aria-label="Spots filled">
         <i className={tone} style={{ width: `${pct}%` }} />

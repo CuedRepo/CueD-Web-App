@@ -729,6 +729,8 @@ body { font-variant-numeric: tabular-nums; }
 }
 .hero h1 { font-size: clamp(46px, 8.6vw, 112px); line-height: .92; max-width: 13ch; }
 .hero.small h1 { font-size: clamp(38px, 6.4vw, 76px); }
+/* Hero: the plain words are cream (#F2ECE4), the highlighted words red. */
+.hero h1 { color: #F2ECE4; }
 .hero h1 span { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); }
 .sechead h2, .weekhead h2 { font-size: clamp(30px, 4.2vw, 52px); line-height: .95; }
 .dashhead h1 { font-size: clamp(28px, 3.8vw, 40px); line-height: 1; }
@@ -828,3 +830,37 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
 .footrow p { margin: 0; max-width: 38ch; }
 .footmark { margin: 28px 0 0; color: var(--accent); font-size: min(36vw, 470px); line-height: .78; text-transform: none; letter-spacing: -.005em; text-align: center; user-select: none; }
 .footbase { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+
+/* Studio dashboard (and admin) in the same look: uppercase spaced tabs with a flat red underline, square-cornered
+   pills and bars, light-weight big numbers, hairline surfaces. */
+.dashtabs { margin-top: 22px; }
+.dashtabs a { font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; padding: 14px 12px; }
+.dashtabs a[aria-current="page"]::after { left: 12px; right: 12px; height: 2px; border-radius: 0; }
+.dashhead { margin-top: 32px; }
+.dashhead h1 { font-size: clamp(26px, 3.4vw, 36px); }
+.dashhead .mono { width: 40px; height: 40px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.wshead b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.pill { border-radius: 3px; font-size: 10.5px; padding: 3px 7px; }
+.tile { padding: 16px 18px; display: grid; gap: 4px; }
+.tile b { font-size: 34px; line-height: 1; }
+.tile span { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; }
+.chart-head b, .gauge b, .donut-mid b, .ci-count, .scan-count, .galcount { font-family: var(--f-display); font-weight: 300; letter-spacing: -.04em; }
+.chart-head b { font-size: 30px; }
+.gauge b { font-size: 32px; }
+.split-legend b, .hrow b, .fill-val, .rev-axis, .rev-x, .cols14 .c span { font-family: var(--f-body); }
+.chart-tip { border-radius: 4px; }
+.bar, .bar i, .fill-track, .fill-bar, .hbar, .hbar i { border-radius: 2px; }
+.rev-bar { border-radius: 2px 2px 0 0; }
+.rev-col:hover, .rev-col.on { border-radius: 2px 2px 0 0; }
+.cols14 .c i { border-radius: 2px 2px 0 0; }
+.split, .split-legend i, .swatch { border-radius: 2px; }
+.donutwrap .split-legend li { border-radius: 4px; }
+.regcards li, .galgrid button, .galgrid.edit img, .studioadmin details, .wspick { border-radius: 6px; }
+.seg, .whenseg { border-radius: 6px; }
+.seg a, .whenseg button, .vfield .seg button { border-radius: 4px; }
+.xbtn { border-radius: 4px; }
+.scan-frame { border-radius: 12px; }
+.scan-result { border-radius: 6px; }
+.scan-result.ok { background: #0E7A52; } .scan-result.warn { background: #A86300; } .scan-result.bad { background: var(--accent-fill); }
+.scan-manual input, .codebox input, .mono-code { font-family: var(--f-body); }
+.footmark { letter-spacing: -.06em; }
