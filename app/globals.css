@@ -663,3 +663,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 .donutwrap .split-legend li { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
 .donutwrap .split-legend b { white-space: nowrap; }
 .donut-mid b { font-size: 15px; }
+/* Clips with no sound track: a plain note instead of "Tap for sound", and no volume control where the browser lets us hide it. */
+.vnote { cursor: default; pointer-events: none; font-weight: 500; background: rgba(0,0,0,.5); }
+.video.nosound video::-webkit-media-controls-mute-button,
+.video.nosound video::-webkit-media-controls-volume-slider,
+.video.nosound video::-webkit-media-controls-volume-control-container { display: none !important; }

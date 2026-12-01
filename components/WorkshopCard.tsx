@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramProfileUrl } from "@/lib/instagram";
-import { parseVideo, type ParsedVideo } from "@/lib/video";
+import { clipHasSound, parseVideo, type AudioProbe, type ParsedVideo } from "@/lib/video";
 import { gradient, initials } from "@/lib/styles";
 import { safeUrl } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
@@ -46,24 +46,65 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
   );
 }
 
+// Placeholder clip for sample cards. This file has NO audio track, so those cards show "No sound in this clip".
+// To give sample cards sound, replace public/choreo-sample.mp4 with a short clip (under 2 MB) whose music we're
+// allowed to use. Nothing else needs to change: the player detects the sound track by itself.
 const SAMPLE_VIDEO: ParsedVideo = { kind: "file", src: "/choreo-sample.mp4", vertical: false };
+
+/** An uploaded clip (or the sample). Starts with sound when the browser allows it, else muted with "Tap for sound". */
+function FileVideo({ w, src, close }: { w: Workshop; src: string; close: React.ReactNode }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(false);
+  // null: not known yet (treated as "has sound"), so the sound button only disappears when we're sure.
+  const [sound, setSound] = useState<boolean | null>(null);
+  const poster = w.poster_url ? safeUrl(w.poster_url) ?? undefined : undefined;
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    // The Watch tap counts as a user gesture, so try with sound first; fall back to muted if the browser refuses.
+    v.muted = false;
+    v.play().catch(() => {
+      if (ref.current !== v) return;
+      v.muted = true;
+      setMuted(true);
+      void v.play().catch(() => {});
+    });
+  }, []);
+
+  function probe(e: React.SyntheticEvent<HTMLVideoElement>) {
+    if (sound !== null) return;
+    const has = clipHasSound(e.currentTarget as unknown as AudioProbe);
+    if (has !== null) setSound(has);
+  }
+
+  function unmute() {
+    const v = ref.current;
+    if (!v) return;
+    // iPhone Safari needs muted off, the volume up and play() again, all inside the tap.
+    v.muted = false;
+    v.volume = 1;
+    void v.play().catch(() => {});
+  }
+
+  return (
+    <div className={sound === false ? "video file nosound" : "video file"}>
+      <video ref={ref} src={src} poster={poster} loop playsInline controls preload="metadata" aria-label={`${w.choreographer_name} choreography video`}
+        onVolumeChange={(e) => setMuted(e.currentTarget.muted)} onLoadedMetadata={probe} onTimeUpdate={probe} />
+      {sound === false
+        ? <span className="vsound vnote" role="note">No sound in this clip</span>
+        : muted && <button type="button" className="vsound" onClick={unmute}>Tap for sound</button>}
+      {close}
+    </div>
+  );
+}
 
 /** The workshop's video, playing inside the card: an uploaded clip, YouTube, or Instagram's embed. */
 function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; onClose: () => void }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
-  const poster = w.poster_url ? safeUrl(w.poster_url) ?? undefined : undefined;
   const close = <button type="button" className="vclose" onClick={onClose} aria-label="Close video" title="Close">×</button>;
-  if (video.kind === "file") {
-    return (
-      <div className="video file">
-        <video ref={ref} src={video.src} poster={poster} autoPlay muted loop playsInline controls preload="metadata" aria-label={`${w.choreographer_name} choreography video`}
-          onVolumeChange={(e) => setMuted(e.currentTarget.muted)} />
-        {muted && <button type="button" className="vsound" onClick={() => { if (ref.current) { ref.current.muted = false; void ref.current.play().catch(() => {}); } }}>Tap for sound</button>}
-        {close}
-      </div>
-    );
-  }
+  if (video.kind === "file") return <FileVideo w={w} src={video.src} close={close} />;
+  // YouTube: autoplay=1 without mute=1 (lib/video.ts), so it starts with sound after the Watch tap where allowed.
+  // Instagram's embed controls its own sound.
   if (video.kind === "youtube") {
     return (
       <div className={video.vertical ? "video yt vertical" : "video yt"}>

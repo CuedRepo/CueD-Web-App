@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeUrl, parseVideo, videoFields } from "./video";
+import { clipHasSound, normalizeUrl, parseVideo, videoFields } from "./video";
 import { instagramEmbedUrl } from "./instagram";
 import { mediaBase } from "./media";
 import { parseWorkshop } from "./workshop-input";
@@ -84,5 +84,25 @@ describe("video fields", () => {
     expect(parseWorkshop({ ...base, video_url: "not a link" }, false, { lenientVideo: true })).toMatchObject({ data: { video_url: null, video_kind: null } });
     expect(parseWorkshop({ ...base, video_url: `youtu.be/${ID}?si=a` })).toMatchObject({ data: { video_url: `https://www.youtube.com/watch?v=${ID}`, video_kind: "youtube" } });
     expect(parseWorkshop({ ...base, video_url: "https://cdn.example.com/clip.mp4" })).toHaveProperty("error");
+  });
+});
+
+describe("clipHasSound", () => {
+  it("uses Firefox's mozHasAudio", () => {
+    expect(clipHasSound({ currentTime: 0, mozHasAudio: false })).toBe(false);
+    expect(clipHasSound({ currentTime: 0, mozHasAudio: true })).toBe(true);
+  });
+  it("uses Safari's audioTracks", () => {
+    expect(clipHasSound({ currentTime: 0, audioTracks: { length: 0 } })).toBe(false);
+    expect(clipHasSound({ currentTime: 0, audioTracks: { length: 1 } })).toBe(true);
+  });
+  it("uses Chrome's decoded audio bytes, only after a second of decoded playback", () => {
+    expect(clipHasSound({ currentTime: 0.2, webkitAudioDecodedByteCount: 4096, webkitVideoDecodedByteCount: 9000 })).toBe(true);
+    expect(clipHasSound({ currentTime: 0.2, webkitAudioDecodedByteCount: 0, webkitVideoDecodedByteCount: 9000 })).toBeNull();
+    expect(clipHasSound({ currentTime: 1.5, webkitAudioDecodedByteCount: 0, webkitVideoDecodedByteCount: 0 })).toBeNull();
+    expect(clipHasSound({ currentTime: 1.5, webkitAudioDecodedByteCount: 0, webkitVideoDecodedByteCount: 9000 })).toBe(false);
+  });
+  it("can't tell (null) when the browser exposes nothing", () => {
+    expect(clipHasSound({ currentTime: 5 })).toBeNull();
   });
 });
