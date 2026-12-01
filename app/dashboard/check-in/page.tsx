@@ -5,7 +5,7 @@ import { defaultWorkshop, pickerOrder, requireStudioAction, requireStudioPage } 
 import { fmtDay, istDay } from "@/lib/format";
 import { PendingButton } from "@/components/PendingButton";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
-import { checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { CHECK_IN_OPENS_HOURS, checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
 import { ScanCheckIn } from "@/components/ScanCheckIn";
@@ -71,7 +71,7 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
           </form>
           {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}
           <p className="fine">Any phone camera can open a ticket too.
-            {!ciOpen && ciWorkshop && <> Check-in opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}.</>}</p>
+            {!ciOpen && ciWorkshop && <> Check-in opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</>}</p>
           <div className="tablewrap" style={{ marginTop: 0 }}>
             <table>
               <thead><tr><th>Dancer</th><th>Ticket</th><th>Status</th><th></th></tr></thead>

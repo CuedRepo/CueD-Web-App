@@ -205,7 +205,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
               <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
             </label>
             <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
-            <p className="fine">{price > 0 ? "UPI, cards, netbanking. " : ""}
+            <p className="fine">{price > 0 ? "UPI, cards, netbanking. " : ""}Your details go only to {w.studio.name}.{" "}
               {me ? null : <><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>Sign in</a> to save it to your profile.</>}
             </p>
           </form>

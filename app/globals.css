@@ -789,6 +789,9 @@ body { font-variant-numeric: tabular-nums; }
 .mono, .studiochip .av, .dashhead .mono { border-radius: 4px; }
 .search { border-radius: 6px; background: rgba(255,255,255,.06); }
 .search .go { border-radius: 4px; background: var(--accent-fill); }
+/* The search button is just the magnifier icon. */
+.search .go { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.search .go svg { opacity: 1; }
 .studiochip { border-radius: 6px; }
 .field input, .field select, .field textarea, .seat input, .wspick, .media-drop { border-radius: 4px; }
 .policy, .song, .testnote { border-radius: 4px; }

@@ -118,10 +118,9 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
             <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
-              <SearchIcon />
               <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
               {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
-              <button type="submit" className="go">Search</button>
+              <button type="submit" className="go" aria-label="Search"><SearchIcon /></button>
             </form>
             {!lockStudio && studios.length > 0 && <StudioSelect studios={studios} id="ws-studio-pick" dark />}
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
