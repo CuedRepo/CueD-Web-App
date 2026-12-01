@@ -178,7 +178,7 @@ export const openapi = {
         security: auth,
         parameters: [{ name: "workshop_id", in: "query", schema: { type: "string" }, description: "One workshop; omit for all" }],
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "object", properties: {
-          total_inr: { type: "integer" }, paid_online_inr: { type: "integer" }, pay_at_studio_inr: { type: "integer" }, artist_inr: { type: "integer" }, studio_inr: { type: "integer" },
+          total_inr: { type: "integer" }, paid_online_inr: { type: "integer" }, pay_at_studio_inr: { type: "integer" }, outside_cued_estimate_inr: { type: "integer", description: "Estimate: spots filled by hand (seats_filled minus cueD bookings) x price" }, outside_cued_spots: { type: "integer" }, artist_inr: { type: "integer" }, studio_inr: { type: "integer" },
           artist_percent: { type: ["integer", "null"], description: "Overall artist share of total_inr" }, default_artist_share_percent: { type: "integer" }, workshop_artist_share_percent: { type: ["integer", "null"] },
           by_artist: { type: "array", items: { type: "object", properties: { name: { type: "string" }, artist_inr: { type: "integer" }, total_inr: { type: "integer" }, bookings: { type: "integer" } } } },
         } } } }) }, 401: err, 403: err },

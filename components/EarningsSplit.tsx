@@ -14,9 +14,17 @@ type Slice = { key: "artist" | "studio"; label: string; inr: number };
  * Artist vs studio earnings as a donut, with a labelled legend (amounts and shares, so colour is never alone).
  * Hover or focus a slice (or its legend row) to see it in the centre.
  */
-export function EarningsSplit({ artistInr, studioInr, artistPercent, onlineInr, atStudioInr, note }: {
-  artistInr: number; studioInr: number; artistPercent: number; onlineInr: number; atStudioInr: number; note?: string;
+export function EarningsSplit({ artistInr, studioInr, artistPercent, onlineInr, atStudioInr, offlineInr = 0, offlineSpots = 0, note }: {
+  artistInr: number; studioInr: number; artistPercent: number; onlineInr: number; atStudioInr: number;
+  /** Estimate for spots the studio filled by hand (sold outside cueD). */
+  offlineInr?: number; offlineSpots?: number; note?: string;
 }) {
+  // Where the money comes from, in plain words: only the parts that are there.
+  const parts = [
+    onlineInr ? `${inr(onlineInr)} paid online` : null,
+    atStudioInr ? `${inr(atStudioInr)} to collect at the studio` : null,
+    offlineInr ? `about ${inr(offlineInr)} from ${offlineSpots} spot${offlineSpots === 1 ? "" : "s"} sold outside cueD` : null,
+  ].filter(Boolean);
   const [active, setActive] = useState<Slice["key"] | null>(null);
   const total = artistInr + studioInr;
   const slices: Slice[] = [
@@ -42,10 +50,10 @@ export function EarningsSplit({ artistInr, studioInr, artistPercent, onlineInr, 
       <figcaption className="chart-head">
         <span>Earnings split · artist {artistPercent}% / studio {100 - artistPercent}%</span>
         <b>{inr(total)}</b>
-        <span className="fine">{atStudioInr ? `${inr(onlineInr)} paid online + ${inr(atStudioInr)} to collect at the studio` : note ?? "workshop price after coupons, before any fees"}</span>
+        <span className="fine">{parts.length > 1 || offlineInr || atStudioInr ? parts.join(" + ") : note ?? "workshop price after coupons, before any fees"}</span>
       </figcaption>
       {total === 0 ? (
-        <p className="fine chart-empty">No earnings yet. The split shows here once dancers book.</p>
+        <p className="fine chart-empty">No earnings yet. The split shows here once dancers book, or once you fill spots on a paid workshop.</p>
       ) : (
         <div className="donutwrap">
           <div className="donut" onMouseLeave={() => setActive(null)}>
@@ -100,8 +108,8 @@ export function ArtistEarnings({ rows }: { rows: { name: string; artistInr: numb
       ) : (
         <ul className="fill">
           {rows.slice(0, 8).map((r) => (
-            <li key={r.name} title={`${r.name}: ${inr(r.artistInr)} of ${inr(r.totalInr)} from ${r.bookings} booking${r.bookings === 1 ? "" : "s"}`}>
-              <span className="fill-name"><b>{r.name}</b> {r.bookings} booking{r.bookings === 1 ? "" : "s"}</span>
+            <li key={r.name} title={`${r.name}: ${inr(r.artistInr)} of ${inr(r.totalInr)} from ${r.bookings} spot${r.bookings === 1 ? "" : "s"}`}>
+              <span className="fill-name"><b>{r.name}</b> {r.bookings} spot{r.bookings === 1 ? "" : "s"}</span>
               <span className="fill-track"><span className="fill-bar d-artist" style={{ width: `${(r.artistInr / top) * 100}%` }} /></span>
               <span className="fill-val">{inr(r.artistInr)}</span>
             </li>

@@ -61,7 +61,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <RegistrationsChart points={st.timeline} />
           <FillGauge filled={st.filled} capacity={st.capacity} />
           <SourceSplitChart sources={st.sources} />
-          <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={share} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} />
+          <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={share} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} offlineInr={earn.offlineInr} offlineSpots={earn.offlineSpots} />
         </div>
         <p className="fine" style={{ marginTop: 10 }}>{earn.workshopShare == null ? `Uses your default split (artist ${share}%).` : `This workshop has its own split (artist ${share}%).`}{" "}
           <Link href={`/submit?id=${one.id}`}>Change it for this workshop</Link> · <Link href="/dashboard/workshops#split">Change the default</Link></p>
@@ -96,7 +96,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <div className="charts" id="analytics">
         <RevenueChart weeks={weeklyRevenue((paidData ?? []) as { amount_inr: number; paid_at: string | null; created_at: string }[])} />
         <FillChart rows={upcomingFill(workshops)} />
-        <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={earn.artistPercent ?? earn.defaultShare} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} note="all your workshops so far" />
+        <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={earn.artistPercent ?? earn.defaultShare} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} offlineInr={earn.offlineInr} offlineSpots={earn.offlineSpots} note="all your workshops so far" />
         <ArtistEarnings rows={earn.byArtist} />
       </div>
       <p className="fine" style={{ marginTop: 10 }}>Default split: artist {earn.defaultShare}%, studio {100 - earn.defaultShare}%. Workshops can have their own split.{" "}
