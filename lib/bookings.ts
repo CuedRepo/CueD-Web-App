@@ -17,6 +17,7 @@ import { priceOrder } from "./pricing";
 import { couponMessage, findCoupon } from "./coupons";
 import { policyText } from "./policy";
 import { sameDancer } from "./same-dancer";
+import { bookingState } from "./booking-status";
 
 export type StartResult =
   | { ok: false; status: number; code: string; message: string }
@@ -65,15 +66,17 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
 
   const { data } = await db
     .from("workshops")
-    .select("id, title, choreographer_name, price_inr, capacity, seats_filled, status, starts_at, studio:studios(id, name, payout_account_id, refund_policy_preset, refund_policy)")
+    .select("id, title, choreographer_name, price_inr, capacity, seats_filled, status, starts_at, duration_minutes, studio:studios(id, name, payout_account_id, refund_policy_preset, refund_policy)")
     .eq("id", input.workshopId)
     .maybeSingle();
   const w = data as unknown as {
     id: string; title: string; choreographer_name: string; price_inr: number | null; capacity: number | null;
-    seats_filled: number; status: string; starts_at: string; studio: { id: string; name: string; payout_account_id: string | null; refund_policy_preset: string | null; refund_policy: string | null };
+    seats_filled: number; status: string; starts_at: string; duration_minutes: number | null; studio: { id: string; name: string; payout_account_id: string | null; refund_policy_preset: string | null; refund_policy: string | null };
   } | null;
-  if (!w || w.status !== "approved" || new Date(w.starts_at) < new Date()) return bad(404, "not_bookable", "This workshop isn't open for booking.");
-  if (w.capacity && w.seats_filled >= w.capacity) return bad(409, "full", "Sorry, this workshop is full.");
+  // Bookable until the class ends (also while it's on); same codes as before for the apps.
+  const state = w ? bookingState(w) : null;
+  if (!w || w.status !== "approved" || state === "over" || state === "removed") return bad(404, "not_bookable", "This workshop isn't open for booking.");
+  if (state === "full") return bad(409, "full", "Sorry, this workshop is full.");
   if (await alreadyBooked(db, w.id, email, phone)) return bad(409, "already_booked", ALREADY_BOOKED);
 
   const listPrice = w.price_inr ?? 0;

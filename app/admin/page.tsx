@@ -16,6 +16,7 @@ import { normalizePolicy } from "@/lib/policy";
 import { parseCouponForm } from "@/lib/coupon-input";
 import { couponStatus, offerText } from "@/lib/coupons";
 import { PolicyEditor } from "@/components/PolicyEditor";
+import { StatusPill } from "@/components/StatusPill";
 import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -374,9 +375,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>
                     <form action={setStatus} className="row">
                       <input type="hidden" name="id" value={w.id} />
-                      {Date.parse(w.starts_at) < Date.now() - 3 * 3600_000
-                        ? <span className="pill off" title="Already happened. Only upcoming workshops appear on the site, even when shown.">Past</span>
-                        : w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
+                      <StatusPill w={w} />
                       {/* The new status rides in a hidden field: a submit button's own name/value is not sent by this form. */}
                       <input type="hidden" name="status" value={w.status === "approved" ? "rejected" : "approved"} />
                       {w.status === "approved"

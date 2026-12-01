@@ -9,6 +9,7 @@ import { gradient, initials } from "@/lib/styles";
 import { safeUrl } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
+import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
 
 const KEY = "wknd-interested";
 // Set while the page is being left (reload, close, new URL), when in-flight requests get cut off.
@@ -122,6 +123,14 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
   );
 }
 
+/** One short line under a full workshop's button: the studio may still let people in at the door. */
+function FullNote({ w }: { w: Workshop }) {
+  const c = fullContact(w.studio, w.choreographer_name);
+  return (
+    <p className="fullnote">On-spot entry may be available. <a href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Contact the studio</a></p>
+  );
+}
+
 /** Full-size poster over the page. Tap outside the image, press Esc or tap × to close. */
 function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -182,7 +191,8 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const [liked, setLiked] = useState(false);
   const sending = useRef<Promise<void>>(Promise.resolve());
   const [count, setCount] = useState(w.interested);
-  const [started, setStarted] = useState(false);
+  // The clock, once on the device (null while rendering on the server: the state worked out when the page was built is used).
+  const [now, setNow] = useState<number | null>(null);
   // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
   const localOnly = !/^[0-9a-f-]{36}$/i.test(w.id);
   const [filled, setFilled] = useState(w.seats_filled);
@@ -190,7 +200,6 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     const mine = readLiked().includes(w.id);
     setLiked(mine);
     if (localOnly && mine) setCount(w.interested + 1); // keep this device's heart in the count after a reload
-    setStarted(Date.parse(w.starts_at) <= Date.now());
     // Back from "sign in" in the booking sheet: reopen it (see BookingSheet).
     const p = new URLSearchParams(window.location.search);
     if (p.get("book") === w.id) {
@@ -199,20 +208,25 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       const qs = p.toString();
       window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
     }
-  }, [w.id, w.starts_at, w.interested, localOnly]);
+  }, [w.id, w.interested, localOnly]);
+  // Re-check every minute, so a card left open moves to "on now", "Class is over" and so on by itself.
+  useEffect(() => {
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
   // Only one reel plays at a time: opening one closes the rest.
   useEffect(() => {
     const onPlay = (e: Event) => { if ((e as CustomEvent<string>).detail !== w.id) setShowVideo(false); };
     window.addEventListener("cued:play", onPlay);
     return () => window.removeEventListener("cued:play", onPlay);
   }, [w.id]);
-  const full = w.capacity != null && filled >= w.capacity;
+  const state: BookingState = now === null ? (w.booking_state ?? bookingState(w)) : bookingState({ ...w, seats_filled: filled }, now);
 
   function toggleVideo() {
-    setShowVideo((v) => {
-      if (!v) window.dispatchEvent(new CustomEvent("cued:play", { detail: w.id }));
-      return !v;
-    });
+    // Tell the other cards before changing state (never inside a state updater: that updates them mid-render).
+    if (!showVideo) window.dispatchEvent(new CustomEvent("cued:play", { detail: w.id }));
+    setShowVideo(!showVideo);
   }
 
   function apply(on: boolean, delta: number) {
@@ -268,18 +282,19 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
           {children ?? (
             <>
               <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
-              {started ? (
-                <span className="book" aria-disabled="true">Started</span>
-              ) : full ? (
+              {state === "over" || state === "removed" ? (
+                <span className="book over" aria-disabled="true">Class is over</span>
+              ) : state === "full" ? (
                 <span className="book" aria-disabled="true">Full</span>
               ) : w.booking_open === false ? (
                 <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (
-                <button type="button" className="book" onClick={() => setBooking(true)}>Book</button>
+                <button type="button" className="book" onClick={() => setBooking(true)}>{state === "on_now" ? "Book · on now" : "Book"}</button>
               )}
             </>
           )}
         </div>
+        {!children && state === "full" && <FullNote w={w} />}
       </div>
       {booking && <BookingSheet w={w} onClose={() => setBooking(false)} onBooked={() => setFilled((n) => n + 1)} />}
     </article>

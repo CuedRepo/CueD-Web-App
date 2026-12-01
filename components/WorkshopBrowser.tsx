@@ -103,7 +103,9 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     weeks.set(k, [...(weeks.get(k) ?? []), w]);
   }
   const thisWeek = weekStart(istDay(new Date()));
-  const trending = workshops.filter((w) => w.trending).sort((a, b) => b.interested - a.interested).slice(0, 5);
+  // Weeks keep their order by start time, so a class that is over stays in its own day until it is removed;
+  // it just leaves the Trending row (which sits at the top) once it has ended.
+  const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
   const artists = [...new Set(shown.map((w) => w.choreographer_name))];
