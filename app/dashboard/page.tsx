@@ -9,6 +9,9 @@ import { RevenueChart } from "@/components/RevenueChart";
 import { FillChart } from "@/components/FillChart";
 import { FillGauge, RegistrationsChart, SourceSplitChart } from "@/components/WorkshopCharts";
 import { LegacyAnchorRedirect } from "@/components/DashTabs";
+import { ArtistEarnings, EarningsSplit } from "@/components/EarningsSplit";
+import { getStudioEarnings } from "@/lib/earnings";
+import { testBookingsAllowed } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · cueD" };
@@ -36,7 +39,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   );
 
   if (one) {
-    const st = await getWorkshopStats(db, studioId, one);
+    const [st, earn] = await Promise.all([getWorkshopStats(db, studioId, one), getStudioEarnings(db, studioId, testBookingsAllowed, one.id)]);
+    const share = earn.workshopShare ?? earn.defaultShare;
     const tiles: [string | number, string][] = [
       [st.registrations, "registrations"],
       [st.capacity ? `${st.filled}/${st.capacity}` : st.filled, st.fillPercent == null ? "spots filled" : `spots filled · ${st.fillPercent}%`],
@@ -57,15 +61,19 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <RegistrationsChart points={st.timeline} />
           <FillGauge filled={st.filled} capacity={st.capacity} />
           <SourceSplitChart sources={st.sources} />
+          <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={share} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} />
         </div>
+        <p className="fine" style={{ marginTop: 10 }}>{earn.workshopShare == null ? `Uses your default split (artist ${share}%).` : `This workshop has its own split (artist ${share}%).`}{" "}
+          <Link href={`/submit?id=${one.id}`}>Change it for this workshop</Link> · <Link href="/dashboard/workshops#split">Change the default</Link></p>
       </>
     );
   }
 
-  const [bookings, { data: paidData }] = await Promise.all([
+  const [bookings, { data: paidData }, earn] = await Promise.all([
     getStudioBookings(studioId),
     // Paid bookings for the revenue chart: only the columns it needs. Test bookings and free (₹0) bookings never count.
     db.from("bookings").select("amount_inr, paid_at, created_at").eq("studio_id", studioId).eq("status", "paid").gt("amount_inr", 0).gte("created_at", revenueWindowStart()).limit(5000),
+    getStudioEarnings(db, studioId, testBookingsAllowed),
   ]);
   const upcomingLive = workshops.filter((w) => w.status === "approved" && Date.parse(w.starts_at) > Date.now());
   const revenue = bookings.filter((b) => b.status === "paid").reduce((n, b) => n + b.amount_inr, 0);
@@ -88,7 +96,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <div className="charts" id="analytics">
         <RevenueChart weeks={weeklyRevenue((paidData ?? []) as { amount_inr: number; paid_at: string | null; created_at: string }[])} />
         <FillChart rows={upcomingFill(workshops)} />
+        <EarningsSplit artistInr={earn.artistInr} studioInr={earn.studioInr} artistPercent={earn.artistPercent ?? earn.defaultShare} onlineInr={earn.onlineInr} atStudioInr={earn.atStudioInr} note="all your workshops so far" />
+        <ArtistEarnings rows={earn.byArtist} />
       </div>
+      <p className="fine" style={{ marginTop: 10 }}>Default split: artist {earn.defaultShare}%, studio {100 - earn.defaultShare}%. Workshops can have their own split.{" "}
+        <Link href="/dashboard/workshops#split">Change the default</Link></p>
     </>
   );
 }

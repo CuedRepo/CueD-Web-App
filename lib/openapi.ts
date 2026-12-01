@@ -65,6 +65,7 @@ export const openapi = {
           duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
           registration_url: { type: "string" }, video_url: { type: "string", description: "YouTube link (watch, youtu.be, shorts, live), Instagram post/reel link, or public_url from /studio/uploads (kind video). https:// is optional; tracking parameters are removed. Links that can't be played are saved as no video." },
           artist_instagram: { type: ["string", "null"], description: "@handle, handle or an instagram.com profile link; stored as the bare handle" },
+          artist_share_percent: { type: ["integer", "null"], minimum: 0, maximum: 100, description: "Studio endpoints only, private: this workshop's own artist share (the studio gets the rest). null = the studio default." },
           poster_url: { type: ["string", "null"], description: "public_url from POST /studio/uploads (kind poster). Must be a file in this studio's folder; empty or null removes it." },
         },
       },
@@ -160,7 +161,8 @@ export const openapi = {
       get: { summary: "Signed-in studio's details", security: auth, responses: { 200: { description: "OK" }, 401: err, 403: err } },
       patch: { summary: "Update studio details", security: auth, requestBody: json({ type: "object", properties: { area: { type: "string" }, address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" }, notify_email: { type: "string" }, instagram: { type: "string" }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: "string", maxLength: 1500 },
         about: { type: "string", maxLength: 600 }, phone: { type: "string" }, whatsapp: { type: "string" }, hours: { type: "string" }, google_maps_url: { type: "string" },
-        google_rating: { type: ["number", "null"] }, google_review_count: { type: ["integer", "null"] }, facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: "string" } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
+        google_rating: { type: ["number", "null"] }, google_review_count: { type: ["integer", "null"] }, facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: "string" },
+        artist_share_percent: { type: "integer", minimum: 0, maximum: 100, description: "Default artist share for this studio's workshops (private; default 70)" } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
     },
     "/studio/workshops": {
       get: { summary: "This studio's workshops", security: auth, responses: { 200: { description: "OK" }, 401: err } },
@@ -168,6 +170,19 @@ export const openapi = {
     },
     "/studio/workshops/{id}": {
       patch: { summary: "Update a workshop (e.g. seats_filled)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 200: { description: "Saved" }, 404: err } },
+    },
+    "/studio/earnings": {
+      get: {
+        summary: "Artist vs studio earnings (private)",
+        description: "Money is the workshop price after coupons, never the dancer's convenience fee. While online payment is off (test bookings on), pay-at-studio bookings are included and shown separately.",
+        security: auth,
+        parameters: [{ name: "workshop_id", in: "query", schema: { type: "string" }, description: "One workshop; omit for all" }],
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "object", properties: {
+          total_inr: { type: "integer" }, paid_online_inr: { type: "integer" }, pay_at_studio_inr: { type: "integer" }, artist_inr: { type: "integer" }, studio_inr: { type: "integer" },
+          artist_percent: { type: ["integer", "null"], description: "Overall artist share of total_inr" }, default_artist_share_percent: { type: "integer" }, workshop_artist_share_percent: { type: ["integer", "null"] },
+          by_artist: { type: "array", items: { type: "object", properties: { name: { type: "string" }, artist_inr: { type: "integer" }, total_inr: { type: "integer" }, bookings: { type: "integer" } } } },
+        } } } }) }, 401: err, 403: err },
+      },
     },
     "/studio/uploads": {
       post: {
