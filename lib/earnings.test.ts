@@ -42,3 +42,24 @@ describe("parseSharePercent", () => {
     for (const v of ["101", "-5", "70.5", "abc"]) expect(parseSharePercent(v)).toBe(false);
   });
 });
+
+describe("Vins Dance Co example", () => {
+  // Vins's three listings: a guest masterclass on its own 60/40 split, the other two on the studio default (70/30).
+  const bookings = [
+    ...Array.from({ length: 57 }, () => b("masterclass", 1500, "paid", "Visiting artist")),
+    ...Array.from({ length: 22 }, () => b("heels", 900, "paid", "Meera K.")),
+    ...Array.from({ length: 10 }, () => b("dancehall", 700, "paid", "Tara N.")),
+    ...Array.from({ length: 6 }, () => b("dancehall", 700, "test", "Tara N.")),
+  ];
+  const share = (id: string) => (id === "masterclass" ? 60 : 70);
+  it("splits each workshop by its own percentage and adds up exactly", () => {
+    const e = splitEarnings(bookings, share, true);
+    expect(e).toMatchObject({ totalInr: 116500, onlineInr: 112300, atStudioInr: 4200, artistInr: 51300 + 13860 + 7840, studioInr: 34200 + 5940 + 3360 });
+    expect(e.artistInr + e.studioInr).toBe(e.totalInr);
+    expect(e.artistPercent).toBe(63);
+    expect(e.byArtist.map((a) => [a.name, a.artistInr])).toEqual([["Visiting artist", 51300], ["Meera K.", 13860], ["Tara N.", 7840]]);
+  });
+  it("leaves out pay-at-studio bookings when test bookings are off", () => {
+    expect(splitEarnings(bookings, share, false)).toMatchObject({ totalInr: 112300, atStudioInr: 0, artistInr: 51300 + 13860 + 4900 });
+  });
+});

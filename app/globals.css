@@ -658,3 +658,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 .splitset .field { flex: 0 1 160px; }
 .splitset form { align-items: end; }
 .splitnote { align-self: center; }
+.donut-pct { fill: #fff; font: 700 7px var(--f-body); pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: .6px; }
+.donutwrap { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); }
+.donutwrap .split-legend li { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
+.donutwrap .split-legend b { white-space: nowrap; }
+.donut-mid b { font-size: 15px; }
