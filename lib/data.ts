@@ -1,10 +1,11 @@
 import { getSupabase } from "./supabase";
-import { SAMPLE_STUDIOS, SAMPLE_TEACHERS, SAMPLE_WORKSHOPS } from "./sample-data";
+import { SAMPLE_STUDIOS, SAMPLE_TEACHERS, sampleWorkshops } from "./sample-data";
 import type { Booking, Studio, Teacher, Workshop } from "./types";
 import { getAdminSupabase } from "./admin";
 import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
+import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -25,7 +26,7 @@ async function withBookingOpen(list: Workshop[]): Promise<Workshop[]> {
 }
 
 const BASE_WORKSHOP_FIELDS =
-  "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy)";
+  "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy, phone, whatsapp)";
 /** Columns added by migration 0019. */
 export const MEDIA_FIELDS = "poster_url, artist_instagram";
 export const WORKSHOP_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}`;
@@ -41,8 +42,12 @@ export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ 
 
 type Row = Omit<Workshop, "interested" | "trending">;
 
-/** Adds interest counts and the trending flag from the workshop_stats view. */
+/** Adds interest counts and the trending flag from the workshop_stats view, and the booking state. */
 async function withStats(rows: Row[]): Promise<Workshop[]> {
+  return withBookingState(await statsOnly(rows));
+}
+
+async function statsOnly(rows: Row[]): Promise<Workshop[]> {
   const supabase = await getSupabase();
   if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: 0, trending: false }));
   const { data } = await supabase
@@ -53,11 +58,15 @@ async function withStats(rows: Row[]): Promise<Workshop[]> {
   return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: stats.get(r.id)?.interested ?? 0, trending: stats.get(r.id)?.trending ?? false }));
 }
 
-/** Approved workshops that haven't finished yet, soonest first. */
+/**
+ * Approved workshops dancers still see, soonest first: each stays listed until the midnight (Bengaluru) after it
+ * ends, showing "Class is over" from its end (lib/booking-status.ts). SQL fetches a safe window; the exact rule runs here.
+ */
 export async function getUpcomingWorkshops(): Promise<Workshop[]> {
   const supabase = await getSupabase();
-  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
-  if (!supabase) return SAMPLE_WORKSHOPS.filter((w) => w.starts_at >= since);
+  const now = Date.now();
+  const since = new Date(now - LISTING_LOOKBACK_HOURS * 3600_000).toISOString();
+  if (!supabase) return listedForDancers(withBookingState(sampleWorkshops(now), now), now);
   const { data, error } = await selectWorkshops((f) => supabase
     .from("workshops")
     .select(f)
@@ -65,7 +74,7 @@ export async function getUpcomingWorkshops(): Promise<Workshop[]> {
     .gte("starts_at", since)
     .order("starts_at"));
   if (error) throw error;
-  return withBookingOpen(await withStats(data as unknown as Row[]));
+  return listedForDancers(await withBookingOpen(await withStats(data as unknown as Row[])), now);
 }
 
 /** Every workshop of one studio (any status) from `sinceDays` ago onwards, for the studio dashboard. */
@@ -144,7 +153,7 @@ export async function getStudioBookings(studioId: string): Promise<Booking[]> {
 /** One approved workshop by id (sample data when no database). */
 export async function getWorkshop(id: string): Promise<Workshop | null> {
   const supabase = await getSupabase();
-  if (!supabase) return SAMPLE_WORKSHOPS.find((w) => w.id === id) ?? null;
+  if (!supabase) return withBookingState(sampleWorkshops().filter((w) => w.id === id))[0] ?? null;
   const { data } = await selectWorkshops((f) => supabase.from("workshops").select(f).eq("id", id).eq("status", "approved").maybeSingle());
   if (!data) return null;
   return (await withStats([data as unknown as Row]))[0];

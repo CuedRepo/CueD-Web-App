@@ -8,6 +8,7 @@ import { fmtDay, fmtRange, istDay, workshopLine } from "@/lib/format";
 import { gradient } from "@/lib/styles";
 import { getSplits, parseSharePercent, saveDefaultShare } from "@/lib/earnings";
 import { PendingButton } from "@/components/PendingButton";
+import { StatusPill } from "@/components/StatusPill";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshops · Dashboard · cueD" };
@@ -80,7 +81,7 @@ export default async function WorkshopsTab({ searchParams }: { searchParams: Pro
                 </td>
                 <td>
                   <div className="row">
-                    {w.status === "approved" ? <span className="pill live">Live</span> : <span className="pill off">Hidden</span>}
+                    <StatusPill w={w} />
                     <Link className="btn ghost" href={`/dashboard/registrations?w=${w.id}`}>View registrations ({counts.get(w.id) ?? 0})</Link>
                     <Link className="btn ghost" href={`/submit?id=${w.id}`}>Edit</Link>
                     <form action={setVisibility}>

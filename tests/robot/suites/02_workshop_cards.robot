@@ -72,6 +72,10 @@ C-04 Full workshop shows Full instead of Book
     Get Element Count    ${card} >> button.book    ==    0
     Get Text    ${card} >> .fillrow span >> nth=1    ==    Full
     Get Attribute    ${card} >> .bar i    style    contains    100%
+    # Round 3: a full workshop says the studio may still let people in, with a contact link
+    Get Text    ${card} >> .fullnote    contains    On-spot entry may be available.
+    ${href}=    Get Attribute    ${card} >> .fullnote a    href
+    Should Match Regexp    ${href}    ^(https://wa\\.me/[0-9]{10,15}\\?text=|tel:\\+?[0-9]{8,15}$|/studios/[a-z0-9-]+$)
 
 C-05 Nearly full shows "N left" in orange or red
     Open Guest Page    /
@@ -208,3 +212,26 @@ C-15 Sample clip says it has no sound
     Get Text    ${card} >> .vnote    ==    No sound in this clip
     Get Element Count    ${card} >> button.vsound    ==    0
     Click    ${card} >> button[aria-label="Close video"]
+
+C-16 A class that has started but not ended can still be booked
+    [Documentation]    Bookings stay open until the class ends. The sample listings always include one on now.
+    [Tags]    status
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card:has(button.book:text-is("Book · on now"))
+    Skip If    ${n} == 0    No class is on right now.
+    ${card}=    Set Variable    article.card:has(button.book:text-is("Book · on now")) >> nth=0
+    Get Element States    ${card} >> button.book    contains    enabled
+    Click    ${card} >> button.book
+    Wait For Elements State    dialog.sheet    visible
+    Click    dialog.sheet button[aria-label="Close"]
+    Wait For Elements State    dialog.sheet    detached
+
+C-17 A class that has ended says so until midnight
+    [Tags]    status
+    Open Guest Page    /
+    ${n}=    Get Element Count    article.card:has(.book:text-is("Class is over"))
+    Skip If    ${n} == 0    No class has ended today.
+    ${card}=    Set Variable    article.card:has(.book:text-is("Class is over")) >> nth=0
+    Get Attribute    ${card} >> .book    aria-disabled    ==    true
+    Get Element Count    ${card} >> button.book    ==    0
+    Get Element Count    ${card} >> .fullnote    ==    0

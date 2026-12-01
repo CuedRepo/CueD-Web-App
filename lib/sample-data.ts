@@ -1,6 +1,10 @@
 // Used only when Supabase is not configured, so the site runs out of the box.
 // Studios are real; every workshop here is a SAMPLE placeholder (mirrors supabase/seed.sql).
 import type { Studio, Teacher, Workshop } from "./types";
+import { istDay } from "./format";
+
+const MIN = 60_000;
+const DAY = 86_400_000;
 
 export const SAMPLE_STUDIOS: Studio[] = [
   { id: "s1", slug: "vins-dance-co", name: "Vins Dance Co", area: "Koramangala", instagram: null, website: "https://tribe.best/p/vinsdanceco/regular-dance-classes", description: "Regular weekend workshops with local and visiting choreographers.", address: "Koramangala, Bengaluru", lat: 12.9352, lng: 77.6245, refund_policy_preset: "24h_full", refund_policy: null,
@@ -22,7 +26,8 @@ export const SAMPLE_TEACHERS: Teacher[] = [
 ];
 
 // title, studio, choreographer, style (unused: styles aren't shown), start, minutes, price, song, capacity, filled, interested (48h)
-const rows: [string, string, string, string, string, number, number, string, number, number, number][] = [
+type Row = [string, string, string, string, string, number, number, string, number, number, number];
+const rows: Row[] = [
   ["Groove foundations + 32-count combo", "vins-dance-co", "Aarav S.", "Hip-hop", "2026-11-28T11:00:00+05:30", 120, 700, "Sample: old-school hip-hop", 40, 34, 14],
   ["Heels choreo to a slow R&B track", "dna", "Meera K.", "Heels", "2026-11-28T16:00:00+05:30", 90, 900, "Sample: slow R&B", 25, 23, 9],
   ["Floorwork and release basics", "rtribe", "Kabir R.", "Contemporary", "2026-11-29T10:30:00+05:30", 120, 800, "Sample: ambient piano", 30, 12, 3],
@@ -39,12 +44,12 @@ const rows: [string, string, string, string, string, number, number, string, num
   ["Locking fundamentals", "dna", "Rohan D.", "Locking", "2026-12-27T12:00:00+05:30", 120, 700, "Sample: 70s funk", 30, 8, 1],
 ];
 
-export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested], i) => {
+function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested]: Row): Workshop {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;
   return {
-    id: `sample-${i}`,
+    id,
     title,
-    studio: { slug: s.slug, name: s.name, area: s.area, refund_policy_preset: s.refund_policy_preset ?? null, refund_policy: s.refund_policy ?? null },
+    studio: { slug: s.slug, name: s.name, area: s.area, refund_policy_preset: s.refund_policy_preset ?? null, refund_policy: s.refund_policy ?? null, phone: s.phone ?? null, whatsapp: s.whatsapp ?? null },
     choreographer_name: choreo,
     starts_at,
     duration_minutes: mins,
@@ -60,4 +65,24 @@ export const SAMPLE_WORKSHOPS: Workshop[] = rows.map(([title, slug, choreo, , st
     trending: interested >= 10 || filled >= 0.8 * capacity,
     is_sample: true,
   };
-});
+}
+
+export const SAMPLE_WORKSHOPS: Workshop[] = rows.map((r, i) => sampleRow(`sample-${i}`, r));
+
+const iso = (t: number) => new Date(t).toISOString();
+
+/**
+ * Sample workshops for the site with no database: the fixed ones above, plus three placed relative to `now` so every
+ * booking state can always be seen (and tested): one on now, one that just ended today, and one that's full.
+ */
+export function sampleWorkshops(now: number = Date.now()): Workshop[] {
+  const midnight = Date.parse(`${istDay(new Date(now))}T00:00:00+05:30`);
+  // Ended at most an hour ago, but never before today's midnight (else it would already be removed).
+  const overEnd = now - Math.min(60 * MIN, (now - midnight) / 2);
+  const relative: [string, Row][] = [
+    ["sample-on-now", ["Sample class that's on right now", "vins-dance-co", "Sample Artist Now", "", iso(now - 30 * MIN), 120, 700, "Sample: on now", 30, 18, 6]],
+    ["sample-over", ["Sample class that just ended", "rtribe", "Sample Artist Over", "", iso(overEnd - 90 * MIN), 90, 600, "Sample: just ended", 25, 20, 4]],
+    ["sample-full", ["Sample class that's full", "vins-dance-co", "Sample Artist Full", "", iso(now + 2 * DAY), 90, 800, "Sample: sold out", 20, 20, 9]],
+  ];
+  return [...SAMPLE_WORKSHOPS, ...relative.map(([id, r]) => sampleRow(id, r))].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+}

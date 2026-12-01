@@ -668,3 +668,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 .video.nosound video::-webkit-media-controls-mute-button,
 .video.nosound video::-webkit-media-controls-volume-slider,
 .video.nosound video::-webkit-media-controls-volume-control-container { display: none !important; }
+/* Booking status (round 3, item D) */
+.book.over { background: var(--chip); color: var(--muted); opacity: 1; }
+.fullnote { margin: -2px 0 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.fullnote a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.fullnote a:hover { text-decoration: underline; }

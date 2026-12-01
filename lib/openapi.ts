@@ -30,7 +30,9 @@ export const openapi = {
           poster_url: { type: ["string", "null"], description: "Uploaded poster (JPG/PNG/WebP). When null, draw one from the artist and song." },
           artist_instagram: { type: ["string", "null"], description: "The artist's Instagram handle, without @. Link to https://www.instagram.com/{handle}/" },
           is_sample: { type: "boolean" },
-          studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"] } } },
+          booking_state: { enum: ["open", "on_now", "full", "over", "removed"], description: "From the clock when the response was made (Bengaluru time). open and on_now can be booked (on_now: started, not ended). full: no spots left before the end. over: ended, listed until midnight that night (show \"Class is over\"). removed: only from /workshops/{id}; /workshops never lists it." },
+          ends_at: { type: "string", format: "date-time", description: "starts_at + duration_minutes" },
+          studio: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, area: { type: ["string", "null"] }, refund_policy_preset: { $ref: "#/components/schemas/PolicyPreset" }, refund_policy: { type: ["string", "null"] }, phone: { type: ["string", "null"] }, whatsapp: { type: ["string", "null"], description: "Digits only; for the \"Contact the studio\" line on a full workshop" } } },
         },
       },
       Studio: {
@@ -82,7 +84,7 @@ export const openapi = {
   paths: {
     "/workshops": {
       get: {
-        summary: "Upcoming workshops",
+        summary: "Workshops dancers can see: upcoming, on now, and ones that ended today (until midnight, Bengaluru time)",
         parameters: ["from", "to", "studio", "artist", "q", "trending"].map((name) => ({ name, in: "query", schema: { type: "string" } })),
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Workshop" } }, count: { type: "integer" } } }) } },
       },
@@ -106,6 +108,7 @@ export const openapi = {
         description: "Show the studio's refund policy first; accept_policy must be true (400 policy_not_accepted otherwise; older Android/iOS builds that omit it are still accepted for now). mode=razorpay: open Razorpay Checkout (web) or the Razorpay Android/iOS SDK with the returned options, then call /bookings/{id}/confirm. mode=test or free: call confirm with {}.",
         requestBody: json({ type: "object", required: ["workshop_id", "name", "phone", "email", "age", "accept_policy"], properties: { workshop_id: { type: "string" }, name: { type: "string" }, age: { type: "integer", minimum: 5, maximum: 100 }, phone: { type: "string" }, email: { type: "string" }, accept_policy: { const: true, description: "The dancer ticked I agree to the studio's refund policy" }, coupon_code: { type: "string", description: "Optional; one code per booking" } } }),
         responses: {
+          // 404 not_bookable once the class has ended (bookings stay open while it's on); 409 full.
           201: { description: "Created", ...json({ type: "object", properties: { mode: { enum: ["razorpay", "cashfree", "test", "free", "preview"] }, cashfree: { type: ["object", "null"], properties: { order_id: { type: "string" }, payment_session_id: { type: "string" }, environment: { type: "string" } } }, booking_id: { type: ["string", "null"] }, amount_inr: { type: ["integer", "null"], description: "workshop price after any coupon" }, list_price_inr: { type: ["integer", "null"] }, coupon_discount_inr: { type: "integer" }, fee_inr: { type: ["integer", "null"], description: "convenience fee paid by the dancer" }, total_inr: { type: ["integer", "null"], description: "what the dancer pays" }, razorpay: { type: ["object", "null"], properties: { key_id: { type: "string" }, order_id: { type: "string" }, amount: { type: "integer", description: "paise" }, currency: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prefill: { type: "object" } } } } }) },
           400: err, 403: err, 404: err, 409: err,
         },

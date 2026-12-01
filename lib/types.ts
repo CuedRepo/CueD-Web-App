@@ -1,3 +1,4 @@
+import type { BookingState } from "./booking-status";
 
 export type Studio = {
   id: string;
@@ -57,7 +58,8 @@ export type Booking = {
 export type Workshop = {
   id: string;
   title: string;
-  studio: Pick<Studio, "slug" | "name" | "area" | "refund_policy_preset" | "refund_policy">;
+  /** phone and whatsapp feed the "Contact the studio" line on a full workshop. */
+  studio: Pick<Studio, "slug" | "name" | "area" | "refund_policy_preset" | "refund_policy" | "phone" | "whatsapp">;
   choreographer_name: string;
   starts_at: string; // ISO
   duration_minutes: number;
@@ -81,4 +83,8 @@ export type Workshop = {
   /** False when the studio can't take payments yet, so the card shows "Booking opens soon" instead of Book. */
   booking_open?: boolean;
   status?: "pending" | "approved" | "rejected";
+  /** Worked out from the clock when the list was loaded (lib/booking-status.ts). */
+  booking_state?: BookingState;
+  /** When the class ends (ISO). */
+  ends_at?: string;
 };

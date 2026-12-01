@@ -22,12 +22,12 @@ Send `X-Client-Platform: android` or `ios` on every call from the apps. Bookings
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/workshops` | Upcoming workshops, soonest first. Filters: `from`, `to` (YYYY-MM-DD), `studio` (slug), `artist`, `q`, `trending=true` |
+| GET | `/workshops` | Workshops dancers can see, soonest first: upcoming, on now, and ones that ended today (until midnight, Bengaluru time). Filters: `from`, `to` (YYYY-MM-DD), `studio` (slug), `artist`, `q`, `trending=true` |
 | GET | `/workshops/{id}` | One workshop |
 | POST | `/workshops/{id}/interest` | `{ client_id }` toggles "Interested" for this device. Keep a random id in app storage. |
 | GET | `/studios` | Studios with `lat`, `lng`, `address`, `directions_url`, `upcoming_count`, the profile fields below and `teachers`. Optional `q` searches name, area and address (every word must match). For "near me", work out distances on the phone from `lat`/`lng`; never send the dancer's location to the server. |
 | GET | `/studios/{slug}` | One studio with its profile, `teachers` and upcoming workshops |
-| POST | `/bookings` | `{ workshop_id, name, phone, email, age, accept_policy: true }` starts a booking. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
+| POST | `/bookings` | `{ workshop_id, name, phone, email, age, accept_policy: true }` starts a booking. Open until the class **ends** (also while it's on); after that `404 not_bookable`; `409 full` when full. Send the Bearer token if the dancer is signed in, and `X-Client-Platform` from the apps. Studio accounts get `403 studio_cannot_book`. |
 | POST | `/bookings/{id}/confirm` | Confirms the booking after payment |
 | POST | `/coupons/validate` | `{ code, items: [workshop_id], email? }` returns the price with the code applied, or a coupon error (below) |
 
@@ -37,7 +37,23 @@ Also (new, may be `null`):
 
 - `poster_url`: the studio's poster image. Show it 4:3 with `object-fit: cover`; tap to see it full size. When it's `null`, draw a poster from the artist and song, as the website does.
 - `video_kind`: `file` (a clip the studio uploaded), `youtube` or `instagram`, and `video_embed_url`: the player URL (YouTube's `youtube-nocookie.com/embed/...` with autoplay, or Instagram's `/embed`; for `file`, the clip itself). Play `file` in a native video player (muted, looping, with a sound button), `youtube` and `instagram` in a WebView. Instagram sometimes refuses to play reels outside its app, so also show an "Open in Instagram" link to `video_url`. Shorts are 9:16 (`/shorts/` in `video_url`), other YouTube videos 16:9. With no video, hide the Watch button. `video_url` keeps the same shape as before.
+- `booking_state` and `ends_at` (`starts_at` + duration). See "Booking status" below.
+- `studio.phone` and `studio.whatsapp`, for the "Contact the studio" line on a full workshop.
 - `artist_instagram`: the artist's handle without `@`. Show `@handle` under the artist's name, linking to `https://www.instagram.com/{handle}/`.
+
+### Booking status
+
+Each workshop moves through these states by itself (Bengaluru time). `booking_state` is worked out when the response is made; an app that keeps a list open can work it out again from `starts_at`, `ends_at`, `capacity` and `seats_filled`. Example: a class on 2 Dec, 5 to 7 pm.
+
+| `booking_state` | When | Show |
+| --- | --- | --- |
+| `open` | Until the start, with spots left | **Book** |
+| `on_now` | From the start (5 pm) until the end (7 pm), with spots left | **Book · on now** (still bookable) |
+| `full` | No spots left, any time before the end (a workshop with no `capacity` is never full) | **Full**, plus "On-spot entry may be available. Contact the studio" linking to WhatsApp (`wa.me/{studio.whatsapp}`), else `tel:{studio.phone}`, else the studio page |
+| `over` | From the end (7 pm) until midnight that night | **Class is over** (disabled) |
+| `removed` | From 00:00 the next day (3 Dec). A class that runs past midnight goes at the midnight after its end. | Not listed: `/workshops`, `/studios/{slug}` and the website leave it out. `/workshops/{id}` still returns it with this state. |
+
+"Opens soon" (the studio can't take payments yet and test bookings are off) still wins over `open` and `on_now`.
 
 ### Studio profile
 
