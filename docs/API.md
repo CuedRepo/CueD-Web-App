@@ -149,7 +149,7 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 
 ### Earnings split (private)
 
-Each studio splits its takings between the artist (or influencer) and itself. The default is **70% artist / 30% studio**. Change the studio default with `PATCH /studio/me { "artist_share_percent": 65 }` (returned by `GET /studio/me`), or one workshop's split with `artist_share_percent` on `POST /studio/workshops` or `PATCH /studio/workshops/{id}`. Earnings are the workshop price after coupons (`amount_inr`), never the convenience fee. While online payment is off, pay-at-studio bookings are included and reported separately (`pay_at_studio_inr`). Only the studio and the site admin can see the split; it never appears on public endpoints.
+Each studio splits its takings between the artist (or influencer) and itself. The default is **70% artist / 30% studio**. Change the studio default with `PATCH /studio/me { "artist_share_percent": 65 }` (returned by `GET /studio/me`), or one workshop's split with `artist_share_percent` on `POST /studio/workshops` or `PATCH /studio/workshops/{id}`. Earnings are the workshop price after coupons (`amount_inr`), never the convenience fee. While online payment is off, pay-at-studio bookings are included and reported separately (`pay_at_studio_inr`). Spots the studio filled by hand (its `seats_filled` minus cueD bookings, on paid, non-sample workshops) are added as an estimate at the listed price: `outside_cued_estimate_inr` and `outside_cued_spots`. Only the studio and the site admin can see the split; it never appears on public endpoints.
 
 Every studio endpoint is scoped to the signed-in studio. One studio can never read or change another's data.
 
