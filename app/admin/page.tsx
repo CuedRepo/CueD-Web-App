@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
-import { getAllWorkshopsForAdmin, getTeachers } from "@/lib/data";
+import { getAllWorkshopsForAdmin, getStudioPhotos, getTeachers } from "@/lib/data";
+import { GalleryEditor } from "@/components/GalleryEditor";
 import { normalizeProfile } from "@/lib/studio-profile";
 import { StudioProfileFields } from "@/components/StudioProfileFields";
 import { TeachersEditor } from "@/components/TeachersEditor";
@@ -148,7 +149,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
-  const allTeachers = await getTeachers();
+  const [allTeachers, allPhotos] = await Promise.all([getTeachers(), getStudioPhotos()]);
   // Every coupon across studios, with confirmed uses and total discount given.
   const adminDb = getAdminSupabase();
   const [{ data: couponData }, { data: redemptionData }] = adminDb
@@ -269,6 +270,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
                 <h3 className="formhead" style={{ margin: "0 0 10px" }}>Teachers</h3>
                 <TeachersEditor studioId={st.id} teachers={allTeachers.filter((t) => t.studio_id === st.id)} back="/admin" />
+              </div>
+              <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <h3 className="formhead" style={{ margin: "0 0 10px" }}>Photos</h3>
+                <GalleryEditor studioId={st.id} photos={allPhotos.filter((p) => p.studio_id === st.id)} admin />
               </div>
             </details>
           ))}

@@ -1,6 +1,6 @@
 // Used only when Supabase is not configured, so the site runs out of the box.
 // Studios are real; every workshop here is a SAMPLE placeholder (mirrors supabase/seed.sql).
-import type { Studio, Teacher, Workshop } from "./types";
+import type { Studio, StudioPhoto, Teacher, Workshop } from "./types";
 import { istDay } from "./format";
 
 const MIN = 60_000;
@@ -24,6 +24,11 @@ export const SAMPLE_TEACHERS: Teacher[] = [
   { id: "t1", studio_id: "s1", name: "Sample Teacher A", instagram: null, photo_url: null, sort: 0 },
   { id: "t2", studio_id: "s1", name: "Sample Teacher B", instagram: null, photo_url: null, sort: 1 },
 ];
+
+// SAMPLE gallery for Vins Dance Co: small gradient placeholders in public/sample-gallery (no real photos).
+export const SAMPLE_PHOTOS: StudioPhoto[] = ["floor", "mirrors", "sound", "changing-room"].map((name, sort) => (
+  { id: `p${sort + 1}`, studio_id: "s1", url: `/sample-gallery/${name}.svg`, sort }
+));
 
 // title, studio, choreographer, style (unused: styles aren't shown), start, minutes, price, song, capacity, filled, interested (48h)
 type Row = [string, string, string, string, string, number, number, string, number, number, number];

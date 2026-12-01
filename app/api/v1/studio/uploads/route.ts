@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * POST /api/v1/studio/uploads — { kind: "poster" | "video", content_type, size } returns a one-time signed URL
+ * POST /api/v1/studio/uploads — { kind: "poster" | "video" | "photo", content_type, size } returns a one-time signed URL
  * for uploading one file straight to Supabase Storage (files never pass through this server, which caps request
  * bodies at a few MB). Studios upload into their own folder; the site admin may pass `studio_id`.
- * After the upload, save `public_url` as the workshop's poster_url or video_url.
+ * After the upload, save `public_url` as the workshop's poster_url or video_url, or add it with POST /studio/photos.
  */
 export async function POST(req: Request) {
   const db = await clientFor(req);
@@ -30,13 +30,13 @@ export async function POST(req: Request) {
     if (!studioId) return fail(400, "studio_required", "Pick the studio first, then upload.");
   } else return fail(403, "not_a_studio", "Only studios can upload workshop media.");
 
-  const kind = b.kind === "poster" || b.kind === "video" ? (b.kind as MediaKind) : null;
-  if (!kind) return fail(400, "invalid_kind", 'kind must be "poster" or "video".');
+  const kind = b.kind === "poster" || b.kind === "video" || b.kind === "photo" ? (b.kind as MediaKind) : null;
+  if (!kind) return fail(400, "invalid_kind", 'kind must be "poster", "video" or "photo".');
   const ext = MEDIA_TYPES[kind][String(b.content_type ?? "").toLowerCase()];
-  if (!ext) return fail(400, "invalid_type", kind === "poster" ? "Posters must be JPG, PNG or WebP." : "Videos must be MP4, WebM or MOV.");
+  if (!ext) return fail(400, "invalid_type", kind === "video" ? "Videos must be MP4, WebM or MOV." : `${kind === "photo" ? "Photos" : "Posters"} must be JPG, PNG or WebP.`);
   const size = Number(b.size);
   if (!Number.isFinite(size) || size <= 0) return fail(400, "invalid_size", "size (bytes) is required.");
-  if (size > MEDIA_MAX_BYTES[kind]) return fail(413, "too_large", kind === "poster" ? "Posters can be up to 5 MB." : "Videos can be up to 50 MB. Trim the clip or lower its quality.");
+  if (size > MEDIA_MAX_BYTES[kind]) return fail(413, "too_large", kind === "video" ? "Videos can be up to 50 MB. Trim the clip or lower its quality." : `${kind === "photo" ? "Photos" : "Posters"} can be up to 5 MB.`);
 
   const path = `${studioId}/${crypto.randomUUID()}.${ext}`;
   const bucket = admin.storage.from(MEDIA_BUCKET);

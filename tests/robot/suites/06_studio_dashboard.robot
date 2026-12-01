@@ -121,6 +121,19 @@ S-20 Registrations has a Scan shortcut
     Skip If    ${n} == 0    This studio has no workshops in the last 30 days.
     Get Attribute    a.btn:text-is("Scan")    href    matches    ^/dashboard/check-in\\?w=.+&scan=1$
 
+S-21 Photos section on My studio
+    [Documentation]    Reads only. Uploading, moving and removing photos is by hand (it changes the public page).
+    [Tags]    gallery
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/studio
+    Wait For Page
+    Get Text    id=photos    contains    Photos
+    Get Text    id=photos    contains    Up to 12 photos
+    Get Text    .galleryedit .galcount    matches    ^([0-9]|1[0-2]) / 12$
+    Get Attribute    .galleryedit input[type="file"]    multiple    ==    ${EMPTY}
+    Get Attribute    .galleryedit input[type="file"]    accept    ==    image/jpeg,image/png,image/webp
+    Get Element Count    .galleryedit button:has-text("+ Add photos")    ==    1
+
 S-12 Coupons section is there
     [Documentation]    Reads only. Creating, pausing and using a code is S-13, by hand.
     [Tags]    coupons

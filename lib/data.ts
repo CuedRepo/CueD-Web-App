@@ -1,6 +1,6 @@
 import { getSupabase } from "./supabase";
-import { SAMPLE_STUDIOS, SAMPLE_TEACHERS, sampleWorkshops } from "./sample-data";
-import type { Booking, Studio, Teacher, Workshop } from "./types";
+import { SAMPLE_PHOTOS, SAMPLE_STUDIOS, SAMPLE_TEACHERS, sampleWorkshops } from "./sample-data";
+import type { Booking, Studio, StudioPhoto, Teacher, Workshop } from "./types";
 import { getAdminSupabase } from "./admin";
 import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
@@ -116,6 +116,20 @@ export async function getTeachers(studioId?: string): Promise<Teacher[]> {
   const { data, error } = await q.order("sort").order("created_at");
   if (error) throw error;
   return data as Teacher[];
+}
+
+/**
+ * Gallery photos for one studio, or every studio when no id is given, in display order. Never throws: before
+ * migration 0022 is run (no table yet) or on any error, pages just show no gallery.
+ */
+export async function getStudioPhotos(studioId?: string): Promise<StudioPhoto[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return SAMPLE_PHOTOS.filter((p) => !studioId || p.studio_id === studioId);
+  let q = supabase.from("studio_photos").select("id, studio_id, url, sort");
+  if (studioId) q = q.eq("studio_id", studioId);
+  const { data, error } = await q.order("sort").order("created_at");
+  if (error) { console.warn("[gallery] couldn't load studio photos:", error.message); return []; }
+  return data as StudioPhoto[];
 }
 
 export async function getStudio(slug: string): Promise<Studio | null> {

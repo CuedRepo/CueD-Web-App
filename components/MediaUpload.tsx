@@ -6,7 +6,7 @@ import { MEDIA_MAX_BYTES, MEDIA_TYPES, type MediaKind } from "@/lib/media";
 const POSTER_MAX_WIDTH = 1600;
 
 /** Shrinks a poster to at most 1600px wide and re-encodes it as WebP (JPEG where the browser can't make WebP). */
-async function preparePoster(file: File): Promise<Blob> {
+export async function preparePoster(file: File): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, POSTER_MAX_WIDTH / bmp.width);
@@ -25,7 +25,7 @@ async function preparePoster(file: File): Promise<Blob> {
 }
 
 /** PUTs the file to the one-time signed Storage URL, the same request supabase-js's uploadToSignedUrl makes. */
-function putFile(url: string, body: Blob, onProgress: (pct: number) => void): Promise<void> {
+export function putFile(url: string, body: Blob, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append("cacheControl", "3600");

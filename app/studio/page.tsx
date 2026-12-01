@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
-import { getStudios, getTeachers } from "@/lib/data";
+import { getStudioPhotos, getStudios, getTeachers } from "@/lib/data";
+import { GalleryEditor } from "@/components/GalleryEditor";
 import { normalizeProfile, profileRpcArgs } from "@/lib/studio-profile";
 import { StudioProfileFields } from "@/components/StudioProfileFields";
 import { TeachersEditor } from "@/components/TeachersEditor";
@@ -93,10 +94,11 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const [studio, details, teachers] = await Promise.all([
+  const [studio, details, teachers, photos] = await Promise.all([
     getStudios().then((all) => all.find((s) => s.id === profile.studio_id)),
     getSupabase().then((sb) => sb!.rpc("my_studio_private").maybeSingle()),
     getTeachers(profile.studio_id),
+    getStudioPhotos(profile.studio_id),
   ]);
   const extra = (details.data ?? {}) as { notify_email?: string | null };
   const name = studio?.name ?? "Your studio";
@@ -124,6 +126,9 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           <StudioProfileFields s={studio ?? {}} idPrefix="sp" />
           <div className="row w4"><button className="btn" type="submit">Save details</button>{studio && <Link className="btn ghost" href={`/studios/${studio.slug}`}>See my page</Link>}</div>
         </form>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="photos"><h2>Photos</h2><span>Show dancers your space: floor, mirrors, sound, changing rooms. Up to 12 photos.</span></div>
+        <GalleryEditor studioId={profile.studio_id} photos={photos} />
 
         <div className="sechead" style={{ marginTop: 28 }} id="teachers"><h2>Teachers</h2><span>shown on your page · names, Instagram, photos</span></div>
         <TeachersEditor studioId={profile.studio_id} teachers={teachers} back="/studio" />

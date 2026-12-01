@@ -69,6 +69,7 @@ Each studio also has (any of these can be `null` or empty, so hide what's missin
 | `facilities` | Keys: `ac`, `changing_room`, `showers`, `lockers`, `washrooms`, `mirrors`, `wooden_floor`, `sound_system`, `parking`, `water`, `waiting_area`, `wheelchair` |
 | `cover_image_url` | A wide photo of the studio |
 | `teachers` | `[{ id, name, instagram, photo_url, sort }]` in display order. Display only. |
+| `photos` | `GET /studios/{slug}` only: `[{ id, url }]`, the studio's gallery in display order (up to 12). Show square thumbnails; tap for a full-screen swipeable viewer. Hide the section when empty. |
 
 ### Coupon codes
 
@@ -156,7 +157,12 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | GET | `/studio/workshops` | This studio's workshops (from a week ago onwards), each with `artist_share_percent` and `artist_share_is_default` |
 | POST | `/studio/workshops` | Publish a workshop. Fields: `title`, `song`, `choreographer_name`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` (a YouTube or Instagram link, or an uploaded clip's `public_url`; a link that can't be played is saved as no video), and optional `artist_instagram` (`@handle`, `handle` or a profile link; saved as the handle) and `poster_url` (from `/studio/uploads`) |
 | GET | `/studio/earnings` | Artist vs studio earnings: `{ total_inr, paid_online_inr, pay_at_studio_inr, artist_inr, studio_inr, artist_percent, default_artist_share_percent, by_artist: [{ name, artist_inr, total_inr, bookings }] }`. Optional `?workshop_id=` for one workshop (adds `workshop_artist_share_percent`). Show it as a donut: artist vs studio. |
-| POST | `/studio/uploads` | `{ kind: "poster" or "video", content_type, size }` returns `{ upload_url, token, path, public_url }`. PUT the file to `upload_url` (or `uploadToSignedUrl(path, token, file)` with supabase-js), then send `public_url` as `poster_url` or `video_url`. Posters: JPG, PNG or WebP, up to 5 MB (resize to 1600px wide first). Videos: MP4, WebM or MOV, up to 50 MB. Only files in the studio's own folder are accepted on save. |
+| POST | `/studio/uploads` | `{ kind: "poster", "video" or "photo", content_type, size }` returns `{ upload_url, token, path, public_url }`. PUT the file to `upload_url` (or `uploadToSignedUrl(path, token, file)` with supabase-js), then send `public_url` as `poster_url` or `video_url`. Posters and gallery photos: JPG, PNG or WebP, up to 5 MB (resize to 1600px wide first). For a photo, send `public_url` to `POST /studio/photos`. Videos: MP4, WebM or MOV, up to 50 MB. Only files in the studio's own folder are accepted on save. |
+| GET | `/studio/photos` | The studio's gallery: `{ data: [{ id, url, sort }], max: 12 }` |
+| POST | `/studio/photos` | `{ url }` (a `public_url` from `/studio/uploads` with kind `photo`) adds a photo at the end. `409 photo_limit` at 12 photos (the database enforces it too); `400 invalid_url` if it isn't an upload in this studio's own folder. |
+| PATCH | `/studio/photos` | `{ order: [id, …] }`: every photo id once, in the new order |
+| PATCH | `/studio/photos/{id}` | `{ move: "up" }` or `{ move: "down" }`: one place earlier or later |
+| DELETE | `/studio/photos/{id}` | Removes the photo; its file is deleted from storage too (best effort) |
 | PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }`. `{ "artist_share_percent": 60 }` gives this workshop its own split; `null` goes back to the studio default. |
 | GET | `/studio/workshops/{id}/attendees` | Check-in list for one workshop: `{ checked_in, total, data: [{ name, phone, email, age, ticket_code, ticket_url, status, checked_in_at }] }`. Add `?format=csv` for a spreadsheet. |
 | POST | `/studio/check-in` | `{ code, undo? }`. `code` can be the 10-character code (any case) or the scanned ticket URL (`https://www.getcued.in/t/{code}`, a query or hash is ignored). Returns `status` `ok` or `already_checked_in` (with `checked_in_at`, the server's time), plus `name` and `workshop_id` (the ticket may be for another of the studio's workshops). Errors: `400 invalid_code` (not a cueD ticket), `404 not_found`, `403 not_your_studio`, `409 not_confirmed`, `409 too_early` (opens 4 hours before the start). For an in-app scanner: check in as soon as a QR is read, show the result for about 2 seconds, and ignore the same code for 5 seconds. |
@@ -166,6 +172,8 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 ### Earnings split (private)
 
 Each studio splits its takings between the artist (or influencer) and itself. The default is **70% artist / 30% studio**. Change the studio default with `PATCH /studio/me { "artist_share_percent": 65 }` (returned by `GET /studio/me`), or one workshop's split with `artist_share_percent` on `POST /studio/workshops` or `PATCH /studio/workshops/{id}`. Earnings are the workshop price after coupons (`amount_inr`), never the convenience fee. While online payment is off, pay-at-studio bookings are included and reported separately (`pay_at_studio_inr`). Spots the studio filled by hand (its `seats_filled` minus cueD bookings, on paid, non-sample workshops) are added as an estimate at the listed price: `outside_cued_estimate_inr` and `outside_cued_spots`. Only the studio and the site admin can see the split; it never appears on public endpoints.
+
+The site admin can call `/studio/uploads` and `/studio/photos*` for any studio by adding `studio_id` (in the body, or `?studio_id=` for GET and DELETE).
 
 Every studio endpoint is scoped to the signed-in studio. One studio can never read or change another's data.
 

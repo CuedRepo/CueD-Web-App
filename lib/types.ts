@@ -40,6 +40,14 @@ export type Teacher = {
   sort: number;
 };
 
+/** A photo of a studio's space, shown in the Gallery on its page (migration 0022). */
+export type StudioPhoto = {
+  id: string;
+  studio_id: string;
+  url: string;
+  sort: number;
+};
+
 export type Booking = {
   id: string;
   name: string;
