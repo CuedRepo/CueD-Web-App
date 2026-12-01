@@ -8,6 +8,7 @@ import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 import { StudioSelect } from "./StudioFinder";
+import { safeUrl } from "@/lib/studio-profile";
 
 const WHEN = [
   ["all", "Any day"],
@@ -156,9 +157,13 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               {trending.map((w, i) => {
                 const hearts = liveCounts[w.id] ?? w.interested;
                 const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
+                // The studio's poster when there is one (same as on the workshop card), else the drawn gradient.
+                const poster = w.poster_url ? safeUrl(w.poster_url) : null;
                 return (
-                <button key={w.id} type="button" className="tcard" style={{ background: gradient(w.choreographer_name) }}
+                <button key={w.id} type="button" className={poster ? "tcard hasimg" : "tcard"} style={poster ? undefined : { background: gradient(w.choreographer_name) }}
                   onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster, same as the workshop card */}
+                  {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" />}
                   <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
                   <span><b>{w.choreographer_name}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>

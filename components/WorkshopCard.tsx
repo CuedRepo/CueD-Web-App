@@ -190,6 +190,8 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const [liked, setLiked] = useState(false);
   const sending = useRef<Promise<void>>(Promise.resolve());
   const [count, setCount] = useState(w.interested);
+  const countRef = useRef(count);
+  countRef.current = count;
   // The clock, once on the device (null while rendering on the server: the state worked out when the page was built is used).
   const [now, setNow] = useState<number | null>(null);
   // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
@@ -230,11 +232,12 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
 
   function apply(on: boolean, delta: number) {
     setLiked(on);
-    setCount((c) => {
-      const n = Math.max(0, c + delta);
-      window.dispatchEvent(new CustomEvent("cued:interest", { detail: { id: w.id, count: n } }));
-      return n;
-    });
+    // Work out the new count from the ref (not inside a state updater: dispatching there updates the Trending row
+    // mid-render). The ref also keeps quick taps correct before React re-renders.
+    const n = Math.max(0, countRef.current + delta);
+    countRef.current = n;
+    setCount(n);
+    window.dispatchEvent(new CustomEvent("cued:interest", { detail: { id: w.id, count: n } }));
     try {
       const ids = readLiked().filter((x) => x !== w.id);
       localStorage.setItem(KEY, JSON.stringify(on ? [...ids, w.id] : ids));
