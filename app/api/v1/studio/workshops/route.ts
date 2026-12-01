@@ -3,6 +3,7 @@ import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { MEDIA_FIELDS } from "@/lib/data";
 import { videoFields } from "@/lib/video";
+import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 
 export const OPTIONS = preflight;
 const BASE = "id, title, choreographer_name, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
@@ -17,17 +18,32 @@ export async function GET(req: Request) {
   let { data, error } = await run(FIELDS);
   if (error?.code === "42703") ({ data, error } = await run(BASE)); // before migration 0019
   if (error) return fail(500, "read_failed", error.message);
-  return ok({ data: ((data ?? []) as unknown as { video_url: string | null }[]).map((w) => ({ ...w, ...videoFields(w.video_url) })) });
+  const splits = await getSplits(c.db, c.studioId);
+  return ok({ data: ((data ?? []) as unknown as { id: string; video_url: string | null }[]).map((w) => ({
+    ...w, ...videoFields(w.video_url),
+    artist_share_percent: splits.overrides.get(w.id) ?? splits.defaultShare,
+    artist_share_is_default: !splits.overrides.has(w.id),
+  })) });
 }
 
 /** POST /api/v1/studio/workshops — publish a workshop (goes live straight away). */
 export async function POST(req: Request) {
   const c = await requireStudio(req);
   if (c instanceof NextResponse) return c;
-  const parsed = parseWorkshop(await readJson<Record<string, unknown>>(req), false, { studioId: c.studioId, lenientVideo: true });
+  const body = await readJson<Record<string, unknown>>(req);
+  const parsed = parseWorkshop(body, false, { studioId: c.studioId, lenientVideo: true });
   if ("error" in parsed) return fail(400, "invalid_workshop", parsed.error);
+  const share = parseSharePercent(body.artist_share_percent);
+  if (share === false) return fail(400, "invalid_workshop", "artist_share_percent must be a whole number from 0 to 100");
   const { data, error } = await c.db.from("workshops")
     .insert({ ...parsed.data, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
     .select(FIELDS).single();
-  return error ? fail(400, "create_failed", error.message) : ok({ data: { ...(data as unknown as { video_url: string | null }), ...videoFields((data as unknown as { video_url: string | null }).video_url) } }, 201);
+  if (error) return fail(400, "create_failed", error.message);
+  const row = data as unknown as { id: string; video_url: string | null };
+  // Optional: this workshop's own artist share (otherwise the studio default applies).
+  if (share != null) {
+    const err = await saveWorkshopShare(c.db, c.studioId, row.id, share);
+    if (err) return fail(500, "split_failed", `The workshop was created, but its split wasn't saved: ${err}`);
+  }
+  return ok({ data: { ...row, ...videoFields(row.video_url) } }, 201);
 }

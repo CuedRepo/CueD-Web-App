@@ -146,6 +146,26 @@ S-16 Registrations page for one workshop
         No Sideways Scroll
     END
 
+S-18 Earnings split chart and default split
+    [Documentation]    Reads only: the donut is on Overview and the default split form is on Workshops. Saving is by hand.
+    [Tags]    tabs    earnings
+    Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}
+    Go To    ${BASE_URL}/dashboard
+    Wait For Page
+    Get Text    main .charts    contains    Earnings split · artist
+    Get Text    main .charts    contains    Artist earnings
+    ${empty}=    Get Element Count    main .chart:has-text("Earnings split") .chart-empty
+    IF    ${empty} == 0
+        Get Text    main .chart:has-text("Earnings split") .split-legend    contains    Artist
+        Get Text    main .chart:has-text("Earnings split") .split-legend    contains    Studio
+    END
+    Go To    ${BASE_URL}/dashboard/workshops
+    Wait For Page
+    Get Text    id=split    contains    Earnings split
+    ${v}=    Get Property    id=artist_share_percent    value
+    Should Match Regexp    ${v}    ^([0-9]|[1-9][0-9]|100)$
+    Get Text    main table    contains    Split: artist
+
 S-17 Old dashboard links land on the right tab
     [Tags]    tabs
     Sign In As Studio    ${STUDIO_USER}    ${STUDIO_PASS}

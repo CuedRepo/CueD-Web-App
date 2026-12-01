@@ -3,6 +3,7 @@ import { normalizePolicy, policyText } from "@/lib/policy";
 import { normalizeProfile, PROFILE_KEYS, profileRpcArgs, whatsappUrl } from "@/lib/studio-profile";
 import { STUDIO_FIELDS } from "@/lib/data";
 import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
+import { getSplits, parseSharePercent, saveDefaultShare } from "@/lib/earnings";
 
 export const OPTIONS = preflight;
 
@@ -10,10 +11,11 @@ export const OPTIONS = preflight;
 export async function GET(req: Request) {
   const c = await requireStudio(req);
   if (c instanceof NextResponse) return c;
-  const [{ data: studio }, { data: priv }, { data: teachers }] = await Promise.all([
+  const [{ data: studio }, { data: priv }, { data: teachers }, splits] = await Promise.all([
     c.db.from("studios").select(STUDIO_FIELDS).eq("id", c.studioId).single(),
     c.db.rpc("my_studio_private").maybeSingle(),
     c.db.from("studio_teachers").select("id, studio_id, name, instagram, photo_url, sort").eq("studio_id", c.studioId).order("sort"),
+    getSplits(c.db, c.studioId),
   ]);
   const s = (studio ?? {}) as unknown as { name: string; whatsapp?: string | null; refund_policy_preset?: string | null; refund_policy?: string | null };
   const p = (priv ?? {}) as { notify_email?: string | null; payout_account_id?: string | null };
@@ -25,6 +27,7 @@ export async function GET(req: Request) {
       teachers: teachers ?? [],
       notify_email: p.notify_email ?? null,
       payments_enabled: Boolean(p.payout_account_id),
+      artist_share_percent: splits.defaultShare,
     },
   });
 }
@@ -44,6 +47,14 @@ export async function PATCH(req: Request) {
   if (c instanceof NextResponse) return c;
   const b = await readJson<Record<string, unknown>>(req);
   const has = (keys: readonly string[]) => keys.some((k) => k in b);
+
+  // Default artist/studio split (private). The studio gets 100 minus this.
+  if ("artist_share_percent" in b) {
+    const share = parseSharePercent(b.artist_share_percent);
+    if (share === null || share === false) return fail(400, "invalid_split", "artist_share_percent must be a whole number from 0 to 100.");
+    const err = await saveDefaultShare(c.db, c.studioId, share);
+    if (err) return fail(500, "update_failed", err);
+  }
 
   if (has(POLICY_KEYS)) {
     const p = normalizePolicy(b.refund_policy_preset, b.refund_policy);

@@ -9,6 +9,8 @@ import { parseWorkshop } from "@/lib/workshop-input";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { MediaUpload } from "@/components/MediaUpload";
 import { VideoField } from "@/components/VideoField";
+import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshop · cueD" };
@@ -16,7 +18,7 @@ export const metadata = { title: "Workshop · cueD" };
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
 /** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
-const FIELDS = ["studio_id", "song", "choreographer_name", "artist_instagram", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "poster_url", "video_url"] as const;
+const FIELDS = ["studio_id", "song", "choreographer_name", "artist_instagram", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
 type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 const DRAFT_COOKIE = "workshop_draft";
 
@@ -42,18 +44,26 @@ async function saveWorkshop(formData: FormData) {
   if ("error" in parsed) return failWith(formData, id, parsed.error);
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
+  // Empty means "use the studio's default split".
+  const share = parseSharePercent(formData.get("artist_share_percent"));
+  if (share === false) return failWith(formData, id, "Artist share must be a whole number from 0 to 100.");
   // Admins write with the service-role client (the admin check is above), as row security could
   // otherwise reject their changes without an error. Studios keep their own row-security rules.
   const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
+  let savedId = id;
   if (id) {
     let q = db.from("workshops").update({ ...parsed.data, studio_id: studioId }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
     if (error || !data?.length) return failWith(formData, id, "That didn't save. Check the fields and try again.");
   } else {
-    const { error } = await db.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id });
-    if (error) return failWith(formData, id, "That didn't save. Check the fields and try again.");
+    const { data, error } = await db.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
+    if (error || !data) return failWith(formData, id, "That didn't save. Check the fields and try again.");
+    savedId = data.id as string;
   }
+  const splitErr = await saveWorkshopShare(db as unknown as SupabaseClient, studioId, savedId!, share);
+  // Clearing a split before migration 0020 is a no-op, not an error.
+  if (splitErr && share != null) return failWith(formData, savedId, `The workshop is saved, but its split isn't: ${splitErr}`);
   revalidatePath("/");
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
 }
@@ -83,6 +93,11 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
   }
   const when = w ? istParts(w.starts_at) : null;
+  // The artist/studio split: this workshop's own, if it has one, else the studio default (private to the studio).
+  const splitStudio = w?.studio_id ?? (isAdmin ? null : profile?.studio_id ?? null);
+  const splits = canSubmit && splitStudio ? await getSplits((isAdmin ? getAdminSupabase() ?? (await getSupabase())! : (await getSupabase())!) as unknown as SupabaseClient, splitStudio) : null;
+  const ownShare = w && splits ? splits.overrides.get(w.id) ?? null : null;
+  const defaultShare = splits?.defaultShare ?? 70;
   const cancel = isAdmin ? "/admin#listings" : "/dashboard/workshops";
   // After an error, refill the form with what was typed (saved by failWith), not the stored values.
   let draft: Draft | null = null;
@@ -126,6 +141,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             {!paymentsOn && (testBookingsAllowed
               ? <p className="fine w4">Dancers can book now. Online payment isn&apos;t on yet, so collect payment at the studio.</p>
               : <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>)}
+            <label className="field">Artist share %<input id="artist_share_percent" name="artist_share_percent" type="number" min="0" max="100" step="1" inputMode="numeric" placeholder={`${defaultShare} (default)`} defaultValue={v("artist_share_percent", ownShare)} /></label>
+            <p className="fine w2 splitnote">Artist&apos;s share of this workshop&apos;s takings; your studio keeps the rest. Leave empty to use your default ({defaultShare}% artist / {100 - defaultShare}% studio). Only you see this.</p>
             <div className="w4"><MediaUpload kind="poster" name="poster_url" label="Poster" defaultUrl={v("poster_url", w?.poster_url)} studioField={isAdmin ? "studio_id" : undefined}
               hint="Optional. No poster? We'll make one from the artist and song." /></div>
             <div className="w4"><VideoField defaultUrl={v("video_url", w?.video_url) || null} studioField={isAdmin ? "studio_id" : undefined} /></div>
