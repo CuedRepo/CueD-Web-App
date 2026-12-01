@@ -56,6 +56,15 @@ export function EarningsSplit({ artistInr, studioInr, artistPercent, onlineInr, 
                   strokeDasharray={`${a.dash} ${C - a.dash}`} strokeDashoffset={-a.offset} transform="rotate(-90 50 50)"
                   onMouseEnter={() => setActive(a.key)} />
               ))}
+              {/* Each slice's share written on the slice itself (left off slices too thin to hold it). */}
+              {arcs.filter((a) => total && a.inr / total >= 0.08).map((a) => {
+                const mid = ((a.offset + (a.dash + gap) / 2) / C) * 2 * Math.PI - Math.PI / 2;
+                return (
+                  <text key={`t-${a.key}`} x={50 + 40 * Math.cos(mid)} y={50 + 40 * Math.sin(mid)} className="donut-pct" textAnchor="middle" dominantBaseline="central">
+                    {pct(a.inr)}%
+                  </text>
+                );
+              })}
             </svg>
             <div className="donut-mid" aria-hidden="true">
               <span>{shown ? shown.label : "Total"}</span>
