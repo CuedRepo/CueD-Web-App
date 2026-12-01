@@ -86,15 +86,15 @@ export function StudioFinder({ studios }: { studios: FinderStudio[] }) {
           </div>
           <div className="stats" aria-live="polite">
             <div><b>{list.length}</b>studio{list.length === 1 ? "" : "s"}{q ? " found" : ""}</div>
-            <div><b>{list.reduce((n, s) => n + s.upcoming, 0)}</b>upcoming workshops</div>
+            <div><b>{list.reduce((n, s) => n + s.upcoming, 0)}</b>workshops</div>
           </div>
         </div>
       </section>
       <main className="wrap">
         <section className="sect" id="all-studios" aria-labelledby="all-h">
-          <div className="sechead"><h2 id="all-h">All studios</h2><span>A to Z</span></div>
+          <div className="sechead"><h2 id="all-h">All studios</h2></div>
           {list.length === 0
-            ? <div className="empty">No studio matches &ldquo;{q}&rdquo;. Try an area like Koramangala or Indiranagar.</div>
+            ? <div className="empty">No studio matches &ldquo;{q}&rdquo;.</div>
             : <div className="sgrid">{list.map((s) => <StudioCard key={s.slug} s={s} />)}</div>}
         </section>
         {list.some((s) => s.lat != null) && (
@@ -103,12 +103,12 @@ export function StudioFinder({ studios }: { studios: FinderStudio[] }) {
           </section>
         )}
         <section className="sect" id="near-you" ref={nearRef} aria-labelledby="near-h">
-          <div className="sechead"><h2 id="near-h">Studios near you</h2>{near.state === "on" && <span>nearest first</span>}</div>
+          <div className="sechead"><h2 id="near-h">Near you</h2></div>
           {near.state !== "on" && (
             <div className="panel nearbox">
-              <p className="fine">See which studios are closest. Your location stays on your phone: we only use it to work out distances here.</p>
+              <p className="fine">Your location stays on your device.</p>
               <button type="button" className="btn" onClick={findMe} disabled={near.state === "asking"}>{near.state === "asking" ? "Finding you…" : "Show studios near me"}</button>
-              {near.state === "off" && <p className="err" role="alert">Location is off. Turn it on to see studios near you.</p>}
+              {near.state === "off" && <p className="err" role="alert">Location is off.</p>}
             </div>
           )}
           {near.state === "on" && (close.length

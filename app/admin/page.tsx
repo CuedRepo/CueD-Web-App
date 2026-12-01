@@ -210,7 +210,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </section>
             </div>
 
-            <div className="sechead" style={{ marginTop: 28 }}><h2>Studios</h2><span>each studio sees only its own data</span></div>
+            <div className="sechead" style={{ marginTop: 28 }}><h2>Studios</h2></div>
             <div className="tablewrap" style={{ marginTop: 0 }}>
               <table>
                 <thead><tr><th>Studio</th><th>Live</th><th>Bookings</th><th>Revenue</th><th>Your {o.fee_percent}%</th><th>Avg fill</th><th>Interested</th><th>Payouts</th><th>Login</th></tr></thead>
@@ -234,7 +234,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         )}
 
-        <div className="sechead" style={{ marginTop: 28 }} id="studios"><h2>Studio setup</h2><span>details, map pin, booking email, payouts and login</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="studios"><h2>Studio setup</h2></div>
         {sp.studio && <p className={["saved", "added"].includes(sp.studio) ? "ok" : "err"} role="status">{STUDIO_MSG[sp.studio] ?? STUDIO_MSG.failed}</p>}
         {sp.teacher && <p className={sp.teacher === "err" || sp.teacher === "name" ? "err" : "ok"} role="status">{{ saved: "Teacher saved.", removed: "Teacher removed.", moved: "Order updated.", name: "Add the teacher's name." }[sp.teacher] ?? "Couldn't save that teacher. Try again."}</p>}
         {sp.login && <p className="ok" role="status">Login ready. Username: <b>{sp.login}</b> · Password: <b>{sp.login}</b>. Ask the studio to change it under My studio → Account &amp; security.</p>}
@@ -311,7 +311,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="coupons"><h2>Coupons</h2><span>every studio&apos;s codes · studios fund their own</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="coupons"><h2>Coupons</h2></div>
         {sp.coupon && <p className="ok" role="status">{sp.coupon === "added" ? "Code created." : sp.coupon === "paused" ? "Code paused." : "Code is live again."}</p>}
         {sp.coupon_err && <p className="err" role="alert">{sp.coupon_err}</p>}
         <div className="tablewrap" style={{ marginTop: 0 }}>
@@ -361,7 +361,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </form>
         </details>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span>edit, hide or show any workshop · <Link href="/submit">+ New workshop</Link></span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span><Link href="/submit">+ New workshop</Link></span></div>
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}
         {sp.listing === "added" && <p className="ok" role="status">Workshop published. It&apos;s live on the site.</p>}
         {sp.listing === "saved" && <p className="ok" role="status">Workshop updated.</p>}

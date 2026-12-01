@@ -70,10 +70,10 @@ C-04 Full workshop shows Full instead of Book
     ${card}=    Set Variable    article.card:has(.book[aria-disabled="true"]:text-is("Full")) >> nth=0
     Get Text    ${card} >> .book    ==    Full
     Get Element Count    ${card} >> button.book    ==    0
-    Get Text    ${card} >> .fillrow span >> nth=1    ==    Full
+    Get Text    ${card} >> .fillrow span >> nth=1    ==    full
     Get Attribute    ${card} >> .bar i    style    contains    100%
     # Round 3: a full workshop says the studio may still let people in, with a contact link
-    Get Text    ${card} >> .fullnote    contains    On-spot entry may be available.
+    Get Text    ${card} >> .fullnote    contains    Walk-ins?
     ${href}=    Get Attribute    ${card} >> .fullnote a    href
     Should Match Regexp    ${href}    ^(https://wa\\.me/[0-9]{10,15}\\?text=|tel:\\+?[0-9]{8,15}$|/studios/[a-z0-9-]+$)
 
@@ -94,7 +94,7 @@ C-06 Every card has a 4:3 poster, uploaded or drawn
     ${heights}=    Evaluate JavaScript    ${None}    () => new Set([...document.querySelectorAll(".cards")].slice(0, 1).flatMap((c) => [...c.querySelectorAll(".card .poster")].map((p) => Math.round(p.getBoundingClientRect().height)))).size
     Should Be Equal As Integers    ${heights}    1    Posters in one row of cards should all be the same height
 
-C-07 Default poster shows the artist's initials, the song and the cueD mark
+C-07 Default poster shows the artist's initials and the song (once, on the poster)
     [Tags]    poster
     Open Guest Page    /
     ${n}=    Get Element Count    article.card .poster.drawn
@@ -102,9 +102,9 @@ C-07 Default poster shows the artist's initials, the song and the cueD mark
     ${card}=    Set Variable    article.card:has(.poster.drawn) >> nth=0
     ${init}=    Get Text    ${card} >> .pinit
     Should Match Regexp    ${init}    ^[A-Z0-9]{1,2}$
-    Get Text    ${card} >> .pmark    ==    cueD
-    ${song}=    Get Element Count    ${card} >> .song
-    IF    ${song} > 0    Get Element Count    ${card} >> .psong    ==    1
+    Get Element Count    ${card} >> .pmark    ==    0
+    # The song is shown big on a drawn poster, so the card body does not repeat it.
+    Get Element Count    ${card} >> .song    ==    0
 
 C-08 Uploaded poster opens full size
     [Tags]    poster
@@ -217,9 +217,9 @@ C-16 A class that has started but not ended can still be booked
     [Documentation]    Bookings stay open until the class ends. The sample listings always include one on now.
     [Tags]    status
     Open Guest Page    /
-    ${n}=    Get Element Count    article.card:has(button.book:text-is("Book · on now"))
+    ${n}=    Get Element Count    article.card:has(button.book:text-is("Join now"))
     Skip If    ${n} == 0    No class is on right now.
-    ${card}=    Set Variable    article.card:has(button.book:text-is("Book · on now")) >> nth=0
+    ${card}=    Set Variable    article.card:has(button.book:text-is("Join now")) >> nth=0
     Get Element States    ${card} >> button.book    contains    enabled
     Click    ${card} >> button.book
     Wait For Elements State    dialog.sheet    visible
@@ -229,9 +229,9 @@ C-16 A class that has started but not ended can still be booked
 C-17 A class that has ended says so until midnight
     [Tags]    status
     Open Guest Page    /
-    ${n}=    Get Element Count    article.card:has(.book:text-is("Class is over"))
+    ${n}=    Get Element Count    article.card:has(.book:text-is("Ended"))
     Skip If    ${n} == 0    No class has ended today.
-    ${card}=    Set Variable    article.card:has(.book:text-is("Class is over")) >> nth=0
+    ${card}=    Set Variable    article.card:has(.book:text-is("Ended")) >> nth=0
     Get Attribute    ${card} >> .book    aria-disabled    ==    true
     Get Element Count    ${card} >> button.book    ==    0
     Get Element Count    ${card} >> .fullnote    ==    0

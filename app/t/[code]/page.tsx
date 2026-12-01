@@ -7,7 +7,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { directions } from "@/lib/maps";
 import { gradient } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
-import { CHECK_IN_OPENS_HOURS, SAMPLE_TICKET_CODE, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { SAMPLE_TICKET_CODE, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ticket · cueD", robots: { index: false, follow: false } };
@@ -67,8 +67,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             {(t ? t.workshop.song : "Sample song") && <p>♪ {t ? t.workshop.song : "Sample song"}</p>}
           </div>
           <div className="ticket-body">
-            {!t && <p className="testnote">Sample ticket: it isn&apos;t valid at any studio.</p>}
-            {t && !confirmed && <p className="err" role="alert">This booking isn&apos;t confirmed yet, so this ticket can&apos;t be used.</p>}
+            {!t && <p className="testnote">Sample ticket.</p>}
+            {t && !confirmed && <p className="err" role="alert">Not confirmed yet.</p>}
             {t?.checked_in_at && <p className="ok" role="status">{first} checked in at {istTime(t.checked_in_at)}</p>}
             {msg && !(sp.ci === "ok" && t?.checked_in_at) && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{msg}</p>}
             <Image className="ticket-qr" src={`/t/${code}/qr.png`} alt={`QR code for ticket ${code}`} width={240} height={240} unoptimized priority />
@@ -79,10 +79,10 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               {t && <div><dt>Workshop</dt><dd>{t.workshop.title}</dd></div>}
             </dl>
             {t && <a className="btn ghost" href={directions({ ...t.studio })} target="_blank" rel="noopener noreferrer">Directions ↗</a>}
-            <p className="fine">Show this QR at the door. Studio staff scan it with their phone camera.</p>
+            <p className="fine">Show this at the door.</p>
 
             {staff && confirmed && !t?.checked_in_at && !checkInOpen(t!.workshop.starts_at) && (
-              <p className="fine">Check-in opens {istWhen(checkInOpensAt(t!.workshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</p>
+              <p className="fine">Check-in opens {istWhen(checkInOpensAt(t!.workshop.starts_at))}.</p>
             )}
             {staff && confirmed && (t?.checked_in_at || checkInOpen(t!.workshop.starts_at)) && (
               <form action={checkIn} className="ticket-staff">
@@ -92,8 +92,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
                   : <PendingButton className="btn big" pendingText="Checking in…">Check in {first}</PendingButton>}
               </form>
             )}
-            {t && !staff && profile?.role === "studio" && <p className="fine">You&apos;re signed in as another studio, so you can&apos;t check this ticket in.</p>}
-            {t && !profile && <p className="fine">Studio staff: <Link href={`/login?as=studio&next=${encodeURIComponent(`/t/${code}`)}`}>sign in as your studio</Link> to check this dancer in.</p>}
+            {t && !staff && profile?.role === "studio" && <p className="fine">This ticket is for another studio.</p>}
+            {t && !profile && <p className="fine">Studio staff: <Link href={`/login?as=studio&next=${encodeURIComponent(`/t/${code}`)}`}>sign in</Link> to check in.</p>}
           </div>
         </article>
       </main>

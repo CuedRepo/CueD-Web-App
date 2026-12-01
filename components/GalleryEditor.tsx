@@ -109,7 +109,7 @@ export function GalleryEditor({ studioId, photos, admin = false }: { studioId: s
       )}
       {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.text}</p>}
       {count === 0 ? (
-        <p className="fine">No photos yet. Add a few so dancers know what to expect.</p>
+        <p className="fine">No photos yet.</p>
       ) : (
         <ul className="galgrid edit">
           {photos.map((p, i) => (

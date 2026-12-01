@@ -713,9 +713,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
    ─────────────────────────────────────────────────────────────────────────────────────────────── */
 ::selection { background: var(--accent-fill); color: #fff; }
 body { font-size: 15px; letter-spacing: -.003em; -webkit-font-smoothing: antialiased; }
-/* Film grain over the whole page, very faint. */
-body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; background-image: var(--grain); background-size: 180px; opacity: .07; mix-blend-mode: overlay; }
-:root[data-theme="light"] body::after { opacity: .12; mix-blend-mode: multiply; }
+/* Film grain over the whole page, very faint. No blend mode: a full-screen blended layer is re-composited on every
+   scroll frame, which is slow on phones (and froze screenshot capture). */
+body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; background-image: var(--grain); background-size: 180px; opacity: .035; }
+:root[data-theme="light"] body::after { opacity: .05; }
 
 /* Type: one family (Helvetica Neue) everywhere, no italics. Hierarchy comes from size, weight, tracking and case:
    display (huge, bold, tight) → section (large, bold) → title (bold) → body (regular) → label (small caps-spaced). */
@@ -750,12 +751,12 @@ body { font-variant-numeric: tabular-nums; }
 .where, .fillrow, td .sub, .fine { letter-spacing: 0; }
 /* Labels: small, medium weight, uppercase and spaced out. Brackets kept from the reference look. */
 .sechead span, .weekhead .range, .studiorow-label, th, .stylelbl, .ticket-for, .stats, .chart-head > span:first-child,
-.weekhead::before, .footrow, .footbase, .fillrow, .tag, .pill {
+.footbase, .tag, .pill {
   font-family: var(--f-body); font-style: normal; text-transform: uppercase; letter-spacing: .08em; font-weight: 500;
 }
-.sechead span, .weekhead .range, .studiorow-label, .stats, .footrow, .footbase { font-size: 11px; }
-.fillrow { font-size: 10.5px; }
-.weekhead::before { font-size: 11px; color: var(--muted); }
+.sechead span, .weekhead .range, .studiorow-label, .stats, .footbase { font-size: 11px; }
+/* Fill line stays lowercase ("18/30 filled", "3 left"). */
+.fillrow { font-family: var(--f-body); font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; }
 .studiorow-label::before, .stylelbl::before { content: "["; }
 .studiorow-label::after, .stylelbl::after { content: "]"; }
 .stats { gap: 30px; }
@@ -776,11 +777,9 @@ body { font-variant-numeric: tabular-nums; }
 .wordmark { font-weight: 700; letter-spacing: -.04em; }
 .wordmark b { font-weight: 700; }
 
-/* Week bands are numbered /01, /02 … with a thin rule above, like an index. */
-#results { counter-reset: wk; }
-.week { counter-increment: wk; border-top: 1px solid var(--line); padding-top: 18px; }
+/* Week bands: a thin rule above each. */
+.week { border-top: 1px solid var(--line); padding-top: 18px; }
 .weekhead { align-items: flex-end; }
-.weekhead::before { content: "/" counter(wk, decimal-leading-zero); flex-basis: 100%; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
 .sect { border-top: 1px solid var(--line); padding-top: 18px; }
 
 /* Surfaces: tighter corners, hairline borders. */

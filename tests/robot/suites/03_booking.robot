@@ -19,7 +19,7 @@ B-01 Sample listing booking
     Check Checkbox    dialog.sheet input[name="accept_policy"]
     Click    dialog.sheet button[type="submit"]
     Get Text    dialog.sheet .done h3    contains    You're in
-    Get Text    dialog.sheet .done p    ==    Sample listing: nothing was booked or charged.
+    Get Text    dialog.sheet .done p    ==    Sample: nothing was booked.
     Get Text    dialog.sheet .miniticket .mono-code    ==    SAMPLE2345
     Get Text    dialog.sheet .miniticket small    contains    Sample ticket
     Click    dialog.sheet .done button:has-text("Done")
@@ -101,7 +101,7 @@ B-05 Signed-in details fill in
     [Teardown]    Keep Session Fresh    ${ME_STATE}
     Open Signed In Page    ${ME_STATE}    /
     Open Booking Sheet On Sample
-    Get Text    dialog.sheet .fine    contains    Booking as you.
+    Get Element Count    dialog.sheet .fine a[href^="/login"]    ==    0
     Get Property    dialog.sheet input[name="email"]    value    !=    ${EMPTY}
     ${name}=    Get Property    dialog.sheet input[name="name"]    value
     Log    Name filled in: ${name}

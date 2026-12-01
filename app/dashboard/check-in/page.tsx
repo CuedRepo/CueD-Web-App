@@ -5,7 +5,7 @@ import { defaultWorkshop, pickerOrder, requireStudioAction, requireStudioPage } 
 import { fmtDay, istDay } from "@/lib/format";
 import { PendingButton } from "@/components/PendingButton";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
-import { CHECK_IN_OPENS_HOURS, checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
 import { ScanCheckIn } from "@/components/ScanCheckIn";
@@ -52,11 +52,11 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
             initial={ciWorkshop ? { checked_in: checkedIn, total: attendees.length } : null}
             autoOpen={sp.scan === "1"}
           />
-          <p className="fine">Scan each dancer&apos;s ticket QR: they&apos;re checked in straight away, then it&apos;s ready for the next person.</p>
+          <p className="fine">Scan a ticket to check the dancer in.</p>
         </div>
       )}
       {workshops.length === 0 ? (
-        <p className="fine">Publish a workshop and its bookings show up here on the day.</p>
+        <p className="fine">No workshops yet.</p>
       ) : (
         <div className="panel" style={{ display: "grid", gap: 12 }}>
           <form method="get" className="checkin-search">
@@ -70,8 +70,8 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
             {ciId && <a className="btn ghost" href={`/api/v1/studio/workshops/${ciId}/attendees?format=csv`} download>Download list (CSV)</a>}
           </form>
           {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}
-          <p className="fine">No Scan button handy? Your phone&apos;s own camera opens the dancer&apos;s ticket, where you can tap Check in.
-            {!ciOpen && ciWorkshop && <> Check-in for this workshop opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</>}</p>
+          <p className="fine">Any phone camera can open a ticket too.
+            {!ciOpen && ciWorkshop && <> Check-in opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}.</>}</p>
           <div className="tablewrap" style={{ marginTop: 0 }}>
             <table>
               <thead><tr><th>Dancer</th><th>Ticket</th><th>Status</th><th></th></tr></thead>

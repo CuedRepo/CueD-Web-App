@@ -127,21 +127,21 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           <div className="row w4"><button className="btn" type="submit">Save details</button>{studio && <Link className="btn ghost" href={`/studios/${studio.slug}`}>See my page</Link>}</div>
         </form>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="photos"><h2>Photos</h2><span>Show dancers your space: floor, mirrors, sound, changing rooms. Up to 12 photos.</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="photos"><h2>Photos</h2><span>Up to 12</span></div>
         <GalleryEditor studioId={profile.studio_id} photos={photos} />
 
-        <div className="sechead" style={{ marginTop: 28 }} id="teachers"><h2>Teachers</h2><span>shown on your page · names, Instagram, photos</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="teachers"><h2>Teachers</h2></div>
         <TeachersEditor studioId={profile.studio_id} teachers={teachers} back="/studio" />
 
         <div className="sechead" style={{ marginTop: 28 }} id="policy"><h2>Refund policy</h2>
           {sp.policy === "err" && <span className="err" role="alert">Couldn&apos;t save the policy. Try again.</span>}</div>
         <form action={savePolicy} className="panel grid" style={{ marginTop: 0 }}>
           <PolicyEditor idPrefix="policy" preset={studio?.refund_policy_preset} text={studio?.refund_policy} />
-          <p className="fine w4">Refunds are handled by you and cueD outside the app for now. Bookings keep the policy the dancer agreed to, even if you change it later.</p>
+          <p className="fine w4">Changes apply to new bookings only.</p>
           <div className="row w4"><button className="btn" type="submit">Save policy</button></div>
         </form>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="account"><h2>Account &amp; security</h2><span>signed in as {name}</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="account"><h2>Account &amp; security</h2></div>
         <div className="mapwrap" style={{ marginTop: 0 }}>
           <form action={changePassword} className="panel sheet-form">
             <h2 className="formhead">Change password</h2>
@@ -154,7 +154,7 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           </form>
           <div className="panel sheet-form">
             <h2 className="formhead">Login</h2>
-            <p className="fine">Username: <b>{name}</b>. Only this studio&apos;s data is visible to this login. Forgot the password? Use &quot;Forgot password&quot; on the sign-in page and a reset link goes to {user.email}.</p>
+            <p className="fine">Username: <b>{name}</b>. Password resets go to {user.email}.</p>
             <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
             <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
           </div>

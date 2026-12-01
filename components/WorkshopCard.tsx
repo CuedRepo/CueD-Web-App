@@ -38,7 +38,7 @@ export function FillBar({ filled, capacity }: { filled: number; capacity: number
     <div className="fill">
       <div className="fillrow">
         <span>{filled}/{capacity} filled</span>
-        <span className={tone}>{left === 0 ? "Full" : left <= 5 ? `${left} left` : `${pct}%`}</span>
+        {left <= 5 && <span className={tone}>{left === 0 ? "full" : `${left} left`}</span>}
       </div>
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={filled} aria-label="Spots filled">
         <i className={tone} style={{ width: `${pct}%` }} />
@@ -127,7 +127,7 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
 function FullNote({ w }: { w: Workshop }) {
   const c = fullContact(w.studio, w.choreographer_name);
   return (
-    <p className="fullnote">On-spot entry may be available. <a href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Contact the studio</a></p>
+    <p className="fullnote">Walk-ins? <a href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Ask the studio</a></p>
   );
 }
 
@@ -171,7 +171,6 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
           {w.trending && <span className="tag hot">Trending</span>}
           {w.is_sample && <span className="tag">Sample</span>}
         </span>
-        {!src && <span className="pmark" aria-hidden="true">cue<b>D</b></span>}
       </div>
       <div className="date">
         <b>{d.date}</b>
@@ -267,10 +266,11 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       {showVideo && video ? (
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch choreo</span></button> : null} />
+        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
       )}
       <div className="cbody">
-        {w.song && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
+        {/* A drawn poster already shows the song in large type; only uploaded posters need it here. */}
+        {w.song && w.poster_url && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
         <p className="artist">{w.choreographer_name}</p>
         {w.artist_instagram && <a className="handle" href={instagramProfileUrl(w.artist_instagram)} target="_blank" rel="noopener noreferrer">@{w.artist_instagram}</a>}
         <div className="where">
@@ -283,13 +283,13 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
             <>
               <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
               {state === "over" || state === "removed" ? (
-                <span className="book over" aria-disabled="true">Class is over</span>
+                <span className="book over" aria-disabled="true">Ended</span>
               ) : state === "full" ? (
                 <span className="book" aria-disabled="true">Full</span>
               ) : w.booking_open === false ? (
                 <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (
-                <button type="button" className="book" onClick={() => setBooking(true)}>{state === "on_now" ? "Book · on now" : "Book"}</button>
+                <button type="button" className="book" onClick={() => setBooking(true)}>{state === "on_now" ? "Join now" : "Book"}</button>
               )}
             </>
           )}

@@ -31,11 +31,11 @@ export const checkInOpensAt = (startsAt: string) => new Date(Date.parse(startsAt
 export const checkInOpen = (startsAt: string, now: number = Date.now()) => now >= Date.parse(checkInOpensAt(startsAt));
 export type CheckInResult = { status: CheckInStatus; booking_id: string | null; name: string | null; workshop_id: string | null; checked_in_at: string | null };
 
-/** "7:02 pm" in Bengaluru time. */
+/** "7:02 PM" in Bengaluru time. */
 export const istTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+  new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
 
-/** "Sat, 5 Dec · 12:00 pm" in Bengaluru time. */
+/** "Sat, 5 Dec · 12:00 PM" in Bengaluru time. */
 export const istWhen = (iso: string) =>
   `${new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" })} · ${istTime(iso)}`;
 

@@ -101,7 +101,7 @@ export default async function WorkshopsTab({ searchParams }: { searchParams: Pro
 
       <section className="panel splitset" id="split" aria-labelledby="split-h">
         <h2 id="split-h" className="formhead">Earnings split</h2>
-        <p className="fine">How each workshop&apos;s takings are shared between the artist (or influencer) and your studio. This is your default; a workshop can have its own split in its Edit form. Only you and the cueD team see it.</p>
+        <p className="fine">Your default artist/studio split. Each workshop can override it. Private to you.</p>
         {sp.split && <p className="ok" role="status">Default split saved.</p>}
         {sp.split_err && <p className="err" role="alert">{sp.split_err}</p>}
         {!splits.ready && <p className="err">The earnings split needs migration 0020 before it can be saved.</p>}

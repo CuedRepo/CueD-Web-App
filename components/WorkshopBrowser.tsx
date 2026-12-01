@@ -110,7 +110,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   const shown = filtersOn ? list : workshops;
   const artists = [...new Set(shown.map((w) => w.choreographer_name))];
   const studioCount = new Set(shown.map((w) => w.studio.slug)).size;
-  const weekendCount = shown.filter((w) => inThisWeekend(istDay(w.starts_at))).length;
 
   return (
     <>
@@ -131,22 +130,18 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
             <div><b>{shown.length}</b>workshop{shown.length === 1 ? "" : "s"}{filtersOn ? " found" : ""}</div>
             <div><b>{artists.length}</b>artist{artists.length === 1 ? "" : "s"}</div>
             {!lockStudio && <div><b>{filtersOn ? studioCount : studios.length}</b>studio{(filtersOn ? studioCount : studios.length) === 1 ? "" : "s"}</div>}
-            <div><b>{weekendCount}</b>this weekend</div>
           </div>
           {!lockStudio && studios.length > 0 && (
             <nav className="studiorow" aria-label="Studios">
               <span className="studiorow-label">Studios</span>
               <div className="studiorow-list">
-                {studios.map((s) => {
-                  const n = workshops.filter((w) => w.studio.slug === s.slug).length;
-                  return (
-                    <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
-                      <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
-                      <span><b>{s.name}</b><small>{s.area ? `${s.area} · ` : ""}{s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)} · ` : ""}{n} upcoming</small></span>
-                    </a>
-                  );
-                })}
-                <Link className="studiochip all" href="/studios">Map of all studios →</Link>
+                {studios.map((s) => (
+                  <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
+                    <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
+                    <span><b>{s.name}</b><small>{[s.area, s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)}` : null].filter(Boolean).join(" · ")}</small></span>
+                  </a>
+                ))}
+                <Link className="studiochip all" href="/studios">All studios →</Link>
               </div>
             </nav>
           )}
@@ -157,7 +152,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         {top}
         {!filtersOn && trending.length > 0 && (
           <section className="sect" aria-label="Trending">
-            <div className="sechead"><h2>Trending now</h2><span>hot this week</span></div>
+            <div className="sechead"><h2>Trending now</h2></div>
             <div className="trend">
               {trending.map((w, i) => {
                 const hearts = liveCounts[w.id] ?? w.interested;
@@ -167,7 +162,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                   onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
                   <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
-                  <span><b>{w.choreographer_name}</b><small>{w.song ? `♪ ${w.song} · ` : ""}{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
+                  <span><b>{w.choreographer_name}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
                 </button>
                 );
               })}
@@ -186,18 +181,14 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         {list.length === 0 && <div className="empty">Nothing matches yet. Try another song, artist or studio.</div>}
         {[...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
-          const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : `Week of ${fmtShort(wk)}`;
-          const names = [...new Set(ws.map((w) => w.choreographer_name))];
+          const range = `${fmtShort(wk)} – ${fmtShort(addDays(wk, 6))}`;
+          // Later weeks are titled by their dates, so the range isn't repeated beside them.
+          const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : range;
           return (
             <section className="week" key={wk}>
               <div className="weekhead">
                 <h2>{label}</h2>
-                <span className="range">{fmtShort(wk)} – {fmtShort(addDays(wk, 6))} · {ws.length} workshop{ws.length === 1 ? "" : "s"}</span>
-                <span className="faces" aria-label={`Artists: ${names.join(", ")}`}>
-                  {names.slice(0, 6).map((n) => (
-                    <span key={n} className="face" title={n} style={{ background: gradient(n) }}>{initials(n)}</span>
-                  ))}
-                </span>
+                {diff <= 1 && <span className="range">{range}</span>}
               </div>
               <div className="cards">{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
             </section>

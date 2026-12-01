@@ -165,7 +165,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         {step === "form" && !meLoaded && <p className="fine center">One moment…</p>}
         {step === "form" && meLoaded && me?.role === "studio" && (
           <div className="sheet-form">
-            <p>Studio accounts can&apos;t book workshops. To book a class, sign out and use a dancer account.</p>
+            <p>Studio accounts can&apos;t book. Use a dancer account.</p>
             <div><button type="button" className="btn ghost" onClick={() => dialog.current?.close()}>Close</button></div>
           </div>
         )}
@@ -205,8 +205,8 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
               <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
             </label>
             <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
-            <p className="fine">{price > 0 ? "UPI, cards and netbanking. " : ""}Your details go only to {w.studio.name}.{" "}
-              {me ? "Booking as you." : <>Booking as a guest · <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>sign in</a> to save it to your profile.</>}
+            <p className="fine">{price > 0 ? "UPI, cards, netbanking. " : ""}
+              {me ? null : <><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>Sign in</a> to save it to your profile.</>}
             </p>
           </form>
         )}
@@ -214,7 +214,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
         {step === "test-pay" && (
           <div className="sheet-form">
             <h3 className="formhead">Confirm your spot</h3>
-            <p className="testnote">Online payment isn&apos;t switched on for this studio yet, so nothing is charged now. The studio will tell you how to pay.</p>
+            <p className="testnote">Nothing is charged now. Pay at the studio.</p>
             <button className="btn big" type="button" onClick={() => confirm()}>Confirm booking</button>
           </div>
         )}
@@ -222,14 +222,14 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
           <div className="done">
             <div className="tick" aria-hidden="true">✓</div>
             <h3>You&apos;re in{name ? `, ${name.split(" ")[0]}` : ""}!</h3>
-            <p>{booking?.mode === "preview" ? "Sample listing: nothing was booked or charged." : `${w.studio.name} has your booking. See you on the floor.`}</p>
+            <p>{booking?.mode === "preview" ? "Sample: nothing was booked." : "See you on the floor."}</p>
             {(ticket || booking?.mode === "preview") && (() => {
               const code = ticket ?? SAMPLE_TICKET_CODE;
               return (
                 <a className="miniticket" href={`/t/${code}`} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element -- small QR served by our own route */}
                   <img src={`/t/${code}/qr.png`} alt={`QR code for ticket ${code}`} width={132} height={132} />
-                  <span><b className="mono-code">{code}</b><small>{ticket ? "Your ticket · also in your email. Show it at the door." : "Sample ticket: not valid at any studio."}</small><u>View ticket ↗</u></span>
+                  <span><b className="mono-code">{code}</b><small>{ticket ? "Also sent to your email." : "Sample ticket."}</small><u>View ticket ↗</u></span>
                 </a>
               );
             })()}

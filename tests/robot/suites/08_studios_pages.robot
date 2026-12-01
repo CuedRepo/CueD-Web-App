@@ -144,7 +144,7 @@ P-11 Near you never asks on load, and explains when location is off
     # Location refused: stubbed in the page so no real permission prompt appears.
     Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok, err) => err({ code: 1 }) } })
     Click    #near-you button:has-text("Show studios near me")
-    Get Text    #near-you .err    ==    Location is off. Turn it on to see studios near you.
+    Get Text    #near-you .err    ==    Location is off.
     # Location allowed: Koramangala.
     Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 12.9352, longitude: 77.6245 } }) } })
     Click    #near-you button:has-text("Show studios near me")

@@ -199,7 +199,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1><p className="meta-line">Dancers and studios sign in here.</p></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1></div></section>
       <main className="wrap">
         <div className="panel narrow">
           {as === "admin" ? <h1>Site admin</h1> : (
@@ -211,12 +211,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {!supabaseConfigured && <p className="err">{ERR.config}</p>}
           {err && <p className="err" role="alert">{err}</p>}
 
-          {as === "dancer" && <><p>Optional. Booking a workshop never needs an account.</p>{otp}</>}
+          {as === "dancer" && <><p>Optional. You can book without one.</p>{otp}</>}
 
           {as === "admin" && (
             <>
-              <p>For the cueD team. Sign in with your admin email and password.</p>
-              {sp.reset && <p className="ok">If that email has admin access, a link to set your password is on its way.</p>}
+              <p>cueD team only.</p>
+              {sp.reset && <p className="ok">If that email has access, a link is on its way.</p>}
               <form action={adminSignIn} className="sheet-form">
                 <label className="field">Admin email<input name="email" type="email" autoComplete="username" required /></label>
                 <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -226,7 +226,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 <summary className="fine" style={{ cursor: "pointer" }}>First time, or forgot password?</summary>
                 <form action={adminForgot} className="sheet-form" style={{ marginTop: 10 }}>
                   <label className="field">Admin email<input name="email" type="email" required /></label>
-                  <button className="btn ghost" type="submit">Email me a link to set my password</button>
+                  <button className="btn ghost" type="submit">Email me a link</button>
                 </form>
               </details>
             </>
@@ -234,8 +234,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           {as === "studio" && (
             <>
-              <p>Each studio has its own login and sees only its own workshops, registrations and payouts.</p>
-              {sp.reset && <p className="ok">If that studio exists, a reset link is on its way to the studio&apos;s email.</p>}
+                            {sp.reset && <p className="ok">If that studio exists, a reset link is on its way.</p>}
               <form action={studioSignIn} className="sheet-form">
                 <input type="hidden" name="next" value={sp.next ?? ""} />
                 <label className="field">Username (studio name)<input name="username" autoComplete="username" required /></label>
@@ -249,11 +248,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                   <button className="btn ghost" type="submit">Email me a reset link</button>
                 </form>
               </details>
-              <p className="fine">New studio? Ask the cueD team to set up your login.</p>
+              <p className="fine">New studio? Ask the cueD team.</p>
             </>
           )}
           <p className="fine" style={{ textAlign: "center", borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-            {as === "admin" ? <Link href="/login">Back to dancer and studio sign-in</Link> : <Link href="/login?as=admin">Site admin sign-in</Link>}
+            {as === "admin" ? <Link href="/login">Back to sign-in</Link> : <Link href="/login?as=admin">Admin</Link>}
           </p>
         </div>
       </main>

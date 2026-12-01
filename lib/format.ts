@@ -15,11 +15,13 @@ export const dayParts = (iso: string) => {
 
 const clock = (d: Date) => {
   const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d).split(":").map(Number);
-  return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}`;
+  return { time: `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""}`, half: h < 12 ? "AM" : "PM" };
 };
+/** "6–8 PM", or "11 PM–1 AM" when the class crosses noon or midnight. */
 export const fmtRange = (iso: string, minutes: number) => {
   const start = new Date(iso);
-  return `${clock(start)}–${clock(new Date(start.getTime() + minutes * 60_000))}`;
+  const a = clock(start), b = clock(new Date(start.getTime() + minutes * 60_000));
+  return a.half === b.half ? `${a.time}–${b.time} ${b.half}` : `${a.time} ${a.half}–${b.time} ${b.half}`;
 };
 
 /** Whole days from today (Bengaluru) to the given YYYY-MM-DD. */

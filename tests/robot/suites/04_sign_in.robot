@@ -14,7 +14,7 @@ A-00 Sign-in page shows every option
     Get Element States    [role="tab"]:has-text("Dancer")    contains    visible
     Get Element States    [role="tab"]:has-text("Studio")    contains    visible
     Get Element States    [role="tab"]:has-text("Email")    contains    visible
-    Get Element States    a:has-text("Site admin sign-in")    contains    visible
+    Get Element States    a[href="/login?as=admin"]    contains    visible
 
 A-03 Apple sign-in
     [Tags]    pending

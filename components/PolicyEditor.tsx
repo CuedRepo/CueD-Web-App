@@ -27,7 +27,7 @@ export function PolicyEditor({ idPrefix, preset, text }: { idPrefix: string; pre
         </label>
       )}
       <div className="w4">
-        <p className="fine" style={{ marginBottom: 6 }}>Dancers see this at checkout and must tick &quot;I agree&quot;:</p>
+        <p className="fine" style={{ marginBottom: 6 }}>Shown at checkout:</p>
         <div className="policy"><p>{preview}</p></div>
       </div>
     </>

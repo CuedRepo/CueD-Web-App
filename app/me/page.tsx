@@ -148,7 +148,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
           <label className="field">Phone<input id="phone" name="phone" type="tel" inputMode="tel" placeholder="10-digit mobile" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
           <label className="field">Age<input id="age" name="age" type="number" min="5" max="100" defaultValue={profile?.age ?? ""} /></label>
-          <div className="row w4"><button className="btn" type="submit">Save profile</button><span className="fine">Saved details fill in the booking form for you.</span></div>
+          <div className="row w4"><button className="btn" type="submit">Save profile</button></div>
         </form>
 
         <div className="sechead" style={{ marginTop: 28 }} id="security"><h2>Sign-in and security</h2>{sp.link === "failed" && <span className="err">Couldn&apos;t connect that account</span>}</div>
@@ -160,16 +160,16 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
                 <span>{label}{k === "email" && user.email ? <span className="sub">{user.email}</span> : k === "phone" && user.phone ? <span className="sub">+{user.phone}</span> : null}</span>
                 {providers.has(k) ? <span className="pill live">Connected</span>
                   : k === "google" || k === "apple" ? <form action={linkProvider}><input type="hidden" name="provider" value={k} /><button className="btn ghost" type="submit">Connect</button></form>
-                  : <span className="fine">Add on the sign-in page</span>}
+                  : <span className="fine">Via sign-in page</span>}
               </div>
             ))}
-            <p className="fine">Connect more than one so you can always get back in.</p>
+            
           </div>
           <div className="panel sheet-form">
             <h2 className="formhead">Account</h2>
             <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
             <form action={deleteAccount} className="sheet-form">
-              <p className="fine">Delete your account and profile. Your past bookings stay with the studios.</p>
+              <p className="fine">Past bookings stay with the studios.</p>
               {sp.del && <p className="err" role="alert">{DEL_ERR[sp.del] ?? DEL_ERR.failed}</p>}
               <label className="field">Type DELETE to confirm<input name="confirm" autoComplete="off" /></label>
               <div><button className="btn ghost" type="submit">Delete my account</button></div>

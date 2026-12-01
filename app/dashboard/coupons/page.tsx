@@ -69,7 +69,7 @@ export default async function CouponsTab({ searchParams }: { searchParams: Promi
   const istDate = (iso: string | null) => (iso ? fmtDay(istDay(iso)) : null);
   return (
     <>
-        <div className="sechead" style={{ marginTop: 20 }} id="coupons"><h2>Coupons</h2><span>you fund your own discounts</span></div>
+        <div className="sechead" style={{ marginTop: 20 }} id="coupons"><h2>Coupons</h2></div>
         {sp.coupon && <p className="ok" role="status">{COUPON_OK[sp.coupon] ?? "Saved."}</p>}
         {sp.coupon_err && <p className="err" role="alert">{sp.coupon_err}</p>}
         {coupons.length > 0 && (
