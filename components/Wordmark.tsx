@@ -20,13 +20,13 @@ export function Wordmark() {
       if (!deleting) {
         len++;
         setTail(rest.slice(0, len));
-        if (len === rest.length) { deleting = true; timer = setTimeout(tick, 1800); return; }
-        timer = setTimeout(tick, 90);
+        if (len === rest.length) { deleting = true; timer = setTimeout(tick, 1550); return; }
+        timer = setTimeout(tick, 95);
       } else {
         len--;
         setTail(rest.slice(0, len));
-        if (len === 0) { deleting = false; word = (word + 1) % WORDS.length; timer = setTimeout(tick, 450); return; }
-        timer = setTimeout(tick, 45);
+        if (len === 0) { deleting = false; word = (word + 1) % WORDS.length; timer = setTimeout(tick, 360); return; }
+        timer = setTimeout(tick, 65);
       }
     };
     timer = setTimeout(tick, 700);

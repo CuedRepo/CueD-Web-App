@@ -28,7 +28,8 @@ export async function notifyStudioOfBooking(bookingId: string) {
   if (!booking?.studio.notify_email) return;
   const when = new Date(booking.workshop.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
   const subject = `New booking: ${booking.name} for ${booking.workshop.choreographer_name} (${when})`;
-  const html = `<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
+  const html = `<p style="margin:0 0 20px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;letter-spacing:-1px;color:#0F0D0C">cue<span style="color:#C8160F">D</span></p>
+<p><b>${esc(booking.name)}</b> booked <b>${esc(booking.workshop.title)}</b> with ${esc(booking.workshop.choreographer_name)} on ${esc(when)}.</p>
 <p>${booking.age ? `Age: ${booking.age}<br>` : ""}Phone: ${esc(booking.phone)}<br>Email: ${esc(booking.email)}<br>${booking.status === "test"
     ? `Price: ₹${booking.amount_inr} (test booking, no money taken online)<br><b>Collect ₹${booking.amount_inr} from the dancer.</b><br>`
     : `Paid: ₹${booking.amount_inr}<br>`}Ticket: <b style="letter-spacing:1px">${esc(booking.ticket_code)}</b></p>
@@ -67,7 +68,8 @@ export async function notifyDancerOfBooking(bookingId: string) {
   const policy = b.policy_text ?? policyText(b.studio);
   const paid = b.status === "test" ? `Booked. Nothing was charged online; the studio will tell you how to pay ₹${b.amount_inr}.` :b.amount_inr > 0 ? `Paid ₹${b.amount_inr + (b.fee_inr ?? 0)}` : "Free workshop";
   const subject = `You're in: ${b.workshop.choreographer_name} at ${b.studio.name}, ${when}`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0B0A0A">
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">
+<p style="margin:0 0 20px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;letter-spacing:-1px;color:#0F0D0C">cue<span style="color:#C8160F">D</span></p>
 <h1 style="font-size:24px;margin:0 0 6px">You're in, ${esc(first)}!</h1>
 <p style="margin:0 0 18px;color:#6B645C">See you on the floor. Show this QR at the door.</p>
 <div style="border:1px solid #E3DCD1;border-radius:16px;padding:18px;text-align:center">

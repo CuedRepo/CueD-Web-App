@@ -62,8 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site">
           <div className="wrap">
             <div className="footrow"><span>[Bengaluru]</span><p>Every dance workshop in the city, week by week. Find your main character moment.</p></div>
-            <p className="footmark" aria-hidden="true">cueD</p>
-            <div className="footbase"><span>© {new Date().getFullYear()} cueD</span><span>Made for dancers, by dancers</span></div>
+            <p className="footmark" aria-hidden="true">cue<b>D</b></p>
+            <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><span>Made for dancers, by dancers</span></div>
           </div>
         </footer>
       </body>
