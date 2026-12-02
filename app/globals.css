@@ -1052,3 +1052,18 @@ a.freechip:hover, a.freechip:focus-visible { filter: brightness(1.08); outline: 
 .reqcard dt { color: var(--muted); }
 .reqcard dd { margin: 0; }
 .dashtabs .tabbadge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+
+/* Artist dashboard and studios browsing artists (part E). */
+.awrow { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.awrow:hover b { text-decoration: underline; }
+.awdetail { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-top: 8px; }
+.awposter { width: 160px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.attendees { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.attendees li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.artistgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.artistcard { display: grid; gap: 8px; }
+.artistcard .who { display: flex; align-items: center; gap: 10px; }
+.profilehead { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.profilehead .avatar { width: 72px; height: 72px; }
+.reel { position: relative; width: 100%; max-width: 420px; aspect-ratio: 9 / 16; max-height: 560px; border: 0; border-radius: 12px; background: #000; }
+.reel.wide { aspect-ratio: 16 / 9; max-width: 640px; max-height: none; }

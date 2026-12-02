@@ -25,6 +25,7 @@ import { initials } from "@/lib/styles";
 import { approveArtist, mergeArtists, rejectArtist, saveArtist, setArtistSuspended } from "./artist-actions";
 import { getApplicationsForAdmin } from "@/lib/artist-accounts";
 import { listRequestsForAdmin } from "@/lib/requests-server";
+import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
 
@@ -174,8 +175,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // Workshop requests (read-only), filtered by status and studio.
   const rqs = (["pending", "accepted", "declined", "withdrawn", "expired"] as const).includes(sp.rqs as RequestStatus) ? (sp.rqs as RequestStatus) : "";
   const rqStudio = /^[0-9a-f-]{36}$/i.test(sp.rqstudio ?? "") ? sp.rqstudio! : "";
-  const [allTeachers, allPhotos, allArtists, apps, requests] = await Promise.all([
-    getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin(), listRequestsForAdmin({ status: rqs, studioId: rqStudio }),
+  const [allTeachers, allPhotos, allArtists, apps, requests, phase1] = await Promise.all([
+    getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin(), listRequestsForAdmin({ status: rqs, studioId: rqStudio }), getArtistVenueCounts(),
   ]);
   // Artists: search (name, @handle or cueD ID) and a status filter; most workshops first when not searching.
   const aq = (sp.aq ?? "").trim();
@@ -226,6 +227,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="tiles">
               {([[o.totals.live_workshops, "live workshops"], [o.totals.bookings, "bookings"], [inr(o.totals.booked_value_inr), "booked value"], [inr(o.totals.platform_earnings_inr), `your earnings at ${o.fee_percent}%`], [inr(o.totals.convenience_fees_inr), "convenience fees (cover gateway charges)"], [o.totals.dancers, "dancers"], [o.totals.studios, "studios"]] as [string | number, string][]).map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
             </div>
+            {phase1 && (
+              <div className="tiles" style={{ marginTop: 10 }}>
+                {([[phase1.artists.approved, "artists on cueD"], [phase1.artists.pending_applications, "artist applications waiting"], [phase1.artists.listed, "listed artists (no login)"],
+                  [phase1.halls.active, `active halls (${phase1.halls.total} total)`], [phase1.requests.pending, "requests waiting"], [phase1.requests.accepted_this_month, "requests accepted this month"]] as [number, string][])
+                  .map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
+              </div>
+            )}
             {o.totals.test_bookings > 0 && (
               <p className="fine" style={{ marginTop: 10 }} id="test-bookings">
                 <b>Test bookings on live: {o.totals.test_bookings}</b> ({inr(o.totals.test_bookings_value_inr)} to collect at studios). No money was taken online, so they&apos;re left out of bookings, booked value and earnings above.

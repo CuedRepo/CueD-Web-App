@@ -12,6 +12,7 @@ const TABS: [string, string][] = [
   ["/dashboard/coupons", "Coupons"],
   ["/dashboard/halls", "Halls"],
   ["/dashboard/requests", "Requests"],
+  ["/dashboard/artists", "Artists"],
 ];
 
 /** The dashboard's tab bar (studio by default; `tabs` for the artist area). Each tab is its own page. */
@@ -21,7 +22,7 @@ export function DashTabs({ tabs = TABS, label = "Dashboard sections", badges = {
     <nav className="dashtabs" aria-label={label}>
       <div role="tablist">
         {tabs.map(([href, label]) => {
-          const on = path === href;
+          const on = path === href || (href === "/dashboard/artists" && path.startsWith("/dashboard/artists/"));
           const n = badges[href] ?? 0;
           return (
             <Link key={href} href={href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined}>

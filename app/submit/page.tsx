@@ -13,7 +13,7 @@ import { testBookingsAllowed } from "@/lib/bookings";
 import { MediaUpload } from "@/components/MediaUpload";
 import { VideoField } from "@/components/VideoField";
 import { ArtistPicker } from "@/components/ArtistPicker";
-import { artistDisplay, artistJson, getArtist, resolveWorkshopArtist } from "@/lib/artists";
+import { artistDisplay, artistJson, getArtist, getArtistByCode, resolveWorkshopArtist } from "@/lib/artists";
 import { listHalls } from "@/lib/halls";
 import { hallDbError, parseHallId } from "@/lib/hall-input";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
@@ -153,7 +153,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const v = (k: keyof Draft, stored: string | number | null | undefined) => draft?.[k] ?? (stored == null ? "" : String(stored));
   // The picked artist (after an error, the one picked before saving). Older workshops not linked yet start with
   // their artist's name in the search box.
-  const pickedId = v("choreographer_id", w?.choreographer_id ?? fromReq?.choreographer_id);
+  // "Create a workshop with them" (Artists tab): /submit?artist={cueD ID} starts with that artist picked.
+  const fromCode = !w && !fromReq && sp.artist ? await getArtistByCode(sp.artist, (await getSupabase()) as unknown as SupabaseClient) : null;
+  const pickedId = v("choreographer_id", w?.choreographer_id ?? fromReq?.choreographer_id ?? fromCode?.id);
   const picked = canSubmit && pickedId ? await getArtist(pickedId, (await getSupabase()) as unknown as SupabaseClient) : null;
   // Halls of the workshop's studio (active ones, plus the workshop's own hall if it was since hidden). The admin only
   // gets the list when editing, as a new workshop's studio isn't picked yet. One hall: preselected on a new workshop.

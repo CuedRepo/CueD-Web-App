@@ -55,6 +55,7 @@ function RequestCard({ r }: { r: StudioRequest }) {
       <div className="row">
         {wa && <a className="btn ghost sm" href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
         {r.contacts?.phone && <a className="btn ghost sm" href={`tel:${r.contacts.phone}`}>Call</a>}
+        {a?.code && <Link className="btn ghost sm" href={`/dashboard/artists/${a.code}`}>View profile</Link>}
         {a?.instagram && <a className="btn ghost sm" href={`https://www.instagram.com/${a.instagram}/`} target="_blank" rel="noopener noreferrer">Instagram</a>}
         {r.status === "accepted" && r.workshop_id && <Link className="btn ghost sm" href={`/submit?id=${r.workshop_id}`}>Open the workshop</Link>}
       </div>
