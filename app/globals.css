@@ -973,3 +973,28 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
     .footmark { animation: markin var(--ease) both; animation-timeline: view(); animation-range: entry 0% cover 55%; }
   }
 }
+
+/* Artist picker on the workshop form (part A): search the shared directory, pick one, or add a new artist. */
+.apick { display: grid; gap: 6px; position: relative; }
+.apick-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.apick-search input { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+.apick-list { list-style: none; margin: 4px 0 0; padding: 4px; position: absolute; left: 0; right: 0; z-index: 30; max-height: 320px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.28); }
+.apick-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; min-height: 44px; }
+.apick-list li.on, .apick-list li:hover { background: var(--chip); }
+.apick-list li.apick-none { cursor: default; color: var(--muted); font-size: 13px; background: none; }
+.apick-list li.apick-add { font-weight: 700; color: var(--accent); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.apick-av { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.apick-who { display: grid; min-width: 0; flex: 1; }
+.apick-who b, .apick-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apick-who small { color: var(--muted); font-size: 12.5px; }
+.apick-code { font-family: var(--f-mono); letter-spacing: .08em; font-weight: 700; color: var(--ink); }
+.apick-sel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.apick-new { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.apick-new p { margin: 0; }
+.apick-msg:empty { display: none; }
+@media (min-width: 640px) { .apick-new { grid-template-columns: 1fr 1fr; } .apick-new > p, .apick-new > .row, .apick-new > .apick-sel { grid-column: 1 / -1; } }
+
+/* Admin: artist directory. */
+.artistadmin td .apick-av { width: 32px; height: 32px; vertical-align: middle; margin-right: 8px; }
+.artistadmin .mergeform { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }

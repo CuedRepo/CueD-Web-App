@@ -12,7 +12,9 @@ const CORS = {
 };
 
 export const ok = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: CORS });
-export const fail = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message } }, { status, headers: CORS });
+/** `extra` adds fields next to `error`, e.g. the possible matches on a 409. */
+export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
+  NextResponse.json({ ...extra, error: { code, message } }, { status, headers: CORS });
 export const preflight = () => new NextResponse(null, { status: 204, headers: CORS });
 
 export async function readJson<T>(req: Request): Promise<Partial<T>> {
@@ -44,6 +46,18 @@ export async function requireStudio(req: Request): Promise<StudioCaller | NextRe
   const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
   if (profile?.role !== "studio" || !profile.studio_id) return fail(403, "not_a_studio", "This account isn't linked to a studio.");
   return { db, userId: user.id, studioId: profile.studio_id as string };
+}
+
+/** Who may search the artist directory: a studio login or the site admin (approved artists join in part C). */
+export async function requireDirectoryReader(req: Request): Promise<{ db: SupabaseClient; userId: string; role: "studio" | "admin"; studioId: string | null } | NextResponse> {
+  const db = await clientFor(req);
+  if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return fail(401, "unauthorized", "Sign in first.");
+  const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
+  if (profile?.role === "studio" && profile.studio_id) return { db, userId: user.id, role: "studio", studioId: profile.studio_id as string };
+  if (profile?.role === "admin") return { db, userId: user.id, role: "admin", studioId: null };
+  return fail(403, "forbidden", "Only studios and the cueD team can search artists.");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
