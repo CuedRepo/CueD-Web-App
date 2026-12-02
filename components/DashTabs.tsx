@@ -11,17 +11,23 @@ const TABS: [string, string][] = [
   ["/dashboard/check-in", "Check-in"],
   ["/dashboard/coupons", "Coupons"],
   ["/dashboard/halls", "Halls"],
+  ["/dashboard/requests", "Requests"],
 ];
 
 /** The dashboard's tab bar (studio by default; `tabs` for the artist area). Each tab is its own page. */
-export function DashTabs({ tabs = TABS, label = "Dashboard sections" }: { tabs?: [string, string][]; label?: string } = {}) {
+export function DashTabs({ tabs = TABS, label = "Dashboard sections", badges = {} }: { tabs?: [string, string][]; label?: string; badges?: Record<string, number> } = {}) {
   const path = usePathname();
   return (
     <nav className="dashtabs" aria-label={label}>
       <div role="tablist">
         {tabs.map(([href, label]) => {
           const on = path === href;
-          return <Link key={href} href={href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined}>{label}</Link>;
+          const n = badges[href] ?? 0;
+          return (
+            <Link key={href} href={href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined}>
+              {label}{n > 0 && <span className="tabbadge" aria-label={`, ${n} waiting`}>{n}</span>}
+            </Link>
+          );
         })}
       </div>
     </nav>

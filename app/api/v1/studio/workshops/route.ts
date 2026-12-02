@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
-import { notifyArtistOfWorkshop } from "@/lib/notify";
+import { notifyArtistOfReply, notifyArtistOfWorkshop } from "@/lib/notify";
+import { acceptRequest, getStudioRequest } from "@/lib/requests-server";
 import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { MEDIA_FIELDS } from "@/lib/data";
@@ -50,16 +51,31 @@ export async function POST(req: Request) {
   // Optional: which of the studio's halls (GET /studio/halls). The database checks it's this studio's.
   const hallId = parseHallId(raw.hall_id);
   if (hallId === false) return fail(400, "invalid_workshop", "hall_id must be one of this studio's hall ids, or null");
+  // Optional: the artist request this workshop answers (GET /studio/requests). Accepted when the workshop is saved.
+  const requestId = typeof raw.request_id === "string" && raw.request_id ? raw.request_id : null;
+  if (requestId) {
+    const req = await getStudioRequest(c.db, c.studioId, requestId);
+    if (!req) return fail(404, "request_not_found", "That request isn't one of this studio's.");
+    if (req.status !== "pending") return fail(409, "request_not_pending", "That request isn't waiting for an answer any more.");
+  }
   const { data, error } = await c.db.from("workshops")
-    .insert({ ...parsed.data, ...(hallId === undefined ? {} : { hall_id: hallId }), choreographer_id: who.artist.id, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
+    .insert({ ...parsed.data, ...(hallId === undefined ? {} : { hall_id: hallId }), choreographer_id: who.artist.id, studio_id: c.studioId, submitted_by: c.userId, status: "approved",
+      ...(requestId ? { artist_notified_at: new Date().toISOString() } : {}) })
     .select(FIELDS).single();
   if (error) return error.message.includes("workshop_hall") ? fail(400, "invalid_hall", hallDbError(error.message).message) : fail(400, "create_failed", error.message);
   const row = data as unknown as { id: string; video_url: string | null };
-  after(() => notifyArtistOfWorkshop(row.id)); // the artist's "you're on cueD" email, once
+  let requestAccepted: boolean | undefined;
+  if (requestId) {
+    const acc = await acceptRequest(c.db, requestId, row.id);
+    requestAccepted = !("error" in acc);
+    if (requestAccepted) after(() => notifyArtistOfReply(requestId));
+  } else {
+    after(() => notifyArtistOfWorkshop(row.id)); // the artist's "you're on cueD" email, once
+  }
   // Optional: this workshop's own artist share (otherwise the studio default applies).
   if (share != null) {
     const err = await saveWorkshopShare(c.db, c.studioId, row.id, share);
     if (err) return fail(500, "split_failed", `The workshop was created, but its split wasn't saved: ${err}`);
   }
-  return ok({ data: { ...row, ...videoFields(row.video_url) } }, 201);
+  return ok({ data: { ...row, ...videoFields(row.video_url) }, ...(requestId ? { request_accepted: requestAccepted } : {}) }, 201);
 }

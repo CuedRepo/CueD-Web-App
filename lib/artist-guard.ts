@@ -19,8 +19,10 @@ export function artistRedirect(v: ArtistGuardInput, here = "/artist"): string | 
   return v.artistStatus === "approved" ? null : "/artist/apply";
 }
 
-/** The artist area's tabs (Requests and Venues arrive with part D). */
+/** The artist area's tabs. */
 export const ARTIST_TABS: [string, string][] = [
   ["/artist", "Overview"],
+  ["/artist/requests", "Requests"],
+  ["/artist/venues", "Venues"],
   ["/artist/profile", "Profile"],
 ];

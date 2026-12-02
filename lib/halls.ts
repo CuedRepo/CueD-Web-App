@@ -27,6 +27,17 @@ export async function listHalls(db: SupabaseClient | null, studioId: string, opt
   }));
 }
 
+/** Every studio's active halls with hours (for the Venues page). Row security limits this to studios, artists and admin. */
+export async function listActiveHallsAll(db: SupabaseClient | null): Promise<StudioHall[]> {
+  if (!supabaseConfigured || !db) return SAMPLE_HALLS.filter((h) => h.active);
+  const { data, error } = await db.from("studio_halls").select(`${HALL_FIELDS}, hours:hall_hours(weekday, opens, closes)`).eq("active", true).order("sort").limit(1000);
+  if (error) return [];
+  return ((data ?? []) as unknown as StudioHall[]).map((h) => ({
+    ...h, facilities: h.facilities ?? [],
+    hours: (h.hours ?? []).map((r) => ({ weekday: r.weekday, opens: hm(r.opens), closes: hm(r.closes) })).sort((x, y) => x.weekday - y.weekday || x.opens.localeCompare(y.opens)),
+  }));
+}
+
 /** One hall of this studio (with hours), or null. */
 export async function getHall(db: SupabaseClient | null, studioId: string, hallId: string): Promise<StudioHall | null> {
   return (await listHalls(db, studioId))?.find((h) => h.id === hallId) ?? null;

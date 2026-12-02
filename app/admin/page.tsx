@@ -24,6 +24,8 @@ import { searchArtists } from "@/lib/artist-core";
 import { initials } from "@/lib/styles";
 import { approveArtist, mergeArtists, rejectArtist, saveArtist, setArtistSuspended } from "./artist-actions";
 import { getApplicationsForAdmin } from "@/lib/artist-accounts";
+import { listRequestsForAdmin } from "@/lib/requests-server";
+import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -169,7 +171,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
-  const [allTeachers, allPhotos, allArtists, apps] = await Promise.all([getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin()]);
+  // Workshop requests (read-only), filtered by status and studio.
+  const rqs = (["pending", "accepted", "declined", "withdrawn", "expired"] as const).includes(sp.rqs as RequestStatus) ? (sp.rqs as RequestStatus) : "";
+  const rqStudio = /^[0-9a-f-]{36}$/i.test(sp.rqstudio ?? "") ? sp.rqstudio! : "";
+  const [allTeachers, allPhotos, allArtists, apps, requests] = await Promise.all([
+    getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin(), listRequestsForAdmin({ status: rqs, studioId: rqStudio }),
+  ]);
   // Artists: search (name, @handle or cueD ID) and a status filter; most workshops first when not searching.
   const aq = (sp.aq ?? "").trim();
   const ast = ["listed", "approved", "suspended"].includes(sp.ast ?? "") ? sp.ast! : "";
@@ -442,6 +449,31 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="requests"><h2>Workshop requests</h2><span>{requests.length} shown</span></div>
+        <form method="get" action="/admin#requests" className="row" style={{ marginBottom: 12 }}>
+          <label className="field">Status<select id="rqs" name="rqs" defaultValue={rqs}><option value="">All</option>{Object.entries(STATUS_LABEL).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="field">Studio<select id="rqstudio" name="rqstudio" defaultValue={rqStudio}><option value="">All studios</option>{studioRows.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></label>
+          <button className="btn ghost" type="submit">Filter</button>
+        </form>
+        <div className="tablewrap" style={{ marginTop: 0 }}>
+          <table>
+            <thead><tr><th>When</th><th>Artist</th><th>Studio · hall</th><th>Song</th><th>Status</th><th>Sent</th></tr></thead>
+            <tbody>
+              {requests.map((r) => (
+                <tr key={r.id}>
+                  <td>{fmtDay(istDay(r.starts_at))}<span className="sub">{r.duration_minutes} min</span></td>
+                  <td><b>{r.artist?.name ?? "–"}</b><span className="sub">{r.artist?.code}</span></td>
+                  <td>{r.studio?.name ?? "–"}<span className="sub">{r.hall?.name}</span></td>
+                  <td>{r.song ?? "–"}{r.suggested_price_inr != null && <span className="sub">₹{r.suggested_price_inr}{r.max_slots ? ` · ${r.max_slots} slots` : ""}</span>}</td>
+                  <td><span className={`pill ${STATUS_LABEL[r.status][1]}`}>{STATUS_LABEL[r.status][0]}</span>{r.studio_reply && <span className="sub">{r.studio_reply}</span>}</td>
+                  <td>{fmtDay(istDay(r.created_at))}</td>
+                </tr>
+              ))}
+              {requests.length === 0 && <tr><td colSpan={6} className="sub">No requests{rqs || rqStudio ? " match" : " yet"}.</td></tr>}
+            </tbody>
+          </table>
         </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>

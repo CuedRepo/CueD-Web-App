@@ -184,3 +184,75 @@ export async function notifyArtistOfDecision(appId: string) {
     });
   }
 }
+
+/* ---------- Workshop requests (Phase 1, part D) ---------- */
+
+type RequestMailRow = {
+  id: string; status: string; starts_at: string; duration_minutes: number; song: string | null; suggested_price_inr: number | null; max_slots: number | null;
+  note: string | null; studio_reply: string | null; choreographer_id: string;
+  artist: { name: string; code: string; instagram: string | null; user_id: string | null } | null;
+  studio: { name: string; slug: string; notify_email: string | null } | null;
+  hall: { name: string } | null;
+};
+
+async function loadRequestForMail(requestId: string): Promise<{ r: RequestMailRow; phone: string | null; artistEmail: string | null } | null> {
+  const db = getAdminSupabase();
+  if (!db) return null;
+  const { data } = await db.from("artist_requests")
+    .select("id, status, starts_at, duration_minutes, song, suggested_price_inr, max_slots, note, studio_reply, choreographer_id, artist:choreographers(name, code, instagram, user_id), studio:studios(name, slug, notify_email), hall:studio_halls(name)")
+    .eq("id", requestId).maybeSingle();
+  const r = data as unknown as RequestMailRow | null;
+  if (!r) return null;
+  const { data: c } = await db.from("artist_contacts").select("phone, email").eq("choreographer_id", r.choreographer_id).maybeSingle();
+  let artistEmail = (c?.email as string | null) ?? null;
+  if (!artistEmail && r.artist?.user_id) {
+    const { data: p } = await db.from("profiles").select("email").eq("id", r.artist.user_id).maybeSingle();
+    artistEmail = (p?.email as string | null) ?? null;
+  }
+  return { r, phone: (c?.phone as string | null) ?? null, artistEmail };
+}
+
+const hrs = (m: number) => `${+(m / 60).toFixed(1)} hours`.replace(/^1 hours$/, "1 hour");
+
+/** Emails the studio about a new workshop request (to its booking email). The request is on the dashboard either way. */
+export async function notifyStudioOfRequest(requestId: string) {
+  const got = await loadRequestForMail(requestId);
+  if (!got?.r.studio?.notify_email || !got.r.artist) return;
+  const { r, phone } = got;
+  const when = istWhen(r.starts_at);
+  const artist = r.artist!;
+  await sendEmail({
+    to: r.studio!.notify_email!,
+    subject: `New workshop request: ${artist.name} for ${r.hall?.name ?? "your hall"}, ${when}`,
+    html: wrap(`<p><b>${esc(artist.name)}</b> (cueD ID ${esc(artist.code)}) would like to run a workshop at ${esc(r.studio!.name)}.</p>
+<div style="border:1px solid #E3DCD1;border-radius:16px;padding:16px">
+<p style="margin:0"><b>${esc(when)}</b> · ${esc(hrs(r.duration_minutes))} · ${esc(r.hall?.name ?? "")}</p>
+${r.song ? `<p style="margin:6px 0 0">&#9834; ${esc(r.song)}</p>` : ""}
+<p style="margin:6px 0 0">${r.suggested_price_inr != null ? `Suggested price ₹${r.suggested_price_inr}` : "No price suggested"}${r.max_slots ? ` · up to ${r.max_slots} dancers` : ""}</p>
+${r.note ? `<p style="margin:10px 0 0;color:#6B645C">&ldquo;${esc(r.note)}&rdquo;</p>` : ""}
+</div>
+<p style="margin:14px 0 0">${phone ? `Phone: ${esc(phone)}<br>` : ""}${artist.instagram ? `Instagram: <a href="https://www.instagram.com/${esc(artist.instagram)}/">@${esc(artist.instagram)}</a>` : ""}</p>
+<p style="margin:8px 0 0;font-size:13px;color:#6B645C">Accept to open the workshop form already filled in, or decline with a reason. Nothing is booked until you save the workshop.</p>
+${button(`${siteUrl()}/dashboard/requests`, "Answer the request")}`),
+  });
+}
+
+/** Emails the artist the studio's answer: accepted (with the studio's page) or declined (with the reason). */
+export async function notifyArtistOfReply(requestId: string) {
+  const got = await loadRequestForMail(requestId);
+  if (!got?.artistEmail || !got.r.studio || !got.r.artist) return;
+  const { r, artistEmail } = got;
+  const when = istWhen(r.starts_at);
+  const first = r.artist!.name.split(" ")[0];
+  if (r.status === "accepted") {
+    await sendEmail({
+      to: artistEmail, subject: `${r.studio!.name} is running your workshop on ${when}`,
+      html: wrap(`<h1 style="font-size:22px;margin:0 0 8px">It's on, ${esc(first)}!</h1><p>${esc(r.studio!.name)} accepted your request and listed the workshop on cueD for ${esc(when)}${r.hall ? ` in ${esc(r.hall.name)}` : ""}. Dancers can book it now.</p>${button(`${siteUrl()}/studios/${encodeURIComponent(r.studio!.slug)}`, "See it on cueD")}`),
+    });
+  } else if (r.status === "declined") {
+    await sendEmail({
+      to: artistEmail, subject: `${r.studio!.name} can't take your ${when} request`,
+      html: wrap(`<p>Hi ${esc(first)}, ${esc(r.studio!.name)} can't run your workshop on ${esc(when)}.</p>${r.studio_reply ? `<p style="border-left:3px solid #C8160F;padding-left:12px">${esc(r.studio_reply)}</p>` : ""}<p>Other halls might be free.</p>${button(`${siteUrl()}/artist/venues`, "Find another time")}`),
+    });
+  }
+}

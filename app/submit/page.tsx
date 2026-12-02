@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import { notifyArtistOfWorkshop } from "@/lib/notify";
+import { notifyArtistOfReply, notifyArtistOfWorkshop } from "@/lib/notify";
+import { acceptRequest, getStudioRequest } from "@/lib/requests-server";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
@@ -24,7 +25,7 @@ export const metadata = { title: "Workshop · cueD" };
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
 /** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
-const FIELDS = ["studio_id", "song", "choreographer_id", "hall_id", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
+const FIELDS = ["request_id", "studio_id", "song", "choreographer_id", "hall_id", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
 type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 const DRAFT_COOKIE = "workshop_draft";
 
@@ -65,6 +66,12 @@ async function saveWorkshop(formData: FormData) {
   const hallId = formData.has("hall_id") ? parseHallId(formData.get("hall_id")) : undefined;
   if (hallId === false) return failWith(formData, id, "Pick one of your halls, or no specific hall.");
   const hall = hallId === undefined ? {} : { hall_id: hallId };
+  // Accepting an artist's request (Requests → Accept): it must be this studio's and still waiting.
+  const requestId = !id && !isAdmin ? String(formData.get("request_id") ?? "") || null : null;
+  if (requestId) {
+    const req = await getStudioRequest(supabase as unknown as SupabaseClient, studioId, requestId);
+    if (!req || req.status !== "pending") return failWith(formData, id, "That request isn't waiting for an answer any more. Save it as a normal workshop, or go back to Requests.");
+  }
   // A different artist on an existing workshop gets their own "you're on cueD" email.
   const artistChanged = !!id && current?.choreographer_id !== who.artist.id;
   if ("error" in parsed) return failWith(formData, id, parsed.error);
@@ -80,7 +87,9 @@ async function saveWorkshop(formData: FormData) {
     const { data, error } = await q.select("id");
     if (error || !data?.length) return failWith(formData, id, error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
   } else {
-    const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
+    const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id,
+      // From a request the artist gets the "accepted" email instead of the "you're listed" one.
+      ...(requestId ? { artist_notified_at: new Date().toISOString() } : {}) }).select("id").single();
     if (error || !data) return failWith(formData, id, error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
     savedId = data.id as string;
   }
@@ -88,6 +97,14 @@ async function saveWorkshop(formData: FormData) {
   // Clearing a split before migration 0020 is a no-op, not an error.
   if (splitErr && share != null) return failWith(formData, savedId, `The workshop is saved, but its split isn't: ${splitErr}`);
   // Email the artist once (never holds up the save; skipped quietly without an email or Resend).
+  if (requestId) {
+    const acc = await acceptRequest(supabase as unknown as SupabaseClient, requestId, savedId!);
+    revalidatePath("/dashboard", "layout");
+    if ("error" in acc) redirect(`/dashboard/workshops?added=1&request_err=${encodeURIComponent(acc.error)}`);
+    after(() => notifyArtistOfReply(requestId));
+    revalidatePath("/");
+    redirect("/dashboard/requests?accepted=1");
+  }
   if (!id || artistChanged) after(() => notifyArtistOfWorkshop(savedId!));
   revalidatePath("/");
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
@@ -117,7 +134,11 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     w = data as Existing | null;
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
   }
-  const when = w ? istParts(w.starts_at) : null;
+  // Accepting an artist's request: the form starts filled in from it (studio logins, new workshops only).
+  const reqId = !w && !isAdmin && profile?.studio_id ? sp.request : undefined;
+  const req = reqId ? await getStudioRequest((await getSupabase()) as unknown as SupabaseClient, profile!.studio_id!, reqId) : null;
+  const fromReq = req?.status === "pending" ? req : null;
+  const when = w ? istParts(w.starts_at) : fromReq ? istParts(fromReq.starts_at) : null;
   // The artist/studio split: this workshop's own, if it has one, else the studio default (private to the studio).
   const splitStudio = w?.studio_id ?? (isAdmin ? null : profile?.studio_id ?? null);
   const splits = canSubmit && splitStudio ? await getSplits((isAdmin ? getAdminSupabase() ?? (await getSupabase())! : (await getSupabase())!) as unknown as SupabaseClient, splitStudio) : null;
@@ -132,7 +153,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const v = (k: keyof Draft, stored: string | number | null | undefined) => draft?.[k] ?? (stored == null ? "" : String(stored));
   // The picked artist (after an error, the one picked before saving). Older workshops not linked yet start with
   // their artist's name in the search box.
-  const pickedId = v("choreographer_id", w?.choreographer_id);
+  const pickedId = v("choreographer_id", w?.choreographer_id ?? fromReq?.choreographer_id);
   const picked = canSubmit && pickedId ? await getArtist(pickedId, (await getSupabase()) as unknown as SupabaseClient) : null;
   // Halls of the workshop's studio (active ones, plus the workshop's own hall if it was since hidden). The admin only
   // gets the list when editing, as a new workshop's studio isn't picked yet. One hall: preselected on a new workshop.
@@ -140,7 +161,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const halls = canSubmit && hallStudio
     ? ((await listHalls((isAdmin ? getAdminSupabase() : null) ?? ((await getSupabase()) as unknown as SupabaseClient), hallStudio)) ?? []).filter((h) => h.active || h.id === w?.hall_id)
     : [];
-  const hallDefault = v("hall_id", w ? w.hall_id : halls.length === 1 ? halls[0].id : "");
+  const hallDefault = v("hall_id", w ? w.hall_id : fromReq ? fromReq.hall_id : halls.length === 1 ? halls[0].id : "");
+  const requestField = v("request_id", fromReq?.id);
   // A studio without payouts can publish paid workshops. With test bookings on (ALLOW_TEST_BOOKINGS), dancers book
   // without paying online and the studio collects at the door; otherwise dancers see "Opens soon".
   let paymentsOn = true;
@@ -160,6 +182,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
           <form action={saveWorkshop} className="panel grid">
             {sp.error && <p className="err w4" role="alert">{sp.error}</p>}
             {w && <input type="hidden" name="id" value={w.id} />}
+            {requestField && <input type="hidden" name="request_id" value={requestField} />}
+            {fromReq && <p className="ok w4" role="status">Accepting {fromReq.artist?.name ?? "the artist"}&apos;s request. Check the details and publish: the request is accepted when you save.</p>}
+            {reqId && !fromReq && <p className="err w4" role="alert">That request isn&apos;t waiting for an answer any more.</p>}
             {studios.length > 0 && (
               <label className="field w4">Studio
                 <select id="studio_id" name="studio_id" required defaultValue={v("studio_id", w?.studio_id)}><option value="" disabled>Pick a studio</option>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -167,7 +192,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             )}
             <div className="w4"><ArtistPicker name="choreographer_id" initial={picked ? artistJson(picked) : null}
               initialQuery={w && !w.choreographer_id ? w.choreographer_name : undefined} studioField={isAdmin ? "studio_id" : undefined} /></div>
-            <label className="field w4">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
+            <label className="field w4">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song ?? fromReq?.song)} /></label>
             {halls.length > 0 && (
               <label className="field w4">Hall
                 <select id="hall_id" name="hall_id" defaultValue={hallDefault}>
@@ -178,9 +203,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             )}
             <label className="field">Date<input id="date" name="date" type="date" required defaultValue={v("date", when?.date)} /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={v("time", when?.time)} /></label>
-            <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? 120)} /></label>
-            <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={v("price_inr", w?.price_inr)} /></label>
-            <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={v("capacity", w?.capacity)} /></label>
+            <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? fromReq?.duration_minutes ?? 120)} /></label>
+            <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={v("price_inr", w?.price_inr ?? fromReq?.suggested_price_inr)} /></label>
+            <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={v("capacity", w?.capacity ?? fromReq?.max_slots)} /></label>
             <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue={v("seats_filled", w?.seats_filled ?? 0)} /></label>
             {!paymentsOn && (testBookingsAllowed
               ? <p className="fine w4">Dancers can book now. Online payment isn&apos;t on yet, so collect payment at the studio.</p>
