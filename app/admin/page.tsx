@@ -22,7 +22,9 @@ import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/li
 import { getArtistsForAdmin, likelyDuplicates } from "@/lib/artists";
 import { searchArtists } from "@/lib/artist-core";
 import { initials } from "@/lib/styles";
-import { mergeArtists, saveArtist, setArtistSuspended } from "./artist-actions";
+import { approveArtist, mergeArtists, rejectArtist, saveArtist, setArtistSuspended } from "./artist-actions";
+import { getApplicationsForAdmin } from "@/lib/artist-accounts";
+import { PendingButton } from "@/components/PendingButton";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -142,6 +144,8 @@ async function studioLogin(formData: FormData) {
 const ARTIST_MSG: Record<string, string> = {
   saved: "Artist saved. Their workshops show the new details.", suspended: "Artist suspended: hidden from pickers and search. Their workshops keep the name.",
   restored: "Artist is back in pickers and search.", merged: "Merged. Workshops and details now sit on one record.",
+  approved: "Approved. The artist can sign in to their dashboard now, and we've emailed them.", rejected: "Rejected. We've emailed the artist your note.",
+  "app-failed": "Couldn't do that.",
   name: "Give the artist a name.", instagram: "That doesn't look like an Instagram handle.", email: "That email doesn't look right.",
   "dupe-ig": "Another artist already has that Instagram handle. Merge the two instead.", failed: "Couldn't save that. Try again.",
   "contacts-failed": "Saved the name and handle, but not the contact details. Check the phone and WhatsApp numbers.",
@@ -165,7 +169,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
-  const [allTeachers, allPhotos, allArtists] = await Promise.all([getTeachers(), getStudioPhotos(), getArtistsForAdmin()]);
+  const [allTeachers, allPhotos, allArtists, apps] = await Promise.all([getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin()]);
   // Artists: search (name, @handle or cueD ID) and a status filter; most workshops first when not searching.
   const aq = (sp.aq ?? "").trim();
   const ast = ["listed", "approved", "suspended"].includes(sp.ast ?? "") ? sp.ast! : "";
@@ -203,7 +207,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Platform <span>overview</span></h1></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>Platform <span>overview</span></h1>
+        {apps.length > 0 && <a className="adminbadge" href="#artists">{apps.length} artist application{apps.length > 1 ? "s" : ""} waiting</a>}</div></section>
       <main className="wrap">
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
           <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
@@ -320,8 +325,52 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="artists"><h2>Artists</h2><span>{allArtists.filter((a) => a.status === "approved").length} on cueD · {allArtists.filter((a) => a.status === "listed").length} listed · {allArtists.length} total</span></div>
-        {sp.artist && <p className={["saved", "suspended", "restored", "merged"].includes(sp.artist) ? "ok" : "err"} role="status">{ARTIST_MSG[sp.artist] ?? ARTIST_MSG.failed}{sp.artist === "merged" && sp.code ? ` Kept ${sp.code}.` : ""}{sp.why ? ` ${sp.why}` : ""}</p>}
+        {sp.artist && <p className={["saved", "suspended", "restored", "merged", "approved", "rejected"].includes(sp.artist) ? "ok" : "err"} role="status">{ARTIST_MSG[sp.artist] ?? ARTIST_MSG.failed}{sp.artist === "merged" && sp.code ? ` Kept ${sp.code}.` : ""}{sp.why ? ` ${sp.why}` : ""}</p>}
         <div className="artistadmin">
+          {apps.length > 0 && (
+            <section className="panel" style={{ marginBottom: 12 }} aria-labelledby="pending-apps">
+              <div className="sechead" style={{ margin: 0 }}><h2 id="pending-apps" style={{ fontSize: 18 }}>Pending applications</h2><span>{apps.length}</span></div>
+              {apps.map((a) => (
+                <details key={a.id} className="appcard" style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginTop: 10 }} open={apps.length <= 3}>
+                  <summary style={{ cursor: "pointer" }}>
+                    <b>{a.name}</b> @{a.instagram}
+                    {a.claim && <span className="pill trend">Claims {a.claim.code}</span>}
+                    {a.email_matches && <span className="pill live">Email matches</span>}
+                    {a.matches.length > 0 && <span className="pill off">{a.matches.length} possible match{a.matches.length > 1 ? "es" : ""}</span>}
+                    <span className="sub">Applied {fmtDay(istDay(a.created_at))}</span>
+                  </summary>
+                  <div className="appcard">
+                    <p className="fine">
+                      Login: {a.login_email ?? "–"} · Phone: {a.phone}{a.whatsapp ? ` · WhatsApp: ${a.whatsapp}` : ""}
+                      {a.showreel_url && <> · <a href={a.showreel_url} target="_blank" rel="noopener noreferrer">Showreel</a></>}
+                      {" · "}<a href={`https://www.instagram.com/${a.instagram}/`} target="_blank" rel="noopener noreferrer">Instagram</a>
+                    </p>
+                    {a.bio && <p className="fine"><b>Bio:</b> {a.bio}</p>}
+                    {a.experience && <p className="fine"><b>Experience:</b> {a.experience}</p>}
+                    {a.claim && (
+                      <p className="fine">Says they&apos;re <b>{a.claim.name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{a.claim.code}</span>{a.claim.instagram ? ` @${a.claim.instagram}` : ""}{a.claim.email ? ` (stored email ${a.claim.email})` : " (no stored email)"}.{a.email_matches ? " Their login email matches." : ""}</p>
+                    )}
+                    <div className="row">
+                      <form action={approveArtist}><input type="hidden" name="app_id" value={a.id} />
+                        <PendingButton className="btn" pendingText="Approving…">{a.claim ? `Approve and link ${a.claim.code}` : "Approve"}</PendingButton></form>
+                    </div>
+                    {a.matches.map((m) => (
+                      <form key={m.id} action={approveArtist} className="row">
+                        <input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="link_to" value={m.id} />
+                        <span>Possible match ({m.why.join(", ")}): <b>{m.name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{m.code}</span>{m.instagram ? ` @${m.instagram}` : ""} <span className={`pill ${ARTIST_STATUS[m.status]?.[1] ?? "off"}`}>{ARTIST_STATUS[m.status]?.[0] ?? m.status}</span></span>
+                        {m.status === "listed" && <PendingButton className="btn ghost" pendingText="Linking…">Link to this artist</PendingButton>}
+                      </form>
+                    ))}
+                    <form action={rejectArtist} className="row">
+                      <input type="hidden" name="app_id" value={a.id} />
+                      <label className="field" style={{ flex: "1 1 240px" }}>Note to the artist (required to reject)<input name="note" required maxLength={500} placeholder="e.g. We couldn't find your work on Instagram" /></label>
+                      <PendingButton className="btn ghost" pendingText="Rejecting…">Reject</PendingButton>
+                    </form>
+                  </div>
+                </details>
+              ))}
+            </section>
+          )}
           <form method="get" action="/admin#artists" className="row" role="search" style={{ marginBottom: 12 }}>
             <label className="field" style={{ flex: "1 1 220px" }}>Search artists<input id="aq" name="aq" defaultValue={aq} placeholder="Name, @handle or cueD ID" autoCapitalize="none" /></label>
             <label className="field">Status<select id="ast" name="ast" defaultValue={ast}><option value="">All</option><option value="approved">On cueD</option><option value="listed">Listed</option><option value="suspended">Suspended</option></select></label>

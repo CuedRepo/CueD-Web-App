@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { notifyArtistOfWorkshop } from "@/lib/notify";
 import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { MEDIA_FIELDS } from "@/lib/data";
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
     .select(FIELDS).single();
   if (error) return error.message.includes("workshop_hall") ? fail(400, "invalid_hall", hallDbError(error.message).message) : fail(400, "create_failed", error.message);
   const row = data as unknown as { id: string; video_url: string | null };
+  after(() => notifyArtistOfWorkshop(row.id)); // the artist's "you're on cueD" email, once
   // Optional: this workshop's own artist share (otherwise the studio default applies).
   if (share != null) {
     const err = await saveWorkshopShare(c.db, c.studioId, row.id, share);

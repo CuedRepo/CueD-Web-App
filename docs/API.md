@@ -180,6 +180,21 @@ Every artist is **one** record in a shared directory with a **cueD artist ID** (
 
 To publish a workshop, send the picked artist's `id` as `choreographer_id`. Older app builds that send only `choreographer_name` and `artist_instagram` keep working: the server links them to the artist with that handle, or with that name, and only adds a new artist when there's no match. Either way, the workshop's `choreographer_name` and `artist_instagram` are copied from the artist record, and the dancer-facing endpoints are unchanged.
 
+### Artist accounts
+
+Artists sign in exactly like dancers (Google, Apple, email or phone code; the same login keeps their bookings), then apply. The cueD team approves them. A person is an **approved artist** when their login is linked to an artist record with status `approved`; pending, rejected and suspended applicants get `403 not_an_artist` on every artist endpoint. Studio logins can't be artists.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/artist/me` | Any signed-in account: `{ data: { status: "approved" \| "suspended" \| "none", artist, contacts, application } }`. `artist` is `{ id, code, name, instagram, photo_url, status }`; `application` is the latest one (`status` pending / approved / rejected, and `admin_note` on a rejection). |
+| PATCH | `/artist/me` | Approved artists: the whole profile `{ name, instagram, phone, whatsapp or whatsapp_same, bio, showreel_url, experience, photo_url }`. Instagram is re-checked (another artist can't have it). Live for studios at once. |
+| POST | `/artist/applications` | Apply: same fields, plus optional `claim_code` (the cueD ID of a listed artist they say they are, e.g. from the email a studio's listing sent them). Instagram and phone are required; the showreel must be a YouTube or Instagram link; `photo_url` must be the person's own upload. `409 already_pending` when one is waiting. |
+| POST | `/studio/uploads` | With `scope: "artist"` and `kind: "photo"`, any signed-in person (not a studio) gets an upload URL for their own artist photo (stored under `artists/{user_id}/`). |
+
+Admin: `GET /admin/artist-applications` (pending, with `login_email`, `claim`, `email_matches` and likely `matches`), `POST /admin/artist-applications/{id}/approve` with optional `{ "link_to": "<artist id>" }` (`409 artist_match` when the handle or phone already belongs to an artist: link instead), and `POST /admin/artist-applications/{id}/reject` with `{ "note": "…" }`. The artist is emailed either way.
+
+`GET /artists` also works for approved artists. When a studio creates a workshop with an artist we have an email for, that artist is emailed once (listed artists get their cueD ID and a sign-up link; switching the workshop to another artist emails the new one).
+
 ### Halls
 
 A studio can list up to 10 halls it rents out, each with weekly open hours and blocked times. Approved artists will see the free times and send workshop requests (nothing is booked or paid for a hall). Halls, hours and blocks are never public: halls and hours are visible to studio logins, approved artists and the admin; blocks (and their private `reason`) only to the studio and the admin. Times are Bengaluru time.

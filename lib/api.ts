@@ -48,8 +48,8 @@ export async function requireStudio(req: Request): Promise<StudioCaller | NextRe
   return { db, userId: user.id, studioId: profile.studio_id as string };
 }
 
-/** Who may search the artist directory: a studio login or the site admin (approved artists join in part C). */
-export async function requireDirectoryReader(req: Request): Promise<{ db: SupabaseClient; userId: string; role: "studio" | "admin"; studioId: string | null } | NextResponse> {
+/** Who may search the artist directory: a studio login, the site admin, or an approved artist. */
+export async function requireDirectoryReader(req: Request): Promise<{ db: SupabaseClient; userId: string; role: "studio" | "admin" | "artist"; studioId: string | null } | NextResponse> {
   const db = await clientFor(req);
   if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
   const { data: { user } } = await db.auth.getUser();
@@ -57,7 +57,33 @@ export async function requireDirectoryReader(req: Request): Promise<{ db: Supaba
   const { data: profile } = await db.from("profiles").select("role, studio_id").eq("id", user.id).maybeSingle();
   if (profile?.role === "studio" && profile.studio_id) return { db, userId: user.id, role: "studio", studioId: profile.studio_id as string };
   if (profile?.role === "admin") return { db, userId: user.id, role: "admin", studioId: null };
-  return fail(403, "forbidden", "Only studios and the cueD team can search artists.");
+  const { data: artistId } = await db.rpc("my_artist_id");
+  if (artistId) return { db, userId: user.id, role: "artist", studioId: null };
+  return fail(403, "forbidden", "Only studios, approved artists and the cueD team can search artists.");
+}
+
+export type ArtistCaller = { db: SupabaseClient; userId: string; artistId: string };
+
+/** An approved artist's login (pending, rejected or suspended applicants get 403 not_an_artist). */
+export async function requireArtist(req: Request): Promise<ArtistCaller | NextResponse> {
+  const db = await clientFor(req);
+  if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return fail(401, "unauthorized", "Sign in first.");
+  const { data: artistId, error } = await db.rpc("my_artist_id");
+  if (error || !artistId) return fail(403, "not_an_artist", "This account isn't an approved artist on cueD.");
+  return { db, userId: user.id, artistId: String(artistId) };
+}
+
+/** The site admin's login, or the error response to send. */
+export async function requireAdmin(req: Request): Promise<{ db: SupabaseClient; userId: string } | NextResponse> {
+  const db = await clientFor(req);
+  if (!db) return fail(503, "not_configured", "The database isn't connected yet.");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return fail(401, "unauthorized", "Sign in first.");
+  const { data: profile } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "admin") return fail(403, "forbidden", "Site admin only.");
+  return { db, userId: user.id };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

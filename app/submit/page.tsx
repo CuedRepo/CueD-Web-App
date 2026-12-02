@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { after } from "next/server";
+import { notifyArtistOfWorkshop } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getStudios } from "@/lib/data";
@@ -48,11 +50,12 @@ async function saveWorkshop(formData: FormData) {
   // otherwise reject their changes without an error. Studios keep their own row-security rules.
   const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
   // The artist comes from the picker (one shared record per person); the workshop keeps a copy of their name and handle.
-  let current: { choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null } | null = null;
+  type Current = { choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null };
+  let current: Current | null = null;
   if (id) {
     let cq = db.from("workshops").select("choreographer_id, choreographer_name, artist_instagram").eq("id", id);
     if (!isAdmin) cq = cq.eq("studio_id", studioId);
-    current = ((await cq.maybeSingle()).data as typeof current) ?? null;
+    current = ((await cq.maybeSingle()).data as Current | null) ?? null;
   }
   const form = Object.fromEntries(formData) as Record<string, unknown>;
   const who = await resolveWorkshopArtist({ choreographer_id: form.choreographer_id }, { studioId, current, callerDb: supabase as unknown as SupabaseClient });
@@ -62,6 +65,8 @@ async function saveWorkshop(formData: FormData) {
   const hallId = formData.has("hall_id") ? parseHallId(formData.get("hall_id")) : undefined;
   if (hallId === false) return failWith(formData, id, "Pick one of your halls, or no specific hall.");
   const hall = hallId === undefined ? {} : { hall_id: hallId };
+  // A different artist on an existing workshop gets their own "you're on cueD" email.
+  const artistChanged = !!id && current?.choreographer_id !== who.artist.id;
   if ("error" in parsed) return failWith(formData, id, parsed.error);
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
@@ -70,7 +75,7 @@ async function saveWorkshop(formData: FormData) {
   if (share === false) return failWith(formData, id, "Artist share must be a whole number from 0 to 100.");
   let savedId = id;
   if (id) {
-    let q = db.from("workshops").update({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId }).eq("id", id);
+    let q = db.from("workshops").update({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, ...(artistChanged ? { artist_notified_at: null } : {}) }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
     if (error || !data?.length) return failWith(formData, id, error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
@@ -82,6 +87,8 @@ async function saveWorkshop(formData: FormData) {
   const splitErr = await saveWorkshopShare(db as unknown as SupabaseClient, studioId, savedId!, share);
   // Clearing a split before migration 0020 is a no-op, not an error.
   if (splitErr && share != null) return failWith(formData, savedId, `The workshop is saved, but its split isn't: ${splitErr}`);
+  // Email the artist once (never holds up the save; skipped quietly without an email or Resend).
+  if (!id || artistChanged) after(() => notifyArtistOfWorkshop(savedId!));
   revalidatePath("/");
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
 }

@@ -6,6 +6,9 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { getAdminSupabase } from "@/lib/admin";
 import { parseInstagramHandle } from "@/lib/instagram";
 import { cleanPhone, cleanWhatsapp, safeUrl } from "@/lib/studio-profile";
+import { after } from "next/server";
+import { approveApplication, rejectApplication } from "@/lib/artist-accounts";
+import { notifyArtistOfDecision } from "@/lib/notify";
 
 /** Site-admin actions for the shared artist directory (/admin → Artists). Every one checks the admin role first. */
 const back = (q: string) => `/admin?${q}#artists`;
@@ -74,4 +77,30 @@ export async function mergeArtists(formData: FormData) {
   refresh();
   if (error) redirect(back(`artist=merge-failed&why=${encodeURIComponent(error.message.slice(0, 140))}`));
   redirect(back(`artist=merged&code=${keep}`));
+}
+
+/**
+ * Approves an artist application. With `link_to` (or the artist's own claim) it links that listed artist; otherwise it
+ * creates a new artist, unless someone on cueD has the same handle or phone (then it says so, to link instead).
+ */
+export async function approveArtist(formData: FormData) {
+  await adminDb();
+  const appId = String(formData.get("app_id") ?? "");
+  const linkTo = String(formData.get("link_to") ?? "") || null;
+  const r = await approveApplication(await getSupabase(), appId, linkTo);
+  refresh();
+  if ("error" in r) redirect(back(`artist=app-failed&why=${encodeURIComponent(r.error.slice(0, 160))}`));
+  after(() => notifyArtistOfDecision(appId));
+  redirect(back("artist=approved"));
+}
+
+/** Rejects an application with a note the artist sees (they can apply again). */
+export async function rejectArtist(formData: FormData) {
+  await adminDb();
+  const appId = String(formData.get("app_id") ?? "");
+  const r = await rejectApplication(await getSupabase(), appId, String(formData.get("note") ?? ""));
+  refresh();
+  if ("error" in r) redirect(back(`artist=app-failed&why=${encodeURIComponent(r.error.slice(0, 160))}`));
+  after(() => notifyArtistOfDecision(appId));
+  redirect(back("artist=rejected"));
 }

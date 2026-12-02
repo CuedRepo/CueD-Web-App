@@ -6,7 +6,9 @@ import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · cueD" };
 
-type Tab = "dancer" | "studio" | "admin";
+type Tab = "dancer" | "artist" | "studio" | "admin";
+/** Google, Apple and one-time codes are for people (dancers and artists); artists sign in exactly like dancers. */
+const personTab = (v: FormDataEntryValue | null): Tab => (v === "artist" ? "artist" : "dancer");
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const safeNext = (n: FormDataEntryValue | string | null | undefined, fallback = "/me") => {
   const s = String(n ?? fallback);
@@ -21,7 +23,7 @@ const normPhone = (p: string) => {
 async function withProvider(formData: FormData) {
   "use server";
   const provider = appleSignIn && formData.get("provider") === "apple" ? "apple" : "google";
-  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
+  const as = personTab(formData.get("as"));
   const supabase = await getSupabase();
   if (!supabase) redirect(back(as, { error: "config" }));
   const next = safeNext(formData.get("next"));
@@ -35,7 +37,7 @@ async function withProvider(formData: FormData) {
 /** Sends a one-time code (email or SMS). Email also carries a sign-in link. */
 async function sendCode(formData: FormData) {
   "use server";
-  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
+  const as = personTab(formData.get("as"));
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const raw = String(formData.get("to") ?? "").trim();
   const next = safeNext(formData.get("next"));
@@ -58,7 +60,7 @@ async function sendCode(formData: FormData) {
 
 async function verifyCode(formData: FormData) {
   "use server";
-  const as: Tab = "dancer"; // Google, Apple and one-time codes are for dancers only
+  const as = personTab(formData.get("as"));
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const to = String(formData.get("to") ?? "");
   const token = String(formData.get("code") ?? "").replace(/\D/g, "");
@@ -159,10 +161,11 @@ const AppleIcon = () => (
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const as: Tab = sp.as === "studio" ? "studio" : sp.as === "admin" ? "admin" : "dancer";
+  const as: Tab = sp.as === "studio" ? "studio" : sp.as === "admin" ? "admin" : sp.as === "artist" ? "artist" : "dancer";
   const { user, profile } = await getViewer();
-  if (user && !sp.step) redirect(profile?.role === "studio" ? "/dashboard" : profile?.role === "admin" ? "/admin" : "/me");
-  const next = safeNext(sp.next, as === "admin" ? "/admin" : "/me");
+  if (user && !sp.step) redirect(profile?.role === "studio" ? "/dashboard" : profile?.role === "admin" ? "/admin" : as === "artist" ? safeNext(sp.next, "/artist") : "/me");
+  // Artists land on /artist, which sends anyone not approved yet to the application.
+  const next = safeNext(sp.next, as === "admin" ? "/admin" : as === "artist" ? "/artist" : "/me");
   const kind = sp.kind === "phone" ? "phone" : "email";
   const err = sp.error ? ERR[sp.error] ?? ERR["1"] : null;
 
@@ -188,7 +191,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
       <form action={sendCode} className="sheet-form">
         <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="next" value={next} />
-        {as === "dancer" && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
+        {(as === "dancer" || as === "artist") && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
         {kind === "phone"
           ? <label className="field">Mobile number<input name="to" type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" required /></label>
           : <label className="field">Email<input name="to" type="email" autoComplete="email" required /></label>}
@@ -205,13 +208,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {as === "admin" ? <h1>Site admin</h1> : (
             <div className="seg" role="tablist" aria-label="Who is signing in">
               <Link role="tab" aria-selected={as === "dancer"} href="/login">Dancer</Link>
+              <Link role="tab" aria-selected={as === "artist"} href="/login?as=artist">Artist</Link>
               <Link role="tab" aria-selected={as === "studio"} href="/login?as=studio">Studio</Link>
             </div>
           )}
           {!supabaseConfigured && <p className="err">{ERR.config}</p>}
           {err && <p className="err" role="alert">{err}</p>}
 
-          {as === "dancer" && <><p>Optional. You can book without one.</p>{otp}</>}
+          {as === "dancer" && <><p>Optional. You can book without one.</p>{otp}<p className="fine" style={{ textAlign: "center" }}>Are you an artist? <Link href="/login?as=artist">Apply here</Link></p></>}
+
+          {as === "artist" && <><p>For choreographers and teachers. Use the same account you book with: sign in, then apply, and we&apos;ll approve you.</p>{otp}</>}
 
           {as === "admin" && (
             <>

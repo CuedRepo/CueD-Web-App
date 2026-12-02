@@ -13,13 +13,13 @@ const TABS: [string, string][] = [
   ["/dashboard/halls", "Halls"],
 ];
 
-/** The dashboard's tab bar. Each tab is its own page, so it only loads its own data. */
-export function DashTabs() {
+/** The dashboard's tab bar (studio by default; `tabs` for the artist area). Each tab is its own page. */
+export function DashTabs({ tabs = TABS, label = "Dashboard sections" }: { tabs?: [string, string][]; label?: string } = {}) {
   const path = usePathname();
   return (
-    <nav className="dashtabs" aria-label="Dashboard sections">
+    <nav className="dashtabs" aria-label={label}>
       <div role="tablist">
-        {TABS.map(([href, label]) => {
+        {tabs.map(([href, label]) => {
           const on = path === href;
           return <Link key={href} href={href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined}>{label}</Link>;
         })}
