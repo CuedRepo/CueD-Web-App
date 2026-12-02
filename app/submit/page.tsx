@@ -9,6 +9,8 @@ import { parseWorkshop } from "@/lib/workshop-input";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { MediaUpload } from "@/components/MediaUpload";
 import { VideoField } from "@/components/VideoField";
+import { ArtistPicker } from "@/components/ArtistPicker";
+import { artistDisplay, artistJson, getArtist, resolveWorkshopArtist } from "@/lib/artists";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -18,7 +20,7 @@ export const metadata = { title: "Workshop · cueD" };
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
 /** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
-const FIELDS = ["studio_id", "song", "choreographer_name", "artist_instagram", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
+const FIELDS = ["studio_id", "song", "choreographer_id", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
 type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 const DRAFT_COOKIE = "workshop_draft";
 
@@ -40,24 +42,34 @@ async function saveWorkshop(formData: FormData) {
   const id = String(formData.get("id") ?? "") || null;
   const studioId = isAdmin ? String(formData.get("studio_id") ?? "") : profile?.studio_id;
   if (!studioId) return failWith(formData, id, "Pick a studio.");
-  const parsed = parseWorkshop(Object.fromEntries(formData), false, { studioId, admin: isAdmin });
+  // Admins write with the service-role client (the admin check is above), as row security could
+  // otherwise reject their changes without an error. Studios keep their own row-security rules.
+  const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
+  // The artist comes from the picker (one shared record per person); the workshop keeps a copy of their name and handle.
+  let current: { choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null } | null = null;
+  if (id) {
+    let cq = db.from("workshops").select("choreographer_id, choreographer_name, artist_instagram").eq("id", id);
+    if (!isAdmin) cq = cq.eq("studio_id", studioId);
+    current = ((await cq.maybeSingle()).data as typeof current) ?? null;
+  }
+  const form = Object.fromEntries(formData) as Record<string, unknown>;
+  const who = await resolveWorkshopArtist({ choreographer_id: form.choreographer_id }, { studioId, current, callerDb: supabase as unknown as SupabaseClient });
+  if (!who || "error" in who) return failWith(formData, id, who?.error ?? "Pick the artist.");
+  const parsed = parseWorkshop({ ...form, ...artistDisplay(who.artist) }, false, { studioId, admin: isAdmin });
   if ("error" in parsed) return failWith(formData, id, parsed.error);
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
   // Empty means "use the studio's default split".
   const share = parseSharePercent(formData.get("artist_share_percent"));
   if (share === false) return failWith(formData, id, "Artist share must be a whole number from 0 to 100.");
-  // Admins write with the service-role client (the admin check is above), as row security could
-  // otherwise reject their changes without an error. Studios keep their own row-security rules.
-  const db = isAdmin ? (getAdminSupabase() ?? supabase) : supabase;
   let savedId = id;
   if (id) {
-    let q = db.from("workshops").update({ ...parsed.data, studio_id: studioId }).eq("id", id);
+    let q = db.from("workshops").update({ ...parsed.data, choreographer_id: who.artist.id, studio_id: studioId }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
     if (error || !data?.length) return failWith(formData, id, "That didn't save. Check the fields and try again.");
   } else {
-    const { data, error } = await db.from("workshops").insert({ ...parsed.data, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
+    const { data, error } = await db.from("workshops").insert({ ...parsed.data, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
     if (error || !data) return failWith(formData, id, "That didn't save. Check the fields and try again.");
     savedId = data.id as string;
   }
@@ -68,7 +80,7 @@ async function saveWorkshop(formData: FormData) {
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
 }
 
-type Existing = { id: string; studio_id: string; song: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
+type Existing = { id: string; studio_id: string; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
 
 /** Date and time in Bengaluru for the form's date/time inputs. */
 function istParts(iso: string) {
@@ -87,7 +99,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   if (canSubmit && sp.id) {
     const supabase = (await getSupabase())!;
     const { data } = await supabase.from("workshops")
-      .select("id, studio_id, song, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
+      .select("id, studio_id, song, choreographer_id, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
       .eq("id", sp.id).maybeSingle();
     w = data as Existing | null;
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
@@ -105,6 +117,10 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
     try { draft = JSON.parse((await cookies()).get(DRAFT_COOKIE)?.value ?? "null") as Draft | null; } catch { draft = null; }
   }
   const v = (k: keyof Draft, stored: string | number | null | undefined) => draft?.[k] ?? (stored == null ? "" : String(stored));
+  // The picked artist (after an error, the one picked before saving). Older workshops not linked yet start with
+  // their artist's name in the search box.
+  const pickedId = v("choreographer_id", w?.choreographer_id);
+  const picked = canSubmit && pickedId ? await getArtist(pickedId, (await getSupabase()) as unknown as SupabaseClient) : null;
   // A studio without payouts can publish paid workshops. With test bookings on (ALLOW_TEST_BOOKINGS), dancers book
   // without paying online and the studio collects at the door; otherwise dancers see "Opens soon".
   let paymentsOn = true;
@@ -129,9 +145,9 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
                 <select id="studio_id" name="studio_id" required defaultValue={v("studio_id", w?.studio_id)}><option value="" disabled>Pick a studio</option>{studios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             )}
-            <label className="field w2">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
-            <label className="field w2">Artist<input id="choreographer_name" name="choreographer_name" required placeholder="Who's teaching" defaultValue={v("choreographer_name", w?.choreographer_name)} /></label>
-            <label className="field w4">Artist&apos;s Instagram<input id="artist_instagram" name="artist_instagram" placeholder="@artist or instagram.com/artist" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} defaultValue={v("artist_instagram", w?.artist_instagram ? `@${w.artist_instagram}` : "")} /></label>
+            <div className="w4"><ArtistPicker name="choreographer_id" initial={picked ? artistJson(picked) : null}
+              initialQuery={w && !w.choreographer_id ? w.choreographer_name : undefined} studioField={isAdmin ? "studio_id" : undefined} /></div>
+            <label className="field w4">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
             <label className="field">Date<input id="date" name="date" type="date" required defaultValue={v("date", when?.date)} /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={v("time", when?.time)} /></label>
             <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? 120)} /></label>

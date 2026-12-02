@@ -19,6 +19,10 @@ import { couponStatus, offerText } from "@/lib/coupons";
 import { PolicyEditor } from "@/components/PolicyEditor";
 import { StatusPill } from "@/components/StatusPill";
 import { getStudiosForAdmin, parseLocation, setStudioLogin, slugify } from "@/lib/admin-studios";
+import { getArtistsForAdmin, likelyDuplicates } from "@/lib/artists";
+import { searchArtists } from "@/lib/artist-core";
+import { initials } from "@/lib/styles";
+import { mergeArtists, saveArtist, setArtistSuspended } from "./artist-actions";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -135,6 +139,18 @@ async function studioLogin(formData: FormData) {
   redirect(r.ok ? `/admin?login=${encodeURIComponent(r.name)}#studios` : `/admin?studio=login-${r.error}#studios`);
 }
 
+const ARTIST_MSG: Record<string, string> = {
+  saved: "Artist saved. Their workshops show the new details.", suspended: "Artist suspended: hidden from pickers and search. Their workshops keep the name.",
+  restored: "Artist is back in pickers and search.", merged: "Merged. Workshops and details now sit on one record.",
+  name: "Give the artist a name.", instagram: "That doesn't look like an Instagram handle.", email: "That email doesn't look right.",
+  "dupe-ig": "Another artist already has that Instagram handle. Merge the two instead.", failed: "Couldn't save that. Try again.",
+  "contacts-failed": "Saved the name and handle, but not the contact details. Check the phone and WhatsApp numbers.",
+  "merge-confirm": "Tick the box to confirm they're the same person.", "merge-pick": "Enter two different cueD IDs.",
+  "merge-missing": "One of those cueD IDs isn't on cueD.", "merge-failed": "Couldn't merge.", missing: "Artist not found.",
+  config: "Add SUPABASE_SERVICE_ROLE_KEY in Vercel to manage artists.",
+};
+const ARTIST_STATUS: Record<string, [string, string]> = { approved: ["On cueD", "live"], listed: ["Listed", "off"], suspended: ["Suspended", "off"] };
+
 const STUDIO_MSG: Record<string, string> = {
   saved: "Studio saved.", added: "Studio added. It shows on the site straight away.",
   name: "Give the studio a name.", location: "Map pin should look like 12.9352, 77.6245, or be a Google Maps link with the pin in it.",
@@ -149,7 +165,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
-  const [allTeachers, allPhotos] = await Promise.all([getTeachers(), getStudioPhotos()]);
+  const [allTeachers, allPhotos, allArtists] = await Promise.all([getTeachers(), getStudioPhotos(), getArtistsForAdmin()]);
+  // Artists: search (name, @handle or cueD ID) and a status filter; most workshops first when not searching.
+  const aq = (sp.aq ?? "").trim();
+  const ast = ["listed", "approved", "suspended"].includes(sp.ast ?? "") ? sp.ast! : "";
+  const byStatus = allArtists.filter((a) => !ast || a.status === ast);
+  // searchArtists leaves out suspended artists, so search them as listed when that's the filter.
+  const searchable = byStatus.map((a) => (a.status === "suspended" ? { ...a, status: "listed" as const } : a));
+  const shownArtists = (aq
+    ? searchArtists(searchable, aq, 200).map((x) => byStatus.find((a) => a.id === x.id)!)
+    : [...byStatus].sort((a, b) => b.workshops - a.workshops || a.name.localeCompare(b.name))).slice(0, 200);
+  // Likely duplicates: the record to keep first (one with a login, then the most workshops).
+  const dupes = likelyDuplicates(allArtists.filter((a) => a.status !== "suspended"))
+    .map((g) => [...g].sort((a, b) => (b.user_id ? 1 : 0) - (a.user_id ? 1 : 0) || b.workshops - a.workshops));
   // Every coupon across studios, with confirmed uses and total discount given.
   const adminDb = getAdminSupabase();
   const [{ data: couponData }, { data: redemptionData }] = adminDb
@@ -289,6 +317,82 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <div className="row w4"><button className="btn" type="submit">Add studio</button></div>
             </form>
           </details>
+        </div>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="artists"><h2>Artists</h2><span>{allArtists.filter((a) => a.status === "approved").length} on cueD · {allArtists.filter((a) => a.status === "listed").length} listed · {allArtists.length} total</span></div>
+        {sp.artist && <p className={["saved", "suspended", "restored", "merged"].includes(sp.artist) ? "ok" : "err"} role="status">{ARTIST_MSG[sp.artist] ?? ARTIST_MSG.failed}{sp.artist === "merged" && sp.code ? ` Kept ${sp.code}.` : ""}{sp.why ? ` ${sp.why}` : ""}</p>}
+        <div className="artistadmin">
+          <form method="get" action="/admin#artists" className="row" role="search" style={{ marginBottom: 12 }}>
+            <label className="field" style={{ flex: "1 1 220px" }}>Search artists<input id="aq" name="aq" defaultValue={aq} placeholder="Name, @handle or cueD ID" autoCapitalize="none" /></label>
+            <label className="field">Status<select id="ast" name="ast" defaultValue={ast}><option value="">All</option><option value="approved">On cueD</option><option value="listed">Listed</option><option value="suspended">Suspended</option></select></label>
+            <button className="btn ghost" type="submit">Search</button>
+            {(aq || ast) && <Link className="btn ghost" href="/admin#artists">Clear</Link>}
+          </form>
+          {dupes.length > 0 && (
+            <details className="panel" style={{ marginBottom: 12 }}>
+              <summary><b>Likely duplicates ({dupes.length})</b> <span className="sub">same name once spaces and dots are ignored</span></summary>
+              {dupes.map((g) => g.slice(1).map((d) => (
+                <form key={`${g[0].id}-${d.id}`} action={mergeArtists} className="row" style={{ marginTop: 10 }}>
+                  <input type="hidden" name="keep" value={g[0].code} /><input type="hidden" name="drop" value={d.code} />
+                  <span>Keep <b>{g[0].name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{g[0].code}</span>{g[0].instagram ? ` @${g[0].instagram}` : ""} ({g[0].workshops} workshops) and merge in <b>{d.name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{d.code}</span>{d.instagram ? ` @${d.instagram}` : ""} ({d.workshops})</span>
+                  <label className="row fine"><input type="checkbox" name="confirm" value="yes" required /> Same person</label>
+                  <button className="btn ghost" type="submit">Merge</button>
+                </form>
+              )))}
+            </details>
+          )}
+          <details className="panel" style={{ marginBottom: 12 }} open={sp.artist?.startsWith("merge-")}>
+            <summary><b>Merge two artists</b> <span className="sub">by cueD ID</span></summary>
+            <form action={mergeArtists} className="mergeform" style={{ marginTop: 12 }}>
+              <label className="field">Keep this cueD ID<input id="merge-keep" name="keep" required minLength={6} maxLength={6} style={{ textTransform: "uppercase" }} /></label>
+              <label className="field">Merge in (then delete) this cueD ID<input id="merge-drop" name="drop" required minLength={6} maxLength={6} style={{ textTransform: "uppercase" }} /></label>
+              <label className="row fine"><input type="checkbox" name="confirm" value="yes" required /> I&apos;ve checked these are the same person</label>
+              <button className="btn" type="submit">Merge</button>
+            </form>
+            <p className="fine" style={{ marginTop: 8 }}>Workshops, contact details and any login move to the kept record (its own details win where both have one). The other cueD ID is retired. Not possible when both have a login.</p>
+          </details>
+          <div className="tablewrap" style={{ marginTop: 0 }}>
+            <table>
+              <thead><tr><th>Artist</th><th>cueD ID</th><th>Instagram</th><th>Status</th><th>Added by</th><th>Workshops</th><th></th></tr></thead>
+              <tbody>
+                {shownArtists.map((a) => (
+                  <tr key={a.id}>
+                    <td>{a.photo_url
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img className="apick-av" src={a.photo_url} alt="" width={32} height={32} loading="lazy" />
+                      : <span className="apick-av" style={{ background: gradient(a.name) }} aria-hidden="true">{initials(a.name)}</span>}<b>{a.name}</b>
+                      {(a.email || a.phone) && <span className="sub">{[a.phone, a.email].filter(Boolean).join(" · ")}</span>}</td>
+                    <td><span className="mono-code" style={{ fontSize: 14 }}>{a.code}</span></td>
+                    <td>{a.instagram ? `@${a.instagram}` : "–"}</td>
+                    <td><span className={`pill ${ARTIST_STATUS[a.status]?.[1] ?? "off"}`}>{ARTIST_STATUS[a.status]?.[0] ?? a.status}</span></td>
+                    <td>{a.created_by_studio ? studioName.get(a.created_by_studio) ?? "–" : "cueD"}</td>
+                    <td>{a.workshops}</td>
+                    <td>
+                      <details>
+                        <summary className="btn ghost">Edit</summary>
+                        <form action={saveArtist} className="grid" style={{ marginTop: 10, minWidth: 280 }}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <label className="field w2">Name<input id={`an-${a.id}`} name="name" required maxLength={80} defaultValue={a.name} /></label>
+                          <label className="field w2">Instagram<input id={`ai-${a.id}`} name="instagram" defaultValue={a.instagram ? `@${a.instagram}` : ""} placeholder="@artist" /></label>
+                          <label className="field w4">Photo link<input id={`ap-${a.id}`} name="photo_url" type="url" defaultValue={a.photo_url ?? ""} placeholder="https://…" /></label>
+                          <label className="field w2">Phone<input id={`aph-${a.id}`} name="phone" type="tel" defaultValue={a.phone ?? ""} /></label>
+                          <label className="field w2">WhatsApp<input id={`aw-${a.id}`} name="whatsapp" type="tel" defaultValue={a.whatsapp ?? ""} /></label>
+                          <label className="field w4">Email<input id={`ae-${a.id}`} name="email" type="email" defaultValue={a.email ?? ""} /></label>
+                          <div className="row w4"><button className="btn" type="submit">Save artist</button></div>
+                        </form>
+                        <form action={setArtistSuspended} className="row" style={{ marginTop: 8 }}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="op" value={a.status === "suspended" ? "restore" : "suspend"} />
+                          <button className="btn ghost" type="submit">{a.status === "suspended" ? "Unsuspend" : "Suspend"}</button>
+                        </form>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+                {shownArtists.length === 0 && <tr><td colSpan={7} className="sub">{allArtists.length ? "No artist matches." : "No artists yet. Run migration 0023; artists then appear here as studios add workshops."}</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>

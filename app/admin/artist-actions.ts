@@ -1,0 +1,77 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getSupabase, getViewer } from "@/lib/supabase";
+import { getAdminSupabase } from "@/lib/admin";
+import { parseInstagramHandle } from "@/lib/instagram";
+import { cleanPhone, cleanWhatsapp, safeUrl } from "@/lib/studio-profile";
+
+/** Site-admin actions for the shared artist directory (/admin → Artists). Every one checks the admin role first. */
+const back = (q: string) => `/admin?${q}#artists`;
+
+async function adminDb() {
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const db = getAdminSupabase();
+  if (!db) redirect(back("artist=config"));
+  return db;
+}
+
+function refresh() {
+  revalidatePath("/admin");
+  revalidatePath("/");
+}
+
+/** Edit an artist's public details and private contacts. Workshops linked to them show the new name and handle. */
+export async function saveArtist(formData: FormData) {
+  const db = await adminDb();
+  const s = (k: string) => String(formData.get(k) ?? "").trim();
+  const id = s("id");
+  const name = s("name").replace(/\s+/g, " ").slice(0, 80);
+  if (!id || !name) redirect(back("artist=name"));
+  const ig = parseInstagramHandle(s("instagram"));
+  if (ig === false) redirect(back("artist=instagram"));
+  const email = s("email").toLowerCase();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(back("artist=email"));
+  const { error } = await db.from("choreographers").update({ name, instagram: ig, photo_url: safeUrl(s("photo_url")) }).eq("id", id);
+  if (error) redirect(back(error.code === "23505" ? "artist=dupe-ig" : "artist=failed"));
+  const { error: cErr } = await db.from("artist_contacts").upsert({
+    choreographer_id: id, phone: cleanPhone(s("phone")), whatsapp: cleanWhatsapp(s("whatsapp")), email: email || null, updated_at: new Date().toISOString(),
+  }, { onConflict: "choreographer_id" });
+  await db.from("workshops").update({ choreographer_name: name, artist_instagram: ig }).eq("choreographer_id", id);
+  refresh();
+  redirect(back(cErr ? "artist=contacts-failed" : "artist=saved"));
+}
+
+/** Suspend (hidden from pickers and search; workshops keep the name) or bring back. */
+export async function setArtistSuspended(formData: FormData) {
+  const db = await adminDb();
+  const id = String(formData.get("id") ?? "");
+  const suspend = formData.get("op") === "suspend";
+  const { data: a } = await db.from("choreographers").select("user_id").eq("id", id).maybeSingle();
+  if (!a) redirect(back("artist=missing"));
+  const status = suspend ? "suspended" : a.user_id ? "approved" : "listed";
+  const { error } = await db.from("choreographers").update({ status }).eq("id", id);
+  refresh();
+  redirect(back(error ? "artist=failed" : suspend ? "artist=suspended" : "artist=restored"));
+}
+
+/** Merge a duplicate into the record to keep, by cueD IDs. The database function does the work in one go. */
+export async function mergeArtists(formData: FormData) {
+  const db = await adminDb();
+  const keep = String(formData.get("keep") ?? "").trim().toUpperCase();
+  const drop = String(formData.get("drop") ?? "").trim().toUpperCase();
+  if (formData.get("confirm") !== "yes") redirect(back("artist=merge-confirm"));
+  if (!keep || !drop || keep === drop) redirect(back("artist=merge-pick"));
+  const { data } = await db.from("choreographers").select("id, code").in("code", [keep, drop]);
+  const k = data?.find((r) => r.code === keep), d = data?.find((r) => r.code === drop);
+  if (!k || !d) redirect(back("artist=merge-missing"));
+  // As the signed-in admin when possible (is_admin() passes); the service role is allowed too.
+  const userDb = await getSupabase();
+  let { error } = await (userDb ?? db).rpc("merge_artists", { p_keep: k.id, p_drop: d.id });
+  if (error && userDb) ({ error } = await db.rpc("merge_artists", { p_keep: k.id, p_drop: d.id }));
+  refresh();
+  if (error) redirect(back(`artist=merge-failed&why=${encodeURIComponent(error.message.slice(0, 140))}`));
+  redirect(back(`artist=merged&code=${keep}`));
+}

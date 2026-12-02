@@ -2,6 +2,7 @@
 // Studios are real; every workshop here is a SAMPLE placeholder (mirrors supabase/seed.sql).
 import type { Studio, StudioPhoto, Teacher, Workshop } from "./types";
 import { istDay } from "./format";
+import type { Artist } from "./artist-core";
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -57,6 +58,21 @@ const ARTIST_PHOTO: Record<string, string> = {
 };
 export const samplePoster = (artist: string) =>
   ARTIST_PHOTO[artist] ? `https://www.getcued.in/sample-artists/${ARTIST_PHOTO[artist]}.jpg` : null;
+
+// SAMPLE artist directory (part A), so the artist picker and admin Artists list work without a database. The names
+// match the sample workshops above; codes, handles and phones are made up. Two are approved, one is a duplicate
+// spelling (to show "likely duplicates" in admin), the rest are listed by a studio.
+export const SAMPLE_ARTISTS: (Artist & { phone?: string | null; email?: string | null; created_by_studio?: string | null })[] = [
+  { id: "sa1", code: "G7TH2K", slug: "gaurav-thukral", name: "Gaurav Thukral", instagram: "sample.gaurav", photo_url: samplePoster("Gaurav Thukral"), status: "approved", phone: "+919000000101", created_by_studio: "s1" },
+  { id: "sa2", code: "S8NA88", slug: "sonali-bhadauria", name: "Sonali Bhadauria", instagram: "sample.sonali", photo_url: samplePoster("Sonali Bhadauria"), status: "approved", created_by_studio: "s2" },
+  { id: "sa3", code: "AN3LXP", slug: "alexander-noel", name: "Alexander Noel", instagram: null, photo_url: samplePoster("Alexander Noel"), status: "listed", phone: "+919000000103", created_by_studio: "s4" },
+  { id: "sa4", code: "ANV5SH", slug: "anvi-shetty", name: "Anvi Shetty", instagram: "sample.anvi", photo_url: samplePoster("Anvi Shetty"), status: "listed", created_by_studio: "s3" },
+  { id: "sa5", code: "JRD4NX", slug: "jordan", name: "Jordan", instagram: "sample.jordan", photo_url: samplePoster("Jordan"), status: "listed", created_by_studio: "s1" },
+  { id: "sa6", code: "SGR8BR", slug: "sagar-bora", name: "Sagar Bora", instagram: "sample.sagar", photo_url: samplePoster("Sagar Bora"), status: "listed", created_by_studio: "s2" },
+  { id: "sa7", code: "HMN6DL", slug: "himanshu-dulani", name: "Himanshu Dulani", instagram: "sample.himanshu", photo_url: samplePoster("Himanshu Dulani"), status: "listed", email: "sample.himanshu@example.com", created_by_studio: "s1" },
+  { id: "sa8", code: "HMN7DQ", slug: "himanshu-dulani-2", name: "himanshu.dulani", instagram: null, photo_url: null, status: "listed", created_by_studio: "s4" },
+  { id: "sa9", code: "VNS2AR", slug: "sample-artist-vins", name: "Sample Artist Vins", instagram: "sample.vins.artist", photo_url: null, status: "listed", created_by_studio: "s1" },
+];
 
 function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested]: Row): Workshop {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;

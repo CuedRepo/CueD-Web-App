@@ -4,9 +4,10 @@ import { parseWorkshop } from "@/lib/workshop-input";
 import { MEDIA_FIELDS } from "@/lib/data";
 import { videoFields } from "@/lib/video";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
+import { artistDisplay, resolveWorkshopArtist } from "@/lib/artists";
 
 export const OPTIONS = preflight;
-const BASE = "id, title, choreographer_name, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
+const BASE = "id, title, choreographer_id, choreographer_name, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
 const FIELDS = `${BASE}, ${MEDIA_FIELDS}`;
 
 /** GET /api/v1/studio/workshops — this studio's workshops from the last week onwards, any status. */
@@ -26,17 +27,25 @@ export async function GET(req: Request) {
   })) });
 }
 
-/** POST /api/v1/studio/workshops — publish a workshop (goes live straight away). */
+/**
+ * POST /api/v1/studio/workshops — publish a workshop (goes live straight away).
+ * The artist: `choreographer_id` from GET /artists (preferred), or the older `choreographer_name` (+ `artist_instagram`),
+ * which is linked to the same artist record (found or created, never duplicated). Either way the workshop's
+ * choreographer_name and artist_instagram are copied from the artist record.
+ */
 export async function POST(req: Request) {
   const c = await requireStudio(req);
   if (c instanceof NextResponse) return c;
-  const body = await readJson<Record<string, unknown>>(req);
+  const raw = await readJson<Record<string, unknown>>(req);
+  const who = await resolveWorkshopArtist(raw, { studioId: c.studioId, callerDb: c.db, missingMessage: "choreographer_id (or choreographer_name) is required" });
+  if (!who || "error" in who) return fail(400, "invalid_workshop", who?.error ?? "choreographer_id (or choreographer_name) is required");
+  const body: Record<string, unknown> = { ...raw, ...artistDisplay(who.artist) };
   const parsed = parseWorkshop(body, false, { studioId: c.studioId, lenientVideo: true });
   if ("error" in parsed) return fail(400, "invalid_workshop", parsed.error);
   const share = parseSharePercent(body.artist_share_percent);
   if (share === false) return fail(400, "invalid_workshop", "artist_share_percent must be a whole number from 0 to 100");
   const { data, error } = await c.db.from("workshops")
-    .insert({ ...parsed.data, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
+    .insert({ ...parsed.data, choreographer_id: who.artist.id, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
     .select(FIELDS).single();
   if (error) return fail(400, "create_failed", error.message);
   const row = data as unknown as { id: string; video_url: string | null };

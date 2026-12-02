@@ -59,12 +59,24 @@ export const openapi = {
         type: "object", description: "Display only",
         properties: { id: { type: "string" }, studio_id: { type: "string" }, name: { type: "string" }, instagram: { type: ["string", "null"] }, photo_url: { type: ["string", "null"] }, sort: { type: "integer" } },
       },
+      Artist: {
+        type: "object", description: "One real person in the shared artist directory. Every studio picks the same record.",
+        properties: {
+          id: { type: "string", format: "uuid" }, code: { type: "string", description: "cueD artist ID: 6 characters from 23456789ABCDEFGHJKLMNPQRSTUVWXYZ (no 0/O/1/I), e.g. A7K2Q9. Never changes." },
+          name: { type: "string" }, instagram: { type: ["string", "null"], description: "Handle without @" }, photo_url: { type: ["string", "null"] },
+          status: { enum: ["listed", "approved"], description: "approved = has a cueD artist account; listed = added by a studio, no login yet" },
+        },
+      },
       PolicyPreset: { enum: ["no_refunds", "24h_full", "48h_full", "custom", null], description: "Refund policy preset; null means the cueD default. See docs/API.md for the wording." },
       WorkshopInput: {
         type: "object",
-        required: ["choreographer_name", "starts_at"],
+        required: ["starts_at"],
+        description: "Name the artist with choreographer_id (preferred) or, as older apps do, choreographer_name (+ artist_instagram). One of the two is required to create a workshop. Either way the workshop is linked to one artist record and its choreographer_name / artist_instagram are copied from it.",
         properties: {
-          title: { type: "string" }, choreographer_name: { type: "string" }, song: { type: "string" },
+          title: { type: "string" },
+          choreographer_id: { type: "string", format: "uuid", description: "An artist's id from GET /artists or POST /studio/artists (preferred)" },
+          choreographer_name: { type: "string", description: "Older apps: the artist's name. Found in the directory (by handle, then name) or added once; never duplicated." },
+          song: { type: "string" },
           starts_at: { type: "string", format: "date-time", description: "Or send date (YYYY-MM-DD) + time (HH:MM, IST)" },
           duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
           registration_url: { type: "string" }, video_url: { type: "string", description: "YouTube link (watch, youtu.be, shorts, live), Instagram post/reel link, or public_url from /studio/uploads (kind video). https:// is optional; tracking parameters are removed. Links that can't be played are saved as no video." },
@@ -169,8 +181,32 @@ export const openapi = {
         google_rating: { type: ["number", "null"] }, google_review_count: { type: ["integer", "null"] }, facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } }, cover_image_url: { type: "string" },
         artist_share_percent: { type: "integer", minimum: 0, maximum: 100, description: "Default artist share for this studio's workshops (private; default 70)" } } }), responses: { 200: { description: "Saved" }, 400: err, 401: err } },
     },
+    "/artists": {
+      get: {
+        summary: "Search the shared artist directory", security: auth,
+        description: "Studio or admin login. Searches name, @handle and cueD ID. Approved and listed artists only (approved first), at most 20.",
+        parameters: [{ name: "q", in: "query", schema: { type: "string" } }],
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Artist" } } } }) }, 401: err, 403: err },
+      },
+    },
+    "/studio/artists": {
+      post: {
+        summary: "Add an artist to the directory (with the duplicate guard)", security: auth,
+        description: "Needs name and instagram or phone. If the handle or phone is already on cueD, nothing is created: 200 with existing: true and that artist. If the name matches an artist already on cueD: 409 similar_name with `matches`; send again with force: true to add a new one anyway. Otherwise 201. The admin may send studio_id.",
+        requestBody: json({ type: "object", required: ["name"], properties: {
+          name: { type: "string", maxLength: 80 }, instagram: { type: "string", description: "@handle, handle or profile link" }, phone: { type: "string" },
+          email: { type: "string", description: "Optional. Private; used to send the artist their cueD ID." }, force: { type: "boolean" }, studio_id: { type: "string", description: "Admin only" },
+        } }),
+        responses: {
+          200: { description: "Already on cueD", ...json({ type: "object", properties: { data: { $ref: "#/components/schemas/Artist" }, existing: { const: true }, matched_by: { enum: ["instagram", "phone"] }, message: { type: "string" } } }) },
+          201: { description: "Added", ...json({ type: "object", properties: { data: { $ref: "#/components/schemas/Artist" }, existing: { const: false } } }) },
+          400: err, 401: err, 403: err,
+          409: { description: "similar_name (with matches: Artist[]) or artist_unavailable", ...json({ type: "object", properties: { error: { type: "object" }, matches: { type: "array", items: { $ref: "#/components/schemas/Artist" } } } }) },
+        },
+      },
+    },
     "/studio/workshops": {
-      get: { summary: "This studio's workshops", security: auth, responses: { 200: { description: "OK" }, 401: err } },
+      get: { summary: "This studio's workshops (each with choreographer_id)", security: auth, responses: { 200: { description: "OK" }, 401: err } },
       post: { summary: "Publish a workshop", security: auth, requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 201: { description: "Created" }, 400: err, 401: err } },
     },
     "/studio/workshops/{id}": {
