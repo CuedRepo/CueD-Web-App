@@ -1,5 +1,6 @@
 import { clientFor, fail, ok, preflight } from "@/lib/api";
 import { getOverview } from "@/lib/admin-stats";
+import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 
 export const OPTIONS = preflight;
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
   if (!user) return fail(401, "unauthorized", "Sign in first.");
   const { data: profile } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (profile?.role !== "admin") return fail(403, "forbidden", "Site admin only.");
-  const o = await getOverview();
-  return o ? ok({ data: o }) : fail(503, "not_configured", "SUPABASE_SERVICE_ROLE_KEY is missing.");
+  const [o, counts] = await Promise.all([getOverview(), getArtistVenueCounts()]);
+  // artists, halls and requests (Phase 1) are additive to the earlier response.
+  return o ? ok({ data: { ...o, ...(counts ?? {}) } }) : fail(503, "not_configured", "SUPABASE_SERVICE_ROLE_KEY is missing.");
 }

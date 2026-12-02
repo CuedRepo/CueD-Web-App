@@ -195,6 +195,23 @@ Admin: `GET /admin/artist-applications` (pending, with `login_email`, `claim`, `
 
 `GET /artists` also works for approved artists. When a studio creates a workshop with an artist we have an email for, that artist is emailed once (listed artists get their cueD ID and a sign-up link; switching the workshop to another artist emails the new one).
 
+### Artist dashboard
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/artist/overview` | `{ upcoming, seats_filled, seats_total, interested, pending_requests, estimated_share_inr, estimated_total_inr }`. The share is an **estimate** (label it "Estimated, settled by the studio"): each workshop's artist split (its own, else the studio default, else 70%) of its cueD bookings (paid online, plus pay-at-studio while online payment is off) and the spots the studio filled itself at the listed price. |
+| GET | `/artist/workshops` | Live workshops linked to the artist at any studio, soonest first: `id, title, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, status, poster_url, studio { name, slug }, hall { name }, interested, past`. |
+| GET | `/artist/workshops/{id}/attendees` | `{ checked_in, total, data: [{ name, checked_in }] }`: **names only**, no phones, emails, ages, amounts or ticket codes. `404` for a workshop that isn't the artist's. |
+
+Studios browsing artists:
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/studio/artists?q=` | Approved artists first, then listed ones (not on cueD yet); suspended never. Each with `code, name, instagram, photo_url, status, phone, whatsapp, workshops` (live on cueD) and `at_this_studio`. |
+| GET | `/studio/artists/{code}` | One artist by cueD ID: `artist`, `contacts` (phone, WhatsApp, bio, showreel_url, experience; never the email) and `recent` workshops on cueD. To create a workshop with them, open the form with the artist picked (website: `/submit?artist={code}`). |
+
+`GET /admin/overview` also returns `artists { approved, listed, pending_applications }`, `halls { total, active }` and `requests { pending, accepted_this_month }`.
+
 ### Venues and workshop requests
 
 Approved artists see studios' halls and when they're free, and ask a studio to run a workshop with them at a free time. Nothing is booked or paid for a hall: the studio accepts by publishing the workshop, or declines with a reason. Requests are private to the artist, the studio and the admin.

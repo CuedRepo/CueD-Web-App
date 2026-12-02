@@ -1,9 +1,27 @@
 import { NextResponse } from "next/server";
-import { ok, fail, preflight, readJson, requireDirectoryReader } from "@/lib/api";
+import { ok, fail, preflight, readJson, requireDirectoryReader, requireStudio } from "@/lib/api";
+import { browseArtists } from "@/lib/artist-dashboard-server";
 import { artistJson, createListedArtist } from "@/lib/artists";
 import { EXISTING_ARTIST_MESSAGE, parseNewArtist } from "@/lib/artist-core";
 
 export const OPTIONS = preflight;
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/v1/studio/artists?q= — the studio's Artists tab: approved artists first, then listed ones (not on cueD
+ * yet); suspended never. Each with code, name, instagram, photo_url, status, phone, whatsapp, `workshops` (live on
+ * cueD) and `at_this_studio`. Without q: everyone (up to 300).
+ */
+export async function GET(req: Request) {
+  const c = await requireStudio(req);
+  if (c instanceof NextResponse) return c;
+  const q = (new URL(req.url).searchParams.get("q") ?? "").slice(0, 80);
+  const list = await browseArtists(c.db, c.studioId, q);
+  return ok({ data: list.map((a) => ({
+    id: a.id, code: a.code, name: a.name, instagram: a.instagram, photo_url: a.photo_url, status: a.status,
+    phone: a.phone, whatsapp: a.whatsapp, workshops: a.workshops, at_this_studio: a.atThisStudio,
+  })) });
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

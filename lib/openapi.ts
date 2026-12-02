@@ -242,6 +242,19 @@ export const openapi = {
       post: { summary: "Reject with a note the artist sees", security: auth,
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ type: "object", required: ["note"], properties: { note: { type: "string", maxLength: 500 } } }), responses: { 200: { description: "Rejected" }, 400: err } },
     },
+    "/artist/overview": {
+      get: { summary: "The artist's numbers and estimated share", security: auth,
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "object", properties: {
+          upcoming: { type: "integer" }, seats_filled: { type: "integer" }, seats_total: { type: ["integer", "null"] }, interested: { type: "integer" }, pending_requests: { type: "integer" },
+          estimated_share_inr: { type: "integer", description: "Estimated, settled by the studio" }, estimated_total_inr: { type: "integer" } } } } }) }, 403: err } },
+    },
+    "/artist/workshops": {
+      get: { summary: "Live workshops linked to the artist (any studio), with interested and past", security: auth, responses: { 200: { description: "OK" }, 403: err } },
+    },
+    "/artist/workshops/{id}/attendees": {
+      get: { summary: "Who's booked: names and checked-in only", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { checked_in: { type: "integer" }, total: { type: "integer" }, data: { type: "array", items: { type: "object", properties: { name: { type: "string" }, checked_in: { type: "boolean" } } } } } }) }, 403: err, 404: err } },
+    },
     "/venues": {
       get: { summary: "Studios' halls and their free windows (approved artists)", security: auth,
         parameters: [{ name: "from", in: "query", schema: { type: "string", format: "date" } }, { name: "days", in: "query", schema: { type: "integer", minimum: 1, maximum: 28 } }, { name: "q", in: "query", schema: { type: "string" } }],
@@ -265,7 +278,13 @@ export const openapi = {
       post: { summary: "Decline with a reason the artist sees", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
         requestBody: json({ type: "object", required: ["reply"], properties: { reply: { type: "string", maxLength: 300 } } }), responses: { 200: { description: "Declined" }, 400: err, 409: err } },
     },
+    "/studio/artists/{code}": {
+      get: { summary: "An artist's profile for studios (by cueD ID): contacts, bio, showreel, recent workshops", security: auth,
+        parameters: [{ name: "code", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 403: err, 404: err } },
+    },
     "/studio/artists": {
+      get: { summary: "Browse artists: approved first, then listed; with workshop counts and contacts", security: auth,
+        parameters: [{ name: "q", in: "query", schema: { type: "string" } }], responses: { 200: { description: "OK" }, 403: err } },
       post: {
         summary: "Add an artist to the directory (with the duplicate guard)", security: auth,
         description: "Needs name and instagram or phone. If the handle or phone is already on cueD, nothing is created: 200 with existing: true and that artist. If the name matches an artist already on cueD: 409 similar_name with `matches`; send again with force: true to add a new one anyway. Otherwise 201. The admin may send studio_id.",

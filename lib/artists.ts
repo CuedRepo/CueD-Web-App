@@ -102,6 +102,17 @@ export async function getArtist(id: string, callerDb?: SupabaseClient | null): P
   return (data as Artist | null) ?? null;
 }
 
+/** One artist by cueD ID (not suspended), or null. */
+export async function getArtistByCode(code: string, callerDb?: SupabaseClient | null): Promise<Artist | null> {
+  if (!isArtistCode(code)) return null;
+  const c = code.trim().toUpperCase();
+  if (!supabaseConfigured) return getSampleStore().artists.find((a) => a.code === c && a.status !== "suspended") ?? null;
+  const db = getAdminSupabase() ?? callerDb;
+  if (!db) return null;
+  const { data } = await db.from("choreographers").select(ARTIST_FIELDS).eq("code", c).neq("status", "suspended").maybeSingle();
+  return (data as Artist | null) ?? null;
+}
+
 /** "+ Add a new artist" with the duplicate guard. `studioId` is who adds them (null for the admin). */
 export async function createListedArtist(studioId: string | null, input: NewArtistInput, opts: { force?: boolean; callerDb?: SupabaseClient | null } = {}): Promise<CreateResult> {
   return createOrFindArtist(artistStore(opts.callerDb), input, studioId, opts.force);
