@@ -1036,3 +1036,19 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
 .appcard { display: grid; gap: 10px; }
 .appcard .pill { margin-left: 6px; }
 .adminbadge { display: inline-block; margin-top: 10px; background: var(--accent-fill); color: #fff; font-weight: 700; font-size: 13px; border-radius: 999px; padding: 6px 12px; text-decoration: none; }
+
+/* Venues and requests (part D). */
+.weeknav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+.venue { display: grid; gap: 14px; }
+.venue h3 { margin: 0; font-size: 18px; }
+.venuehall { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.hallfacs { display: flex; gap: 6px; flex-wrap: wrap; font-size: 15px; }
+a.freechip { text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+a.freechip:hover, a.freechip:focus-visible { filter: brightness(1.08); outline: 2px solid var(--ok); outline-offset: 1px; }
+.reqsheet { border-color: var(--accent); scroll-margin-top: 80px; }
+.reqcard { display: grid; gap: 8px; }
+.reqcard .who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reqcard dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; }
+.reqcard dt { color: var(--muted); }
+.reqcard dd { margin: 0; }
+.dashtabs .tabbadge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }

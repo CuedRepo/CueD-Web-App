@@ -195,6 +195,23 @@ Admin: `GET /admin/artist-applications` (pending, with `login_email`, `claim`, `
 
 `GET /artists` also works for approved artists. When a studio creates a workshop with an artist we have an email for, that artist is emailed once (listed artists get their cueD ID and a sign-up link; switching the workshop to another artist emails the new one).
 
+### Venues and workshop requests
+
+Approved artists see studios' halls and when they're free, and ask a studio to run a workshop with them at a free time. Nothing is booked or paid for a hall: the studio accepts by publishing the workshop, or declines with a reason. Requests are private to the artist, the studio and the admin.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/venues?from=&days=&q=` | Approved artists. Studios with active halls: `{ from, days, data: [{ studio: { id, slug, name, area, lat, lng }, halls: [{ id, name, capacity_people, size_sqft, floor, facilities, photo_url, notes, hours, days: [{ day, weekday, windows: [{ start, end, minutes }] }], requested: [{ starts_at, duration_minutes }] }] }] }`. `from` (YYYY-MM-DD, today to 4 weeks ahead, default today), `days` 1–28 (default 7), `q` searches studio name and area. |
+| POST | `/artist/requests` | `{ hall_id, starts_at (or date + time in IST), duration_minutes, song?, suggested_price_inr?, max_slots?, note? }`. The time must be in the future, on the hour or half past, 60–360 minutes in 30-minute steps, fully inside one of the hall's open ranges that day, and not overlap anything busy. Up to 5 pending requests per artist and 2 per studio (`409 request_limit`). The studio is emailed. |
+| GET | `/artist/requests` | The artist's requests with `status` pending, accepted, declined (with `studio_reply`), withdrawn or expired (still pending when its start passed). |
+| POST | `/artist/requests/{id}/withdraw` | Withdraw a pending request. |
+| GET | `/studio/requests` | `{ data: { pending: [...], answered: [...] } }`: requests to this studio (answered = the last 30 days), each with the `artist`, their `contacts` (phone, WhatsApp) and the `hall`. |
+| POST | `/studio/requests/{id}/decline` | `{ "reply": "Hall not free then" }` (required). The artist is emailed. |
+
+To **accept**, create the workshop with `POST /studio/workshops` and `request_id` (prefill it from the request: `choreographer_id`, `hall_id`, `starts_at`, `duration_minutes`, `song`, `suggested_price_inr` as `price_inr`, `max_slots` as `capacity`). The request becomes `accepted` with the new `workshop_id`; the response adds `request_accepted`. The artist is emailed.
+
+Pending and accepted requests count as busy for their hall, so the same free time can't be requested twice.
+
 ### Halls
 
 A studio can list up to 10 halls it rents out, each with weekly open hours and blocked times. Approved artists will see the free times and send workshop requests (nothing is booked or paid for a hall). Halls, hours and blocks are never public: halls and hours are visible to studio logins, approved artists and the admin; blocks (and their private `reason`) only to the studio and the admin. Times are Bengaluru time.

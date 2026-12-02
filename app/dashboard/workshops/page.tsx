@@ -61,6 +61,7 @@ export default async function WorkshopsTab({ searchParams }: { searchParams: Pro
         {sp.err && <span className="err" role="alert">{sp.err === "overfill" ? "Filled can't be more than capacity." : "Couldn't save that. Try again."}</span>}</div>
       {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
       {sp.edited && <p className="ok">Workshop updated</p>}
+      {sp.request_err && <p className="err" role="alert">The workshop is live, but the request couldn&apos;t be marked accepted: {sp.request_err}</p>}
       <div className="tablewrap" style={{ marginTop: 0 }}>
         <table>
           <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Filled / capacity</th><th></th></tr></thead>

@@ -79,6 +79,17 @@ export const openapi = {
         },
       },
       HallBlock: { type: "object", properties: { id: { type: "string" }, hall_id: { type: "string" }, starts_at: { type: "string", format: "date-time" }, ends_at: { type: "string", format: "date-time" }, reason: { type: ["string", "null"], description: "Private to the studio and the admin" } } },
+      ArtistRequest: {
+        type: "object", description: "An approved artist asking a studio to run a workshop with them in a hall. Private to the artist, the studio and the admin.",
+        properties: {
+          id: { type: "string" }, choreographer_id: { type: "string" }, studio_id: { type: "string" }, hall_id: { type: "string" },
+          starts_at: { type: "string", format: "date-time" }, duration_minutes: { type: "integer", minimum: 60, maximum: 360 },
+          song: { type: ["string", "null"] }, suggested_price_inr: { type: ["integer", "null"] }, max_slots: { type: ["integer", "null"] }, note: { type: ["string", "null"] },
+          status: { enum: ["pending", "accepted", "declined", "withdrawn", "expired"], description: "expired = still pending when its start passed" },
+          studio_reply: { type: ["string", "null"], description: "The studio's reason when declined" }, workshop_id: { type: ["string", "null"] },
+          created_at: { type: "string", format: "date-time" }, responded_at: { type: ["string", "null"], format: "date-time" },
+        },
+      },
       PolicyPreset: { enum: ["no_refunds", "24h_full", "48h_full", "custom", null], description: "Refund policy preset; null means the cueD default. See docs/API.md for the wording." },
       WorkshopInput: {
         type: "object",
@@ -94,6 +105,7 @@ export const openapi = {
           registration_url: { type: "string" }, video_url: { type: "string", description: "YouTube link (watch, youtu.be, shorts, live), Instagram post/reel link, or public_url from /studio/uploads (kind video). https:// is optional; tracking parameters are removed. Links that can't be played are saved as no video." },
           artist_instagram: { type: ["string", "null"], description: "@handle, handle or an instagram.com profile link; stored as the bare handle" },
           hall_id: { type: ["string", "null"], description: "Studio endpoints only, optional: one of this studio's halls (GET /studio/halls); null = no specific hall" },
+          request_id: { type: "string", description: "POST /studio/workshops only, optional: the pending artist request this workshop answers; it's accepted when the workshop is saved (response adds request_accepted)" },
           artist_share_percent: { type: ["integer", "null"], minimum: 0, maximum: 100, description: "Studio endpoints only, private: this workshop's own artist share (the studio gets the rest). null = the studio default." },
           poster_url: { type: ["string", "null"], description: "public_url from POST /studio/uploads (kind poster). Must be a file in this studio's folder; empty or null removes it." },
         },
@@ -229,6 +241,29 @@ export const openapi = {
     "/admin/artist-applications/{id}/reject": {
       post: { summary: "Reject with a note the artist sees", security: auth,
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ type: "object", required: ["note"], properties: { note: { type: "string", maxLength: 500 } } }), responses: { 200: { description: "Rejected" }, 400: err } },
+    },
+    "/venues": {
+      get: { summary: "Studios' halls and their free windows (approved artists)", security: auth,
+        parameters: [{ name: "from", in: "query", schema: { type: "string", format: "date" } }, { name: "days", in: "query", schema: { type: "integer", minimum: 1, maximum: 28 } }, { name: "q", in: "query", schema: { type: "string" } }],
+        responses: { 200: { description: "OK" }, 400: err, 403: err } },
+    },
+    "/artist/requests": {
+      get: { summary: "This artist's requests", security: auth, responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/ArtistRequest" } } } }) }, 403: err } },
+      post: { summary: "Request a workshop in a free hall window", security: auth,
+        requestBody: json({ type: "object", required: ["hall_id", "duration_minutes"], properties: {
+          hall_id: { type: "string" }, starts_at: { type: "string", format: "date-time", description: "Or date + time (IST)" }, duration_minutes: { type: "integer", minimum: 60, maximum: 360, multipleOf: 30 },
+          song: { type: "string", maxLength: 160 }, suggested_price_inr: { type: "integer", minimum: 0 }, max_slots: { type: "integer", minimum: 1, maximum: 500 }, note: { type: "string", maxLength: 500 } } }),
+        responses: { 201: { description: "Sent" }, 400: err, 403: err, 409: err } },
+    },
+    "/artist/requests/{id}/withdraw": {
+      post: { summary: "Withdraw a pending request", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "Withdrawn" }, 409: err } },
+    },
+    "/studio/requests": {
+      get: { summary: "Requests to this studio: pending and the last 30 days", security: auth, responses: { 200: { description: "OK" }, 403: err } },
+    },
+    "/studio/requests/{id}/decline": {
+      post: { summary: "Decline with a reason the artist sees", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", required: ["reply"], properties: { reply: { type: "string", maxLength: 300 } } }), responses: { 200: { description: "Declined" }, 400: err, 409: err } },
     },
     "/studio/artists": {
       post: {

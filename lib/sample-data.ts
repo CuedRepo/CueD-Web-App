@@ -95,6 +95,18 @@ export function sampleHallBlocks(now: number = Date.now()): HallBlock[] {
   return [{ id: "sb1", hall_id: "sh1", starts_at: new Date(start).toISOString(), ends_at: new Date(start + DAY).toISOString(), reason: "Sample: private event" }];
 }
 
+/** SAMPLE workshop requests (part D) from the sample artists to Vins Dance Co's halls, relative to `now`. */
+export function sampleRequests(now: number = Date.now()) {
+  const day = (n: number) => istDay(new Date(now + n * DAY));
+  const at = (d: string, hm: string) => new Date(`${d}T${hm}:00+05:30`).toISOString();
+  return [
+    { id: "sr1", choreographer_id: "sa1", studio_id: "s1", hall_id: "sh1", starts_at: at(day(9), "18:00"), duration_minutes: 120, song: "Sample: new single", suggested_price_inr: 900,
+      max_slots: 35, note: "Sample: would love the bigger mirror wall.", status: "pending" as const, studio_reply: null, workshop_id: null, created_at: new Date(now - DAY).toISOString(), responded_at: null },
+    { id: "sr2", choreographer_id: "sa7", studio_id: "s1", hall_id: "sh2", starts_at: at(day(12), "10:00"), duration_minutes: 90, song: "Sample: krump beat", suggested_price_inr: 700,
+      max_slots: 25, note: null, status: "declined" as const, studio_reply: "Fully booked that week", workshop_id: null, created_at: new Date(now - 3 * DAY).toISOString(), responded_at: new Date(now - 2 * DAY).toISOString() },
+  ];
+}
+
 function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested]: Row): Workshop {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;
   return {
