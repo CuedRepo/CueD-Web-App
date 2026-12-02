@@ -10,6 +10,7 @@ const TABS: [string, string][] = [
   ["/dashboard/registrations", "Registrations"],
   ["/dashboard/check-in", "Check-in"],
   ["/dashboard/coupons", "Coupons"],
+  ["/dashboard/halls", "Halls"],
 ];
 
 /** The dashboard's tab bar. Each tab is its own page, so it only loads its own data. */

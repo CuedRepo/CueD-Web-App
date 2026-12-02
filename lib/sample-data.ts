@@ -1,6 +1,6 @@
 // Used only when Supabase is not configured, so the site runs out of the box.
 // Studios are real; every workshop here is a SAMPLE placeholder (mirrors supabase/seed.sql).
-import type { Studio, StudioPhoto, Teacher, Workshop } from "./types";
+import type { HallBlock, Studio, StudioHall, StudioPhoto, Teacher, Workshop } from "./types";
 import { istDay } from "./format";
 import type { Artist } from "./artist-core";
 
@@ -73,6 +73,27 @@ export const SAMPLE_ARTISTS: (Artist & { phone?: string | null; email?: string |
   { id: "sa8", code: "HMN7DQ", slug: "himanshu-dulani-2", name: "himanshu.dulani", instagram: null, photo_url: null, status: "listed", created_by_studio: "s4" },
   { id: "sa9", code: "VNS2AR", slug: "sample-artist-vins", name: "Sample Artist Vins", instagram: "sample.vins.artist", photo_url: null, status: "listed", created_by_studio: "s1" },
 ];
+
+// SAMPLE halls (part B): two at Vins Dance Co (weekend days and weekday evenings), one at Rtribe, so the Halls tab
+// and the free-window preview work without a database. Blocks are placed relative to today.
+export const SAMPLE_HALLS: StudioHall[] = [
+  { id: "sh1", studio_id: "s1", name: "Hall A", capacity_people: 40, size_sqft: 900, floor: "Wooden sprung floor", facilities: ["ac", "mirrors", "sound_system"], photo_url: null,
+    notes: "Sample: mirrors on two walls, speaker provided.", active: true, sort: 0,
+    hours: [5, 6].map((weekday) => ({ weekday, opens: "10:00", closes: "20:00" })).concat([0, 1, 2, 3, 4].map((weekday) => ({ weekday, opens: "18:00", closes: "22:00" }))) },
+  { id: "sh2", studio_id: "s1", name: "Big studio", capacity_people: 80, size_sqft: 1800, floor: "Vinyl dance floor", facilities: ["ac", "mirrors", "sound_system", "changing_room"], photo_url: null,
+    notes: null, active: true, sort: 1, hours: [5, 6].map((weekday) => ({ weekday, opens: "09:00", closes: "13:00" })) },
+  { id: "sh3", studio_id: "s4", name: "Main hall", capacity_people: 30, size_sqft: 700, floor: null, facilities: ["mirrors"], photo_url: null,
+    notes: null, active: true, sort: 0, hours: [{ weekday: 6, opens: "11:00", closes: "19:00" }] },
+];
+
+/** SAMPLE blocks: next Saturday for Hall A (whole day), relative to `now`. */
+export function sampleHallBlocks(now: number = Date.now()): HallBlock[] {
+  const today = istDay(new Date(now));
+  const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7; // Monday = 0
+  const sat = new Date(Date.parse(today + "T00:00:00Z") + (((5 - dow + 7) % 7) || 7) * DAY).toISOString().slice(0, 10);
+  const start = Date.parse(`${sat}T00:00:00+05:30`);
+  return [{ id: "sb1", hall_id: "sh1", starts_at: new Date(start).toISOString(), ends_at: new Date(start + DAY).toISOString(), reason: "Sample: private event" }];
+}
 
 function sampleRow(id: string, [title, slug, choreo, , starts_at, mins, price, song, capacity, filled, interested]: Row): Workshop {
   const s = SAMPLE_STUDIOS.find((x) => x.slug === slug)!;

@@ -48,6 +48,27 @@ export type StudioPhoto = {
   sort: number;
 };
 
+/** A hall a studio rents out (migration 0024). Visible to studios, approved artists and the admin; never public. */
+export type StudioHall = {
+  id: string;
+  studio_id: string;
+  name: string;
+  capacity_people: number | null;
+  size_sqft: number | null;
+  floor: string | null;
+  /** Keys from lib/facilities.ts. */
+  facilities: string[];
+  photo_url: string | null;
+  notes: string | null;
+  active: boolean;
+  sort: number;
+  /** Weekly open ranges, weekday 0 = Monday, "HH:MM" Bengaluru time. */
+  hours: { weekday: number; opens: string; closes: string }[];
+};
+
+/** A blocked time of a hall. `reason` is private to the studio and the admin. */
+export type HallBlock = { id: string; hall_id: string; starts_at: string; ends_at: string; reason: string | null };
+
 export type Booking = {
   id: string;
   name: string;
