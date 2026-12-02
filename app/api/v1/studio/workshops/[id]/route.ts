@@ -3,6 +3,7 @@ import { ok, fail, preflight, readJson, requireStudio } from "@/lib/api";
 import { parseWorkshop } from "@/lib/workshop-input";
 import { parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import { artistDisplay, resolveWorkshopArtist } from "@/lib/artists";
+import { hallDbError, parseHallId } from "@/lib/hall-input";
 
 export const OPTIONS = preflight;
 
@@ -27,14 +28,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const hasShare = "artist_share_percent" in body;
   const share = parseSharePercent(body.artist_share_percent);
   if (hasShare && share === false) return fail(400, "invalid_workshop", "artist_share_percent must be a whole number from 0 to 100, or null");
-  if (Object.keys(parsed.data).length === 0 && !who && !hasShare) return fail(400, "nothing_to_update", "Send at least one field.");
+  const hallId = parseHallId(raw.hall_id);
+  if (hallId === false) return fail(400, "invalid_workshop", "hall_id must be one of this studio's hall ids, or null");
+  const changes: Record<string, unknown> = { ...parsed.data, ...(who ? { choreographer_id: who.artist.id } : {}), ...(hallId === undefined ? {} : { hall_id: hallId }) };
+  if (Object.keys(changes).length === 0 && !hasShare) return fail(400, "nothing_to_update", "Send at least one field.");
   // Check the workshop is this studio's (and apply any field changes).
-  const changes = who ? { ...parsed.data, choreographer_id: who.artist.id } : parsed.data;
   const q = Object.keys(changes).length
     ? c.db.from("workshops").update(changes).eq("id", id).eq("studio_id", c.studioId).select("id").maybeSingle()
     : c.db.from("workshops").select("id").eq("id", id).eq("studio_id", c.studioId).maybeSingle();
   const { data, error } = await q;
-  if (error) return fail(400, "update_failed", error.message);
+  if (error) return error.message.includes("workshop_hall") ? fail(400, "invalid_hall", hallDbError(error.message).message) : fail(400, "update_failed", error.message);
   if (!data) return fail(404, "not_found", "Workshop not found for this studio.");
   if (hasShare) {
     const err = await saveWorkshopShare(c.db, c.studioId, id, share === false ? null : share);

@@ -154,7 +154,7 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | --- | --- | --- |
 | GET | `/studio/me` | Studio details, booking email, whether payments are on, the profile fields and `teachers`, the refund policy (`refund_policy_preset`, `refund_policy`) and `refund_policy_text` (what dancers see) |
 | PATCH | `/studio/me` | `{ area, address, lat, lng, notify_email, instagram }`. Optional `{ refund_policy_preset, refund_policy }` (`no_refunds`, `24h_full`, `48h_full`, `custom` with up to 1,500 characters of text, or `null` for the cueD default). A body with only the policy fields leaves the other details unchanged. Profile fields (`about`, `phone`, `whatsapp`, `hours`, `google_maps_url`, `google_rating`, `google_review_count`, `facilities`, `cover_image_url`) can be sent on their own; ones you leave out keep their values. Teachers are edited on the website for now. |
-| GET | `/studio/workshops` | This studio's workshops (from a week ago onwards), each with `choreographer_id`, `artist_share_percent` and `artist_share_is_default` |
+| GET | `/studio/workshops` | This studio's workshops (from a week ago onwards), each with `choreographer_id`, `hall_id`, `artist_share_percent` and `artist_share_is_default` |
 | POST | `/studio/workshops` | Publish a workshop. Fields: `choreographer_id` (the artist, from `GET /artists`; see [Artists](#artists)) or the older `choreographer_name` (+ `artist_instagram`), `song`, `title` (optional), `starts_at` (or `date` + `time` in IST), `duration_minutes`, `price_inr`, `capacity`, `seats_filled`, `video_url` (a YouTube or Instagram link, or an uploaded clip's `public_url`; a link that can't be played is saved as no video), and optional `artist_instagram` (`@handle`, `handle` or a profile link; saved as the handle) and `poster_url` (from `/studio/uploads`) |
 | GET | `/studio/earnings` | Artist vs studio earnings: `{ total_inr, paid_online_inr, pay_at_studio_inr, artist_inr, studio_inr, artist_percent, default_artist_share_percent, by_artist: [{ name, artist_inr, total_inr, bookings }] }`. Optional `?workshop_id=` for one workshop (adds `workshop_artist_share_percent`). Show it as a donut: artist vs studio. |
 | POST | `/studio/uploads` | `{ kind: "poster", "video" or "photo", content_type, size }` returns `{ upload_url, token, path, public_url }`. PUT the file to `upload_url` (or `uploadToSignedUrl(path, token, file)` with supabase-js), then send `public_url` as `poster_url` or `video_url`. Posters and gallery photos: JPG, PNG or WebP, up to 5 MB (resize to 1600px wide first). For a photo, send `public_url` to `POST /studio/photos`. Videos: MP4, WebM or MOV, up to 50 MB. Only files in the studio's own folder are accepted on save. |
@@ -163,7 +163,7 @@ On the website, `/login` has a Dancer tab (Google, Apple, email or phone code), 
 | PATCH | `/studio/photos` | `{ order: [id, …] }`: every photo id once, in the new order |
 | PATCH | `/studio/photos/{id}` | `{ move: "up" }` or `{ move: "down" }`: one place earlier or later |
 | DELETE | `/studio/photos/{id}` | Removes the photo; its file is deleted from storage too (best effort) |
-| PATCH | `/studio/workshops/{id}` | Update any of those fields, for example `{ "seats_filled": 22 }`. `{ "choreographer_id": "…" }` switches the artist; resending the current `choreographer_name` keeps the current artist. `{ "artist_share_percent": 60 }` gives this workshop its own split; `null` goes back to the studio default. |
+| PATCH | `/studio/workshops/{id}` | Update any of those fields (including `hall_id`), for example `{ "seats_filled": 22 }`. `{ "choreographer_id": "…" }` switches the artist; resending the current `choreographer_name` keeps the current artist. `{ "artist_share_percent": 60 }` gives this workshop its own split; `null` goes back to the studio default. |
 | GET | `/studio/workshops/{id}/attendees` | Check-in list for one workshop: `{ checked_in, total, data: [{ name, phone, email, age, ticket_code, ticket_url, status, checked_in_at }] }`. Add `?format=csv` for a spreadsheet. |
 | POST | `/studio/check-in` | `{ code, undo? }`. `code` can be the 10-character code (any case) or the scanned ticket URL (`https://www.getcued.in/t/{code}`, a query or hash is ignored). Returns `status` `ok` or `already_checked_in` (with `checked_in_at`, the server's time), plus `name` and `workshop_id` (the ticket may be for another of the studio's workshops). Errors: `400 invalid_code` (not a cueD ticket), `404 not_found`, `403 not_your_studio`, `409 not_confirmed`, `409 too_early` (opens 4 hours before the start). For an in-app scanner: check in as soon as a QR is read, show the result for about 2 seconds, and ignore the same code for 5 seconds. |
 | GET | `/studio/bookings` | Confirmed registrations (name, age, phone, email, amount, workshop). Optional `?workshop_id=` |
@@ -179,6 +179,25 @@ Every artist is **one** record in a shared directory with a **cueD artist ID** (
 | POST | `/studio/artists` | Add an artist: `{ name, instagram?, phone?, email?, force? }`. Needs a name and an Instagram handle or phone. **Duplicate guard:** if the handle (any case) or phone (last 10 digits) is already on cueD, nothing is created and you get `200 { data, existing: true, matched_by, message }`: pick that artist and show the message ("Already on cueD, we picked them for you."). If the name matches someone on cueD once spaces and dots are ignored, you get `409 similar_name` with `matches`: ask "Is this them?" and only send again with `force: true` when the studio taps "No, add new". Otherwise `201 { data, existing: false }`. Email is optional and private; it lets cueD send the artist their cueD ID. |
 
 To publish a workshop, send the picked artist's `id` as `choreographer_id`. Older app builds that send only `choreographer_name` and `artist_instagram` keep working: the server links them to the artist with that handle, or with that name, and only adds a new artist when there's no match. Either way, the workshop's `choreographer_name` and `artist_instagram` are copied from the artist record, and the dancer-facing endpoints are unchanged.
+
+### Halls
+
+A studio can list up to 10 halls it rents out, each with weekly open hours and blocked times. Approved artists will see the free times and send workshop requests (nothing is booked or paid for a hall). Halls, hours and blocks are never public: halls and hours are visible to studio logins, approved artists and the admin; blocks (and their private `reason`) only to the studio and the admin. Times are Bengaluru time.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/studio/halls` | `{ data: [{ id, name, capacity_people, size_sqft, floor, facilities, photo_url, notes, active, sort, hours: [{ weekday, opens, closes }], next_7_days: [{ day, weekday, windows: [{ start, end, minutes }] }] }], max: 10 }`. `weekday` 0 = Monday. `next_7_days` is exactly what artists will see. |
+| POST | `/studio/halls` | `{ name, capacity_people?, size_sqft?, floor?, facilities?, photo_url?, notes?, active? }`. `name` up to 60 characters and unique in the studio; capacity 1 to 500; `photo_url` from `/studio/uploads` with kind `photo`. `409 hall_limit` at 10 halls, `409 duplicate_name`. |
+| PATCH | `/studio/halls/{id}` | Any of those fields. `{ "active": false }` hides the hall from artists and the workshop form. |
+| DELETE | `/studio/halls/{id}` | Removes the hall, its hours and blocks. Its workshops stay, with no hall. |
+| PUT | `/studio/halls/{id}/hours` | Replaces the whole week: `{ "hours": [{ "weekday": 5, "opens": "10:00", "closes": "20:00" }] }`. 30-minute steps, `closes` after `opens` (may be `"24:00"`), several ranges a day allowed but not overlapping. `[]` closes every day. |
+| GET | `/studio/halls/{id}/blocks` | Upcoming blocked times: `{ data: [{ id, hall_id, starts_at, ends_at, reason }] }` |
+| POST | `/studio/halls/{id}/blocks` | `{ "date": "2026-12-12" }` blocks the whole day (midnight to midnight IST); add `"from": "14:00", "to": "16:00"` for some hours; or send `starts_at` / `ends_at`. Optional private `reason` (120 characters). |
+| DELETE | `/studio/halls/{id}/blocks/{blockId}` | Removes a block |
+
+`POST /studio/workshops` and `PATCH /studio/workshops/{id}` take an optional `hall_id` (one of this studio's halls, or `null`; `400 invalid_hall` otherwise).
+
+**Free windows** are a hall's open hours minus its blocks, its workshops, and the studio's workshops with no hall (those count as busy for every hall of the studio, since we don't know which one they use). Windows are cut to 30-minute steps, anything already started starts at the next half hour, and windows shorter than an hour are left out.
 
 ### Earnings split (private)
 

@@ -5,10 +5,12 @@ import { MEDIA_FIELDS } from "@/lib/data";
 import { videoFields } from "@/lib/video";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import { artistDisplay, resolveWorkshopArtist } from "@/lib/artists";
+import { hallDbError, parseHallId } from "@/lib/hall-input";
 
 export const OPTIONS = preflight;
 const BASE = "id, title, choreographer_id, choreographer_name, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, registration_url, video_url, status, created_at";
-const FIELDS = `${BASE}, ${MEDIA_FIELDS}`;
+/** Media columns (0019) and hall_id (0024); without them the list falls back to BASE. */
+const FIELDS = `${BASE}, ${MEDIA_FIELDS}, hall_id`;
 
 /** GET /api/v1/studio/workshops — this studio's workshops from the last week onwards, any status. */
 export async function GET(req: Request) {
@@ -44,10 +46,13 @@ export async function POST(req: Request) {
   if ("error" in parsed) return fail(400, "invalid_workshop", parsed.error);
   const share = parseSharePercent(body.artist_share_percent);
   if (share === false) return fail(400, "invalid_workshop", "artist_share_percent must be a whole number from 0 to 100");
+  // Optional: which of the studio's halls (GET /studio/halls). The database checks it's this studio's.
+  const hallId = parseHallId(raw.hall_id);
+  if (hallId === false) return fail(400, "invalid_workshop", "hall_id must be one of this studio's hall ids, or null");
   const { data, error } = await c.db.from("workshops")
-    .insert({ ...parsed.data, choreographer_id: who.artist.id, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
+    .insert({ ...parsed.data, ...(hallId === undefined ? {} : { hall_id: hallId }), choreographer_id: who.artist.id, studio_id: c.studioId, submitted_by: c.userId, status: "approved" })
     .select(FIELDS).single();
-  if (error) return fail(400, "create_failed", error.message);
+  if (error) return error.message.includes("workshop_hall") ? fail(400, "invalid_hall", hallDbError(error.message).message) : fail(400, "create_failed", error.message);
   const row = data as unknown as { id: string; video_url: string | null };
   // Optional: this workshop's own artist share (otherwise the studio default applies).
   if (share != null) {

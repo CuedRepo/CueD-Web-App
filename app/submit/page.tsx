@@ -11,6 +11,8 @@ import { MediaUpload } from "@/components/MediaUpload";
 import { VideoField } from "@/components/VideoField";
 import { ArtistPicker } from "@/components/ArtistPicker";
 import { artistDisplay, artistJson, getArtist, resolveWorkshopArtist } from "@/lib/artists";
+import { listHalls } from "@/lib/halls";
+import { hallDbError, parseHallId } from "@/lib/hall-input";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -20,7 +22,7 @@ export const metadata = { title: "Workshop · cueD" };
 const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams({ ...(id ? { id } : {}), error: msg.slice(0, 120) })}`;
 
 /** The form's fields. On an error they ride back in a short-lived cookie so the dancer-facing details aren't lost. */
-const FIELDS = ["studio_id", "song", "choreographer_id", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
+const FIELDS = ["studio_id", "song", "choreographer_id", "hall_id", "date", "time", "duration_minutes", "price_inr", "capacity", "seats_filled", "artist_share_percent", "poster_url", "video_url"] as const;
 type Draft = Partial<Record<(typeof FIELDS)[number], string>>;
 const DRAFT_COOKIE = "workshop_draft";
 
@@ -56,6 +58,10 @@ async function saveWorkshop(formData: FormData) {
   const who = await resolveWorkshopArtist({ choreographer_id: form.choreographer_id }, { studioId, current, callerDb: supabase as unknown as SupabaseClient });
   if (!who || "error" in who) return failWith(formData, id, who?.error ?? "Pick the artist.");
   const parsed = parseWorkshop({ ...form, ...artistDisplay(who.artist) }, false, { studioId, admin: isAdmin });
+  // The hall select only shows when the studio has halls; leaving it out keeps the workshop's hall as it is.
+  const hallId = formData.has("hall_id") ? parseHallId(formData.get("hall_id")) : undefined;
+  if (hallId === false) return failWith(formData, id, "Pick one of your halls, or no specific hall.");
+  const hall = hallId === undefined ? {} : { hall_id: hallId };
   if ("error" in parsed) return failWith(formData, id, parsed.error);
   if (Date.parse(parsed.data.starts_at!) < Date.now() - 60_000 && !id) return failWith(formData, id, "The date and time are in the past.");
   if (parsed.data.capacity != null && (parsed.data.seats_filled ?? 0) > parsed.data.capacity) return failWith(formData, id, "Filled can't be more than capacity.");
@@ -64,13 +70,13 @@ async function saveWorkshop(formData: FormData) {
   if (share === false) return failWith(formData, id, "Artist share must be a whole number from 0 to 100.");
   let savedId = id;
   if (id) {
-    let q = db.from("workshops").update({ ...parsed.data, choreographer_id: who.artist.id, studio_id: studioId }).eq("id", id);
+    let q = db.from("workshops").update({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
-    if (error || !data?.length) return failWith(formData, id, "That didn't save. Check the fields and try again.");
+    if (error || !data?.length) return failWith(formData, id, error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
   } else {
-    const { data, error } = await db.from("workshops").insert({ ...parsed.data, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
-    if (error || !data) return failWith(formData, id, "That didn't save. Check the fields and try again.");
+    const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id }).select("id").single();
+    if (error || !data) return failWith(formData, id, error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
     savedId = data.id as string;
   }
   const splitErr = await saveWorkshopShare(db as unknown as SupabaseClient, studioId, savedId!, share);
@@ -80,7 +86,7 @@ async function saveWorkshop(formData: FormData) {
   redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
 }
 
-type Existing = { id: string; studio_id: string; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
+type Existing = { id: string; studio_id: string; hall_id?: string | null; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
 
 /** Date and time in Bengaluru for the form's date/time inputs. */
 function istParts(iso: string) {
@@ -99,7 +105,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   if (canSubmit && sp.id) {
     const supabase = (await getSupabase())!;
     const { data } = await supabase.from("workshops")
-      .select("id, studio_id, song, choreographer_id, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
+      .select("id, studio_id, hall_id, song, choreographer_id, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
       .eq("id", sp.id).maybeSingle();
     w = data as Existing | null;
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
@@ -121,6 +127,13 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   // their artist's name in the search box.
   const pickedId = v("choreographer_id", w?.choreographer_id);
   const picked = canSubmit && pickedId ? await getArtist(pickedId, (await getSupabase()) as unknown as SupabaseClient) : null;
+  // Halls of the workshop's studio (active ones, plus the workshop's own hall if it was since hidden). The admin only
+  // gets the list when editing, as a new workshop's studio isn't picked yet. One hall: preselected on a new workshop.
+  const hallStudio = w?.studio_id ?? (isAdmin ? null : profile?.studio_id ?? null);
+  const halls = canSubmit && hallStudio
+    ? ((await listHalls((isAdmin ? getAdminSupabase() : null) ?? ((await getSupabase()) as unknown as SupabaseClient), hallStudio)) ?? []).filter((h) => h.active || h.id === w?.hall_id)
+    : [];
+  const hallDefault = v("hall_id", w ? w.hall_id : halls.length === 1 ? halls[0].id : "");
   // A studio without payouts can publish paid workshops. With test bookings on (ALLOW_TEST_BOOKINGS), dancers book
   // without paying online and the studio collects at the door; otherwise dancers see "Opens soon".
   let paymentsOn = true;
@@ -148,6 +161,14 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <div className="w4"><ArtistPicker name="choreographer_id" initial={picked ? artistJson(picked) : null}
               initialQuery={w && !w.choreographer_id ? w.choreographer_name : undefined} studioField={isAdmin ? "studio_id" : undefined} /></div>
             <label className="field w4">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v("song", w?.song)} /></label>
+            {halls.length > 0 && (
+              <label className="field w4">Hall
+                <select id="hall_id" name="hall_id" defaultValue={hallDefault}>
+                  <option value="">No specific hall</option>
+                  {halls.map((h) => <option key={h.id} value={h.id}>{h.name}{h.capacity_people ? ` (${h.capacity_people} people)` : ""}</option>)}
+                </select>
+              </label>
+            )}
             <label className="field">Date<input id="date" name="date" type="date" required defaultValue={v("date", when?.date)} /></label>
             <label className="field">Start (IST)<input id="time" name="time" type="time" required defaultValue={v("time", when?.time)} /></label>
             <label className="field">Minutes<input id="duration_minutes" name="duration_minutes" type="number" min="15" max="600" step="15" defaultValue={v("duration_minutes", w?.duration_minutes ?? 120)} /></label>

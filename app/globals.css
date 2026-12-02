@@ -998,3 +998,29 @@ footer.site { text-align: left; color: var(--muted); font-size: 12px; padding: 7
 /* Admin: artist directory. */
 .artistadmin td .apick-av { width: 32px; height: 32px; vertical-align: middle; margin-right: 8px; }
 .artistadmin .mergeform { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+
+/* Studio halls (part B): hall cards, weekly hours editor, blocked dates and the free-time preview. */
+.btn.sm { padding: 6px 12px; font-size: 13px; }
+.hallist { display: grid; gap: 12px; }
+.hallcard > summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.hallcard > summary::-webkit-details-marker { display: none; }
+.hallthumb { flex: none; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; display: block; }
+.hallname { display: grid; flex: 1; min-width: 0; }
+.hallname small { color: var(--muted); font-size: 12.5px; }
+.hallcard .formhead { margin: 20px 0 8px; font-size: 15px; }
+.freestrip { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.freestrip li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13.5px; }
+.freestrip li b { min-width: 88px; }
+.freechip { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; background: var(--ok-bg); color: var(--ok); }
+.hoursedit { display: grid; gap: 8px; }
+.hoursrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 0; border-bottom: 1px solid var(--line); margin: 0; padding: 6px 0; }
+.hoursrow legend { float: left; width: 44px; font-weight: 700; padding: 0; }
+.hoursrow abbr { text-decoration: none; }
+.hoursclosed { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-width: 76px; }
+.hoursranges { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.hoursrange { display: inline-flex; align-items: center; gap: 6px; }
+.hoursrange select { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.blocklist { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.blocklist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.blocklist .sub { display: block; }
+@media (max-width: 420px) { .hoursrow legend { width: 100%; } }

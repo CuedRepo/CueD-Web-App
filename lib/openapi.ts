@@ -67,6 +67,18 @@ export const openapi = {
           status: { enum: ["listed", "approved"], description: "approved = has a cueD artist account; listed = added by a studio, no login yet" },
         },
       },
+      HallHours: { type: "object", properties: { weekday: { type: "integer", minimum: 0, maximum: 6, description: "0 = Monday ... 6 = Sunday" }, opens: { type: "string", example: "10:00" }, closes: { type: "string", example: "20:00", description: "Bengaluru time; may be 24:00" } } },
+      Hall: {
+        type: "object", description: "A hall the studio rents out. Private to studios, approved artists and the admin.",
+        properties: {
+          id: { type: "string" }, studio_id: { type: "string" }, name: { type: "string", maxLength: 60 }, capacity_people: { type: ["integer", "null"], minimum: 1, maximum: 500 },
+          size_sqft: { type: ["integer", "null"] }, floor: { type: ["string", "null"], maxLength: 60 }, facilities: { type: "array", items: { $ref: "#/components/schemas/Facility" } },
+          photo_url: { type: ["string", "null"], description: "public_url from POST /studio/uploads (kind photo)" }, notes: { type: ["string", "null"], maxLength: 300 },
+          active: { type: "boolean", description: "false hides it from artists and the workshop form" }, sort: { type: "integer" },
+          hours: { type: "array", items: { $ref: "#/components/schemas/HallHours" } },
+        },
+      },
+      HallBlock: { type: "object", properties: { id: { type: "string" }, hall_id: { type: "string" }, starts_at: { type: "string", format: "date-time" }, ends_at: { type: "string", format: "date-time" }, reason: { type: ["string", "null"], description: "Private to the studio and the admin" } } },
       PolicyPreset: { enum: ["no_refunds", "24h_full", "48h_full", "custom", null], description: "Refund policy preset; null means the cueD default. See docs/API.md for the wording." },
       WorkshopInput: {
         type: "object",
@@ -81,6 +93,7 @@ export const openapi = {
           duration_minutes: { type: "integer" }, price_inr: { type: "integer" }, capacity: { type: "integer" }, seats_filled: { type: "integer" },
           registration_url: { type: "string" }, video_url: { type: "string", description: "YouTube link (watch, youtu.be, shorts, live), Instagram post/reel link, or public_url from /studio/uploads (kind video). https:// is optional; tracking parameters are removed. Links that can't be played are saved as no video." },
           artist_instagram: { type: ["string", "null"], description: "@handle, handle or an instagram.com profile link; stored as the bare handle" },
+          hall_id: { type: ["string", "null"], description: "Studio endpoints only, optional: one of this studio's halls (GET /studio/halls); null = no specific hall" },
           artist_share_percent: { type: ["integer", "null"], minimum: 0, maximum: 100, description: "Studio endpoints only, private: this workshop's own artist share (the studio gets the rest). null = the studio default." },
           poster_url: { type: ["string", "null"], description: "public_url from POST /studio/uploads (kind poster). Must be a file in this studio's folder; empty or null removes it." },
         },
@@ -204,6 +217,26 @@ export const openapi = {
           409: { description: "similar_name (with matches: Artist[]) or artist_unavailable", ...json({ type: "object", properties: { error: { type: "object" }, matches: { type: "array", items: { $ref: "#/components/schemas/Artist" } } } }) },
         },
       },
+    },
+    "/studio/halls": {
+      get: { summary: "This studio's halls, with hours and the next 7 days of free windows", security: auth, responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Hall" } }, max: { type: "integer" } } }) }, 401: err, 403: err, 503: err } },
+      post: { summary: "Add a hall (up to 10)", security: auth, requestBody: json({ $ref: "#/components/schemas/Hall" }), responses: { 201: { description: "Created" }, 400: err, 409: err } },
+    },
+    "/studio/halls/{id}": {
+      patch: { summary: "Change a hall", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ $ref: "#/components/schemas/Hall" }), responses: { 200: { description: "Saved" }, 400: err, 404: err } },
+      delete: { summary: "Remove a hall (its workshops stay, with no hall)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "Deleted" }, 404: err } },
+    },
+    "/studio/halls/{id}/hours": {
+      put: { summary: "Replace the hall's whole week of open hours", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", properties: { hours: { type: "array", items: { $ref: "#/components/schemas/HallHours" } } } }), responses: { 200: { description: "Saved" }, 400: err, 404: err } },
+    },
+    "/studio/halls/{id}/blocks": {
+      get: { summary: "Upcoming blocked times of a hall", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/HallBlock" } } } }) }, 404: err } },
+      post: { summary: "Block time: { date } (whole day), { date, from, to }, or { starts_at, ends_at }; optional private reason", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", properties: { date: { type: "string", format: "date" }, from: { type: "string" }, to: { type: "string" }, starts_at: { type: "string" }, ends_at: { type: "string" }, reason: { type: "string", maxLength: 120 } } }), responses: { 201: { description: "Created" }, 400: err, 404: err } },
+    },
+    "/studio/halls/{id}/blocks/{blockId}": {
+      delete: { summary: "Remove a blocked time", security: auth, parameters: ["id", "blockId"].map((name) => ({ name, in: "path", required: true, schema: { type: "string" } })), responses: { 200: { description: "Deleted" }, 404: err } },
     },
     "/studio/workshops": {
       get: { summary: "This studio's workshops (each with choreographer_id)", security: auth, responses: { 200: { description: "OK" }, 401: err } },
