@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireArtistPage } from "@/lib/artist-auth";
-import { getArtistAttendees, getArtistWorkshops } from "@/lib/artist-dashboard-server";
+import { getArtistAttendees, getArtistWorkshops, getWorkshopRegistrations } from "@/lib/artist-dashboard-server";
+import { FillGauge, RegistrationsChart } from "@/components/WorkshopCharts";
 import { fmtDay, fmtINR, fmtRange, istDay } from "@/lib/format";
 import { StatusPill } from "@/components/StatusPill";
 
@@ -14,7 +15,7 @@ export default async function ArtistWorkshop({ params }: { params: Promise<{ id:
   const { artist, db } = await requireArtistPage();
   const w = (await getArtistWorkshops(db, artist.id)).find((x) => x.id === id);
   if (!w) notFound();
-  const people = (await getArtistAttendees(db, w.id)) ?? [];
+  const [people, timeline] = await Promise.all([getArtistAttendees(db, w.id).then((p) => p ?? []), getWorkshopRegistrations(db, w)]);
   const inCount = people.filter((p) => p.checked_in).length;
   return (
     <>
@@ -31,6 +32,10 @@ export default async function ArtistWorkshop({ params }: { params: Promise<{ id:
             {fmtINR(w.price_inr)} · {w.capacity ? `${w.seats_filled}/${w.capacity} seats filled` : `${w.seats_filled} seats filled`} · ♥ {w.interested} interested</p>
           <StatusPill w={w} />
         </div>
+      </div>
+      <div className="charts">
+        <RegistrationsChart points={timeline} />
+        <FillGauge filled={w.seats_filled} capacity={w.capacity} />
       </div>
       <div className="sechead" style={{ marginTop: 24 }}><h2>Who&apos;s coming</h2><span>{people.length} booked on cueD{inCount ? ` · ${inCount} checked in` : ""}</span></div>
       {people.length ? (

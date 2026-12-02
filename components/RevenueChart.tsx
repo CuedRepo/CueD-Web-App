@@ -16,8 +16,11 @@ function niceMax(v: number) {
   return ([1, 2, 2.5, 5, 10].find((m) => m * p >= v) ?? 10) * p;
 }
 
-/** Weekly money paid to the studio, as columns. Hover or focus a week for its amount and booking count. */
-export function RevenueChart({ weeks }: { weeks: RevenueWeek[] }) {
+/**
+ * Weekly money paid to the studio, as columns. Hover or focus a week for its amount and booking count.
+ * `title`, `unit` and `empty` change the wording (the artist dashboard shows their estimated share per week).
+ */
+export function RevenueChart({ weeks, title, unit = "paid booking", empty }: { weeks: RevenueWeek[]; title?: string; unit?: string; empty?: string }) {
   const [active, setActive] = useState<number | null>(null);
   const total = weeks.reduce((n, w) => n + w.inr, 0);
   const count = weeks.reduce((n, w) => n + w.bookings, 0);
@@ -29,12 +32,12 @@ export function RevenueChart({ weeks }: { weeks: RevenueWeek[] }) {
   return (
     <figure className="panel chart">
       <figcaption className="chart-head">
-        <span>Revenue · last {n} weeks</span>
+        <span>{title ?? `Revenue · last ${n} weeks`}</span>
         <b>{inr(total)}</b>
-        <span className="fine">{count} paid booking{count === 1 ? "" : "s"}</span>
+        <span className="fine">{count} {unit}{count === 1 ? "" : "s"}</span>
       </figcaption>
       {total === 0 ? (
-        <p className="fine chart-empty">No paid bookings in the last {n} weeks yet. Each week&apos;s takings show up here.</p>
+        <p className="fine chart-empty">{empty ?? `No paid bookings in the last ${n} weeks yet. Each week's takings show up here.`}</p>
       ) : (
         <div className="rev">
           <div className="rev-axis" aria-hidden="true">{ticks.map((t) => <span key={t}>{t ? shortINR(t) : "0"}</span>)}</div>

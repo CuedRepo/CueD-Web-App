@@ -3,14 +3,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminSupabase } from "./admin";
 import { ARTIST_FIELDS, findArtists } from "./artists";
 import { isArtistCode, type Artist } from "./artist-core";
-import { artistEarningsEstimate, overviewCounts, type ArtistWorkshop, type WorkshopMoney } from "./artist-dashboard";
+import {
+  artistEarningsEstimate, earningsByStudio, overviewCounts, pastTurnout, registrationsFromDays, topSongs, weeklyShare,
+  type ArtistWorkshop, type BookingDay, type WorkshopMoney,
+} from "./artist-dashboard";
+import { upcomingFill } from "./analytics";
 import { testBookingsAllowed } from "./bookings";
 import type { ArtistContacts } from "./artist-accounts";
 
 // Artist dashboard and studios browsing artists (part E), on the server. Artists read only public workshop fields plus
 // what artist_workshop_money() and artist_workshop_attendees() give them (migration 0027).
 
-const WORKSHOP_FIELDS = "id, title, song, choreographer_name, starts_at, duration_minutes, price_inr, capacity, seats_filled, status, is_sample, poster_url, studio:studios(name, slug), hall:studio_halls(name)";
+const WORKSHOP_FIELDS = "id, title, song, choreographer_name, created_at, starts_at, duration_minutes, price_inr, capacity, seats_filled, status, is_sample, poster_url, studio:studios(name, slug), hall:studio_halls(name)";
 
 /** Workshops linked to this artist at any studio (as row security lets them see: the live ones), soonest first. */
 export async function getArtistWorkshops(db: SupabaseClient, artistId: string): Promise<ArtistWorkshop[]> {
@@ -22,16 +26,37 @@ export async function getArtistWorkshops(db: SupabaseClient, artistId: string): 
   return rows.map((w) => ({ ...w, interested: interest.get(w.id) ?? 0 }));
 }
 
-/** Overview numbers and the estimated earnings share for the signed-in artist. */
+/** The artist's bookings as daily totals per workshop (artist_booking_days, migration 0028); [] before it's run. */
+export async function getBookingDays(db: SupabaseClient): Promise<BookingDay[]> {
+  const { data, error } = await db.rpc("artist_booking_days");
+  return error ? [] : ((data ?? []) as BookingDay[]);
+}
+
+/** Overview numbers, the estimated earnings share and the chart data for the signed-in artist. */
 export async function getArtistOverview(db: SupabaseClient, artistId: string) {
-  const [workshops, { data: money }, pendingRequests] = await Promise.all([
+  const [workshops, { data: money }, pendingRequests, days] = await Promise.all([
     getArtistWorkshops(db, artistId),
     db.rpc("artist_workshop_money"),
     db.from("artist_requests").select("id", { count: "exact", head: true }).eq("choreographer_id", artistId).eq("status", "pending").gt("starts_at", new Date().toISOString()),
+    getBookingDays(db),
   ]);
+  const m = (money ?? []) as WorkshopMoney[];
   const counts = overviewCounts(workshops, pendingRequests.count ?? 0);
-  const estimate = artistEarningsEstimate((money ?? []) as WorkshopMoney[], workshops, testBookingsAllowed);
-  return { workshops, counts, estimate };
+  const estimate = artistEarningsEstimate(m, workshops, testBookingsAllowed);
+  const charts = {
+    // Upcoming fill, labelled by song (the artist is the same on every row).
+    upcoming: upcomingFill(workshops.map((w) => ({ ...w, choreographer_name: w.song || w.title }))),
+    weekly: weeklyShare(days, m, testBookingsAllowed),
+    byStudio: earningsByStudio(m, workshops, testBookingsAllowed),
+    turnout: pastTurnout(workshops),
+    topSongs: topSongs(workshops),
+  };
+  return { workshops, counts, estimate, charts };
+}
+
+/** Cumulative registrations for one of the artist's workshops. */
+export async function getWorkshopRegistrations(db: SupabaseClient, w: Pick<ArtistWorkshop, "id" | "starts_at" | "created_at">) {
+  return registrationsFromDays(await getBookingDays(db), w);
 }
 
 /** Names and check-in ticks for one of the artist's workshops, or null when it isn't theirs. */
