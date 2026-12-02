@@ -17,6 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(req: Request) {
   const c = await requireDirectoryReader(req);
   if (c instanceof NextResponse) return c;
+  if (c.role === "artist") return fail(403, "not_a_studio", "Only studios and the cueD team add artists.");
   const body = await readJson<Record<string, unknown>>(req);
   const parsed = parseNewArtist(body);
   if ("error" in parsed) return fail(400, "invalid_artist", parsed.error);

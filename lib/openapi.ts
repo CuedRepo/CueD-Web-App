@@ -202,6 +202,34 @@ export const openapi = {
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Artist" } } } }) }, 401: err, 403: err },
       },
     },
+    "/artist/me": {
+      get: { summary: "The signed-in person's artist status, profile and latest application", security: auth,
+        responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "object", properties: {
+          status: { enum: ["approved", "suspended", "none"] }, artist: { oneOf: [{ $ref: "#/components/schemas/Artist" }, { type: "null" }] },
+          contacts: { type: ["object", "null"] }, application: { type: ["object", "null"], properties: { id: { type: "string" }, status: { enum: ["pending", "approved", "rejected"] }, admin_note: { type: ["string", "null"] } } } } } } }) }, 401: err } },
+      patch: { summary: "Approved artists edit their profile (send the whole profile)", security: auth, requestBody: json({ type: "object", properties: {
+          name: { type: "string", maxLength: 80 }, instagram: { type: "string" }, phone: { type: "string" }, whatsapp: { type: "string" }, whatsapp_same: { type: "boolean" },
+          bio: { type: "string", maxLength: 1000 }, showreel_url: { type: "string", description: "YouTube or Instagram link" }, experience: { type: "string", maxLength: 500 },
+          photo_url: { type: "string", description: "public_url from POST /studio/uploads with scope artist, kind photo" } } }), responses: { 200: { description: "Saved" }, 400: err, 403: err } },
+    },
+    "/artist/applications": {
+      post: { summary: "Apply for an artist account", security: auth, description: "Any signed-in person except studio logins. claim_code: the cueD ID of a listed artist they say they are.",
+        requestBody: json({ type: "object", properties: {
+          name: { type: "string", maxLength: 80 }, instagram: { type: "string" }, phone: { type: "string" }, whatsapp: { type: "string" }, whatsapp_same: { type: "boolean" },
+          bio: { type: "string", maxLength: 1000 }, showreel_url: { type: "string", description: "YouTube or Instagram link" }, experience: { type: "string", maxLength: 500 },
+          claim_code: { type: "string" }, photo_url: { type: "string", description: "public_url from POST /studio/uploads with scope artist, kind photo" } } }), responses: { 201: { description: "Sent (status pending)" }, 400: err, 401: err, 403: err, 409: err } },
+    },
+    "/admin/artist-applications": {
+      get: { summary: "Pending artist applications with likely matches (site admin)", security: auth, responses: { 200: { description: "OK" }, 403: err } },
+    },
+    "/admin/artist-applications/{id}/approve": {
+      post: { summary: "Approve; link_to an existing listed artist, or create one (409 artist_match when the handle or phone is already on cueD)", security: auth,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ type: "object", properties: { link_to: { type: "string" } } }), responses: { 200: { description: "Approved" }, 400: err, 409: err } },
+    },
+    "/admin/artist-applications/{id}/reject": {
+      post: { summary: "Reject with a note the artist sees", security: auth,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: json({ type: "object", required: ["note"], properties: { note: { type: "string", maxLength: 500 } } }), responses: { 200: { description: "Rejected" }, 400: err } },
+    },
     "/studio/artists": {
       post: {
         summary: "Add an artist to the directory (with the duplicate guard)", security: auth,

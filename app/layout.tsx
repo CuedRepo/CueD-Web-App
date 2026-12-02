@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 // Fonts are bundled from npm (self-hosted), so builds never depend on reaching Google Fonts.
 import "@fontsource-variable/inter";
-import { getViewer } from "@/lib/supabase";
+import { getSupabase, getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
@@ -33,6 +33,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { user, profile } = await getViewer();
   // Studio logins get their own pages in the nav instead of the public Workshops and Studios lists.
   const studioSlug = profile?.role === "studio" && profile.studio_id ? await getStudioSlug(profile.studio_id) : null;
+  // Approved artists (part C) get an Artist link, where studios have Dashboard.
+  const isArtist = user && profile?.role === "user" ? Boolean((await (await getSupabase())?.rpc("my_artist_id"))?.data) : false;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -47,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 ["/dashboard", "Dashboard"],
                 ...(studioSlug ? [[`/studios/${studioSlug}`, "My page", undefined, "My public page: what dancers see"] as [string, string, undefined, string]] : []),
               ] : [
+                ...(isArtist ? [["/artist", "Artist"] as [string, string]] : []),
                 ["/", "Workshops", "hide-sm"],
                 ["/studios", "Studios"],
               ]} />

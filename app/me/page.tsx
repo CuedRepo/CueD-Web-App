@@ -7,6 +7,7 @@ import { gradient, initials } from "@/lib/styles";
 import { getAdminSupabase } from "@/lib/admin";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
+import { getMyArtist } from "@/lib/artist-accounts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile · cueD" };
@@ -96,6 +97,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const upcoming = bookings.filter((b) => Date.parse(b.workshop.starts_at) >= now);
   const past = bookings.filter((b) => Date.parse(b.workshop.starts_at) < now);
   const name = profile?.full_name || user.email?.split("@")[0] || "Dancer";
+  const artistStatus = profile?.role === "user" ? (await getMyArtist(user.id))?.artist.status ?? null : null;
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
 
   const row = (b: MyBooking) => (
@@ -124,6 +126,13 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
             <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
           </div>
         </div>
+        {profile?.role === "user" && (
+          <p className="fine" style={{ marginTop: 10 }}>
+            {artistStatus === "approved" ? <Link className="btn ghost sm" href="/artist">Open your artist dashboard</Link>
+              : artistStatus === "suspended" ? null
+              : <>Are you an artist? <Link href="/artist/apply">Apply here</Link></>}
+          </p>
+        )}
         <div className="tiles">
           <div className="tile"><b>{upcoming.length}</b><span>upcoming</span></div>
           <div className="tile"><b>{past.length}</b><span>danced</span></div>

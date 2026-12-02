@@ -3,6 +3,9 @@ import { getAdminSupabase } from "./admin";
 import { directions } from "./maps";
 import { policyText } from "./policy";
 import { istWhen, ticketQrUrl, ticketUrl } from "./tickets";
+import { adminEmails } from "./supabase";
+import { sendEmail, siteUrl } from "./email";
+import { inviteArtistForWorkshop, type InviteDeps, type InviteResult } from "./artist-invite";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -90,4 +93,94 @@ export async function notifyDancerOfBooking(bookingId: string) {
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ from, to: b.email, subject, html }),
   }).catch(() => undefined);
+}
+
+/* ---------- Artists (Phase 1, part C) ---------- */
+
+const wordmark = `<p style="margin:0 0 20px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;letter-spacing:-1px;color:#0F0D0C">cue<span style="color:#C8160F">D</span></p>`;
+const button = (href: string, label: string) => `<p style="margin:20px 0 0"><a href="${esc(href)}" style="background:#C8160F;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${esc(label)}</a></p>`;
+const wrap = (body: string) => `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">${wordmark}${body}</div>`;
+
+/** The real database and Resend behind inviteArtistForWorkshop (lib/artist-invite.ts). */
+function inviteDeps(): InviteDeps | null {
+  const db = getAdminSupabase();
+  if (!db) return null;
+  return {
+    site: siteUrl(),
+    async load(id) {
+      const { data } = await db.from("workshops")
+        .select("id, song, title, starts_at, duration_minutes, price_inr, artist_notified_at, choreographer_id, studio:studios(name), hall:studio_halls(name), artist:choreographers(name, code, status, user_id)")
+        .eq("id", id).maybeSingle();
+      const w = data as unknown as {
+        id: string; song: string | null; title: string; starts_at: string; duration_minutes: number; price_inr: number | null; artist_notified_at: string | null;
+        choreographer_id: string | null; studio: { name: string } | null; hall: { name: string } | null;
+        artist: { name: string; code: string; status: "listed" | "approved" | "suspended"; user_id: string | null } | null;
+      } | null;
+      if (!w) return null;
+      let email: string | null = null;
+      if (w.choreographer_id) {
+        const { data: c } = await db.from("artist_contacts").select("email").eq("choreographer_id", w.choreographer_id).maybeSingle();
+        email = (c?.email as string | null) ?? null;
+        if (!email && w.artist?.status === "approved" && w.artist.user_id) {
+          const { data: p } = await db.from("profiles").select("email").eq("id", w.artist.user_id).maybeSingle();
+          email = (p?.email as string | null) ?? null;
+        }
+      }
+      return { ...w, studio: w.studio?.name ?? "A studio", hall: w.hall?.name ?? null, artist: w.artist ? { name: w.artist.name, code: w.artist.code, status: w.artist.status } : null, email };
+    },
+    async claim(id) {
+      const { data } = await db.from("workshops").update({ artist_notified_at: new Date().toISOString() }).eq("id", id).is("artist_notified_at", null).select("id");
+      return Boolean(data?.length);
+    },
+    async release(id) {
+      await db.from("workshops").update({ artist_notified_at: null }).eq("id", id);
+    },
+    send: (m) => sendEmail(m),
+  };
+}
+
+/**
+ * Tells the workshop's artist it's on cueD, once per workshop: listed artists get their cueD ID and a sign-up link,
+ * approved ones a link to their dashboard. Call after a workshop is created, or after its artist is switched (with
+ * artist_notified_at reset). Skips quietly without an email, Resend, or for a workshop in the past. Never throws.
+ */
+export async function notifyArtistOfWorkshop(workshopId: string): Promise<InviteResult> {
+  const deps = inviteDeps();
+  return deps ? inviteArtistForWorkshop(deps, workshopId) : "missing";
+}
+
+/** Emails the cueD team (ADMIN_EMAILS) about a new artist application. */
+export async function notifyAdminsOfApplication(appId: string) {
+  const db = getAdminSupabase();
+  const to = adminEmails();
+  if (!db || !to.length) return;
+  const { data: a } = await db.from("artist_applications").select("name, instagram, phone, claim_choreographer_id").eq("id", appId).maybeSingle();
+  if (!a) return;
+  const subject = `New artist application: ${a.name} @${a.instagram}`;
+  await sendEmail({
+    to, subject,
+    html: wrap(`<p><b>${esc(a.name)}</b> (@${esc(a.instagram)}, ${esc(a.phone)}) applied for an artist account${a.claim_choreographer_id ? ", saying they're already on cueD" : ""}.</p>${button(`${siteUrl()}/admin#artists`, "Review in admin")}`),
+  });
+}
+
+/** Emails the applicant the admin's decision: approved (link to /artist) or not this time (with the admin's note). */
+export async function notifyArtistOfDecision(appId: string) {
+  const db = getAdminSupabase();
+  if (!db) return;
+  const { data: a } = await db.from("artist_applications").select("name, status, admin_note, user_id").eq("id", appId).maybeSingle();
+  if (!a || a.status === "pending") return;
+  const { data: p } = await db.from("profiles").select("email").eq("id", a.user_id).maybeSingle();
+  if (!p?.email) return;
+  const first = String(a.name).split(" ")[0];
+  if (a.status === "approved") {
+    await sendEmail({
+      to: p.email as string, subject: `You're on cueD, ${first}!`,
+      html: wrap(`<h1 style="font-size:22px;margin:0 0 8px">You're on cueD, ${esc(first)}!</h1><p>Your artist account is approved. See your workshops, update your profile, and soon request studio halls for your own workshops.</p>${button(`${siteUrl()}/artist`, "Open your artist dashboard")}`),
+    });
+  } else {
+    await sendEmail({
+      to: p.email as string, subject: "About your cueD artist application",
+      html: wrap(`<p>Hi ${esc(first)}, thanks for applying. We couldn't approve your artist account this time.</p>${a.admin_note ? `<p style="border-left:3px solid #C8160F;padding-left:12px">${esc(String(a.admin_note))}</p>` : ""}<p>You can update your details and apply again.</p>${button(`${siteUrl()}/artist/apply`, "Apply again")}`),
+    });
+  }
 }

@@ -36,6 +36,21 @@ export function isOwnMedia(url: string, studioId: string | null | undefined, adm
   return !!folder && (admin || (!!studioId && folder === studioId.toLowerCase()));
 }
 
+const ARTIST_OBJECT = new RegExp(`^artists/(${UUID})/${UUID}\\.(jpg|png|webp)$`, "i");
+
+/** The artist folder (their login's user id) of a photo in our bucket: artists/{user_id}/{uuid}.jpg|png|webp. */
+export function mediaArtist(url: string, base = mediaBase()): string | null {
+  if (!base || !url.startsWith(base)) return null;
+  const m = url.slice(base.length).match(ARTIST_OBJECT);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** True for a photo this person uploaded to their own artist folder (the admin may use any). */
+export function isOwnArtistMedia(url: string, userId: string | null | undefined, admin = false, base = mediaBase()): boolean {
+  const folder = mediaArtist(url, base);
+  return !!folder && (admin || (!!userId && folder === userId.toLowerCase()));
+}
+
 /** True when the URL is a file in our bucket that has the given extension type (poster images or videos). */
 export function isMediaOfKind(url: string, kind: MediaKind): boolean {
   const ext = url.split(".").pop()?.toLowerCase() ?? "";
