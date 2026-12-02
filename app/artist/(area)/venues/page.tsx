@@ -19,7 +19,7 @@ const MAX_WEEK = 3; // this week and up to 3 more (4 weeks ahead)
 const MIN = 60_000;
 const istMinutes = (iso: string) => Math.round(((Date.parse(iso) + 330 * MIN) % 86_400_000) / MIN);
 
-type Params = { q?: string; week?: string; hall?: string; start?: string; end?: string; sent?: string; err?: string };
+type Params = { q?: string; week?: string; hall?: string; start?: string; end?: string; sent?: string; err?: string; song?: string };
 const qs = (p: Params) => {
   const u = new URLSearchParams(Object.entries(p).filter(([, v]) => v != null && v !== "") as [string, string][]);
   const s = u.toString();
@@ -31,9 +31,10 @@ async function sendRequestAction(formData: FormData) {
   "use server";
   const { db } = await requireArtistAction();
   const keep: Params = { q: String(formData.get("q") ?? ""), week: String(formData.get("week") ?? "") };
+  const song = String(formData.get("song") ?? "");
   const r = await sendRequest(db, Object.fromEntries(formData));
   if ("error" in r) {
-    redirect(`/artist/venues${qs({ ...keep, hall: String(formData.get("hall_id") ?? ""), start: String(formData.get("win_start") ?? ""), end: String(formData.get("win_end") ?? ""), err: r.error })}#req-${formData.get("hall_id")}`);
+    redirect(`/artist/venues${qs({ ...keep, hall: String(formData.get("hall_id") ?? ""), start: String(formData.get("win_start") ?? ""), end: String(formData.get("win_end") ?? ""), err: r.error, song })}#req-${formData.get("hall_id")}`);
   }
   after(() => notifyStudioOfRequest(r.id));
   revalidatePath("/artist", "layout");
@@ -63,10 +64,10 @@ function RequestForm({ hall, studioName, start, end, sp }: { hall: VenueHall; st
       <label className="field">Length<select name="duration_minutes" defaultValue={String(Math.min(120, maxLen))}>{lens.map((d) => <option key={d} value={d}>{d % 60 ? `${Math.floor(d / 60)}h 30m` : `${d / 60}h`}</option>)}</select></label>
       <label className="field">Suggested price ₹<input name="suggested_price_inr" type="number" min={0} inputMode="numeric" placeholder="800" /></label>
       <label className="field">Max slots<input name="max_slots" type="number" min={1} max={500} inputMode="numeric" placeholder={hall.capacity_people ? String(hall.capacity_people) : "30"} /></label>
-      <label className="field w4">Song<input name="song" maxLength={160} placeholder="The track you'll teach" /></label>
+      <label className="field w4">Song<input name="song" maxLength={160} placeholder="The track you'll teach" defaultValue={sp.song ?? ""} /></label>
       <label className="field w4">Note to the studio<textarea name="note" maxLength={500} rows={3} placeholder="Anything they should know" /></label>
       <p className="fine w4">Your start and length must fit inside the free time.</p>
-      <div className="row w4"><PendingButton pendingText="Sending…">Send request</PendingButton><Link className="btn ghost" href={`/artist/venues${qs({ q: sp.q, week: sp.week })}#hall-${hall.id}`}>Cancel</Link></div>
+      <div className="row w4"><PendingButton pendingText="Sending…">Send request</PendingButton><Link className="btn ghost" href={`/artist/venues${qs({ q: sp.q, week: sp.week, song: sp.song })}#hall-${hall.id}`}>Cancel</Link></div>
     </form>
   );
 }
@@ -86,16 +87,18 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
       <div className="sechead" style={{ marginTop: 20 }}><h2>Venues</h2><span>{venues.length} studio{venues.length === 1 ? "" : "s"}</span></div>
       <p className="fine">Free times in studios&apos; halls. Tap one to ask the studio to run a workshop with you then.</p>
       {sp.sent && <p className="ok" role="status">Sent to {sp.sent}. You&apos;ll get an email when they reply.</p>}
+      {sp.song && !sp.sent && <p className="ok" role="status">Running &ldquo;{sp.song}&rdquo; again? Tap a free time and it&apos;s filled in for you.</p>}
       <form method="get" action="/artist/venues" className="row" role="search" style={{ margin: "12px 0" }}>
         <input type="hidden" name="week" value={week || ""} />
+        {sp.song && <input type="hidden" name="song" value={sp.song} />}
         <label className="field" style={{ flex: "1 1 220px" }}>Search studios<input name="q" defaultValue={sp.q ?? ""} placeholder="Studio name or area" /></label>
         <button className="btn ghost" type="submit">Search</button>
-        {sp.q && <Link className="btn ghost" href={`/artist/venues${qs({ week: week ? String(week) : "" })}`}>Clear</Link>}
+        {sp.q && <Link className="btn ghost" href={`/artist/venues${qs({ week: week ? String(week) : "", song: sp.song })}`}>Clear</Link>}
       </form>
       <nav className="weeknav" aria-label="Week">
-        {week > 0 ? <Link className="btn ghost sm" href={`/artist/venues${qs({ q: sp.q, week: week - 1 ? String(week - 1) : "" })}`} aria-label="Previous week">←</Link> : <span className="btn ghost sm" aria-hidden="true" style={{ opacity: 0.3 }}>←</span>}
+        {week > 0 ? <Link className="btn ghost sm" href={`/artist/venues${qs({ q: sp.q, week: week - 1 ? String(week - 1) : "", song: sp.song })}`} aria-label="Previous week">←</Link> : <span className="btn ghost sm" aria-hidden="true" style={{ opacity: 0.3 }}>←</span>}
         <b>{label}</b><span className="fine">{fmtShort(from)} – {fmtShort(addDays(from, 6))}</span>
-        {week < MAX_WEEK ? <Link className="btn ghost sm" href={`/artist/venues${qs({ q: sp.q, week: String(week + 1) })}`} aria-label="Next week">→</Link> : <span className="btn ghost sm" aria-hidden="true" style={{ opacity: 0.3 }}>→</span>}
+        {week < MAX_WEEK ? <Link className="btn ghost sm" href={`/artist/venues${qs({ q: sp.q, week: String(week + 1), song: sp.song })}`} aria-label="Next week">→</Link> : <span className="btn ghost sm" aria-hidden="true" style={{ opacity: 0.3 }}>→</span>}
       </nav>
       {venues.length === 0 && <p className="fine">{sp.q ? "No studio with halls matches that search." : "No studio has listed halls yet."}</p>}
       <div className="hallist">
@@ -131,7 +134,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
                           ))}
                           {d.windows.map((w) => (
                             <Link key={w.start} className="freechip" aria-label={`Request ${fmtDay(d.day)}, ${windowRange(w)}`}
-                              href={`/artist/venues${qs({ q: sp.q, week: week ? String(week) : "", hall: h.id, start: w.start, end: w.end })}#req-${h.id}`}>
+                              href={`/artist/venues${qs({ q: sp.q, week: week ? String(week) : "", hall: h.id, start: w.start, end: w.end, song: sp.song })}#req-${h.id}`}>
                               {windowRange(w)} free
                             </Link>
                           ))}

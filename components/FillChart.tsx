@@ -1,20 +1,23 @@
 import { fmtDay, istDay } from "@/lib/format";
 import type { FillRow } from "@/lib/analytics";
 
-/** How full each upcoming workshop is: one bar per workshop, filled spots against capacity. */
-export function FillChart({ rows }: { rows: FillRow[] }) {
+/**
+ * How full each workshop is: one bar per workshop, filled spots against capacity. `title` and `empty` change the
+ * wording (e.g. past turnout on the artist dashboard); by default it's the studio's upcoming workshops.
+ */
+export function FillChart({ rows, title = "Spots filled · upcoming", empty = "No upcoming live workshops. Publish one to track how it fills." }: { rows: FillRow[]; title?: string; empty?: string }) {
   const withCap = rows.filter((r) => r.capacity);
   const filled = withCap.reduce((n, r) => n + Math.min(r.filled, r.capacity!), 0);
   const cap = withCap.reduce((n, r) => n + r.capacity!, 0);
   return (
     <figure className="panel chart">
       <figcaption className="chart-head">
-        <span>Spots filled · upcoming</span>
+        <span>{title}</span>
         <b>{cap ? `${Math.round((filled / cap) * 100)}%` : "–"}</b>
         <span className="fine">{cap ? `${filled} of ${cap} spots across ${withCap.length} workshop${withCap.length === 1 ? "" : "s"}` : "Set a capacity on a workshop to see this"}</span>
       </figcaption>
       {rows.length === 0 ? (
-        <p className="fine chart-empty">No upcoming live workshops. Publish one to track how it fills.</p>
+        <p className="fine chart-empty">{empty}</p>
       ) : (
         <ul className="fill">
           {rows.map((r) => {

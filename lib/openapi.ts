@@ -246,7 +246,8 @@ export const openapi = {
       get: { summary: "The artist's numbers and estimated share", security: auth,
         responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "object", properties: {
           upcoming: { type: "integer" }, seats_filled: { type: "integer" }, seats_total: { type: ["integer", "null"] }, interested: { type: "integer" }, pending_requests: { type: "integer" },
-          estimated_share_inr: { type: "integer", description: "Estimated, settled by the studio" }, estimated_total_inr: { type: "integer" } } } } }) }, 403: err } },
+          estimated_share_inr: { type: "integer", description: "Estimated, settled by the studio" }, estimated_total_inr: { type: "integer" },
+          charts: { type: "object", description: "upcoming_fill, weekly_share, share_by_studio, past_turnout, top_songs (see docs/API.md)" } } } } }) }, 403: err } },
     },
     "/artist/workshops": {
       get: { summary: "Live workshops linked to the artist (any studio), with interested and past", security: auth, responses: { 200: { description: "OK" }, 403: err } },

@@ -199,9 +199,9 @@ Admin: `GET /admin/artist-applications` (pending, with `login_email`, `claim`, `
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/artist/overview` | `{ upcoming, seats_filled, seats_total, interested, pending_requests, estimated_share_inr, estimated_total_inr }`. The share is an **estimate** (label it "Estimated, settled by the studio"): each workshop's artist split (its own, else the studio default, else 70%) of its cueD bookings (paid online, plus pay-at-studio while online payment is off) and the spots the studio filled itself at the listed price. |
+| GET | `/artist/overview` | `{ upcoming, seats_filled, seats_total, interested, pending_requests, estimated_share_inr, estimated_total_inr, charts }`. `charts`: `upcoming_fill` (per upcoming workshop: song, filled, capacity), `weekly_share` (12 weeks, Monday-start: share_inr, bookings), `share_by_studio` (studio, share_inr, total_inr, spots), `past_turnout` (last 10 past workshops) and `top_songs` (up to 5: song, times, best, best_capacity, avg_fill_percent, last, studios; ranked by the best single turnout). The share is an **estimate** (label it "Estimated, settled by the studio"): each workshop's artist split (its own, else the studio default, else 70%) of its cueD bookings (paid online, plus pay-at-studio while online payment is off) and the spots the studio filled itself at the listed price. |
 | GET | `/artist/workshops` | Live workshops linked to the artist at any studio, soonest first: `id, title, song, starts_at, duration_minutes, price_inr, capacity, seats_filled, status, poster_url, studio { name, slug }, hall { name }, interested, past`. |
-| GET | `/artist/workshops/{id}/attendees` | `{ checked_in, total, data: [{ name, checked_in }] }`: **names only**, no phones, emails, ages, amounts or ticket codes. `404` for a workshop that isn't the artist's. |
+| GET | `/artist/workshops/{id}/attendees` | `{ checked_in, total, data: [{ name, checked_in }], registrations: [{ day, total, added }] }`: **names only**, no phones, emails, ages, amounts or ticket codes; `registrations` is the cumulative bookings line per day. `404` for a workshop that isn't the artist's. |
 
 Studios browsing artists:
 

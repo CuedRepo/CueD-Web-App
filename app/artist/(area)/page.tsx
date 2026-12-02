@@ -6,6 +6,10 @@ import { fmtDay, fmtINR, fmtRange, istDay } from "@/lib/format";
 import { gradient, initials } from "@/lib/styles";
 import { CopyButton } from "@/components/CopyButton";
 import { StatusPill } from "@/components/StatusPill";
+import { FillChart } from "@/components/FillChart";
+import { RevenueChart } from "@/components/RevenueChart";
+import { ArtistEarnings, EarningsSplit } from "@/components/EarningsSplit";
+import { TopSongs } from "@/components/TopSongs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Artist · cueD" };
@@ -33,7 +37,7 @@ function WorkshopRow({ w }: { w: ArtistWorkshop }) {
 export default async function ArtistOverview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { artist, db } = await requireArtistPage();
-  const { workshops, counts, estimate } = await getArtistOverview(db, artist.id);
+  const { workshops, counts, estimate, charts } = await getArtistOverview(db, artist.id);
   const now = Date.now();
   const ended = (w: ArtistWorkshop) => Date.parse(w.starts_at) + w.duration_minutes * 60_000 <= now;
   const upcoming = workshops.filter((w) => !ended(w));
@@ -57,6 +61,21 @@ export default async function ArtistOverview({ searchParams }: { searchParams: P
         <div className="tile"><b>{fmtINR(estimate.artistInr) === "Free" ? "₹0" : fmtINR(estimate.artistInr)}</b><span>your share (estimated, settled by the studio)</span></div>
       </div>
       <p className="fine" style={{ marginTop: 8 }}>Your share is each workshop&apos;s split of its takings (70% unless the studio set another), from cueD bookings and spots the studio filled itself. The studio pays you; cueD doesn&apos;t.</p>
+
+      <div className="charts">
+        <FillChart rows={charts.upcoming} empty="No upcoming workshops yet. When a studio lists one with you, you'll see it fill here." />
+        <RevenueChart weeks={charts.weekly} title={`Your share · last ${charts.weekly.length} weeks`} unit="booking"
+          empty="No cueD bookings in the last 12 weeks yet. Your estimated share of each week's bookings shows here." />
+        <EarningsSplit artistInr={estimate.artistInr} studioInr={estimate.totalInr - estimate.artistInr}
+          artistPercent={estimate.totalInr ? Math.round((estimate.artistInr / estimate.totalInr) * 100) : 70}
+          onlineInr={estimate.onlineInr} atStudioInr={estimate.atStudioInr} offlineInr={estimate.offlineInr} offlineSpots={estimate.offlineSpots}
+          labels={{ artist: "You", studio: "Studios" }} title="Your share vs the studios' (estimated)" note="all your workshops so far"
+          empty="No takings yet. Once dancers book your workshops, your share shows here." />
+        <ArtistEarnings rows={charts.byStudio} title="Your share by studio (estimated)" noun={["studio", "studios"]}
+          empty="No takings yet. Once you've run workshops at a few studios, you can compare them here." />
+        <FillChart rows={charts.turnout} title="Turnout · past workshops" empty="No past workshops yet. Each one's turnout shows here so you can compare them." />
+        <TopSongs songs={charts.topSongs} />
+      </div>
 
       <div className="panel idcard" style={{ marginTop: 16 }}>
         <div>
