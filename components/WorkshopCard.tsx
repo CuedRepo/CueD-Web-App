@@ -116,7 +116,11 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
   }
   return (
     <div className="video ig">
-      <iframe src={video.embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+      {/* Fit to frame: Instagram's embed puts the post in a white card (account header above, likes and caption below).
+          The frame keeps the video's 4:5 shape and hides that header and footer, so the reel fills the card. */}
+      <div className="igframe">
+        <iframe src={video.embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+      </div>
       <a className="vopen" href={video.src} target="_blank" rel="noopener noreferrer">Open in Instagram ↗</a>
       {close}
     </div>

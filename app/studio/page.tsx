@@ -108,7 +108,10 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
       <main className="wrap">
         <div className="dashhead">
           <h1><span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>{name}</h1>
-          <div className="row"><Link className="btn ghost" href="/dashboard">Dashboard</Link><Link className="btn" href="/submit">+ New workshop</Link></div>
+          <div className="row">
+            <Link className="btn ghost" href="/dashboard">Dashboard</Link><Link className="btn" href="/submit">+ New workshop</Link>
+            <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
+          </div>
         </div>
         {sp.saved && <p className="ok">Studio details saved</p>}
         {sp.saveerr && <p className="err" role="alert">Couldn&apos;t save every detail. Check the fields and try again.</p>}
@@ -156,7 +159,7 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
             <h2 className="formhead">Login</h2>
             <p className="fine">Username: <b>{name}</b>. Password resets go to {user.email}.</p>
             <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
-            <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
+            <p className="fine">To sign out of just this device, use Sign out at the top of the page.</p>
           </div>
         </div>
       </main>

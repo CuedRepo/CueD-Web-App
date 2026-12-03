@@ -5,7 +5,7 @@ import { defaultWorkshop, pickerOrder, requireStudioAction, requireStudioPage } 
 import { fmtDay, istDay } from "@/lib/format";
 import { PendingButton } from "@/components/PendingButton";
 import { getAttendees, matchesSearch, type Attendee } from "@/lib/attendees";
-import { CHECK_IN_OPENS_HOURS, checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { CHECK_IN_OPENS_HOURS, checkInClosed, checkInMessage, checkInOpen, checkInOpensAt, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
 import { ScanCheckIn } from "@/components/ScanCheckIn";
@@ -32,7 +32,10 @@ async function dashCheckIn(formData: FormData) {
 export default async function CheckInTab({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { studioId, db } = await requireStudioPage();
-  const workshops = await getStudioWorkshops(studioId);
+  // Only workshops that haven't ended: check-in closes at the end time (the database refuses after that too).
+  const all = await getStudioWorkshops(studioId);
+  const workshops = all.filter((w) => !checkInClosed(w));
+  const ended = all.length - workshops.length;
   const ciId = workshops.some((w) => w.id === sp.w) ? sp.w! : defaultWorkshop(workshops);
   const ciWorkshop = workshops.find((w) => w.id === ciId);
   const attendees: Attendee[] = ciId ? await getAttendees(db, ciId) : [];
@@ -41,6 +44,7 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
   const shown = attendees.filter((a) => matchesSearch(a, q));
   const ciMsg = sp.ci ? checkInMessage({ status: sp.ci as CheckInResult["status"], name: sp.who ?? null, checked_in_at: attendees.find((a) => a.name === sp.who)?.checked_in_at ?? null }, sp.undo === "1") : null;
   const ciOpen = ciWorkshop ? checkInOpen(ciWorkshop.starts_at) : true;
+  const ciClosed = ciWorkshop ? checkInClosed(ciWorkshop) : false;
   return (
     <>
       <div className="sechead" style={{ marginTop: 20 }} id="checkin"><h2>Check-in</h2>
@@ -57,7 +61,7 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
         </div>
       )}
       {workshops.length === 0 ? (
-        <p className="fine">No workshops yet.</p>
+        <p className="fine">{ended ? "No workshops to check in right now. Check-in closes when a workshop ends." : "No workshops yet."}</p>
       ) : (
         <div className="panel" style={{ display: "grid", gap: 12 }}>
           <form method="get" className="checkin-search">
@@ -71,7 +75,7 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
             {ciId && <a className="btn ghost" href={`/api/v1/studio/workshops/${ciId}/attendees?format=csv`} download>Download list (CSV)</a>}
           </form>
           {ciMsg && <p className={sp.ci === "ok" ? "ok" : "err"} role="status">{ciMsg}</p>}
-          <p className="fine">Any phone camera can open a ticket too.
+          <p className="fine">Any phone camera can open a ticket too. Check-in closes when the workshop ends.
             {!ciOpen && ciWorkshop && <> Check-in opens {istWhen(checkInOpensAt(ciWorkshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</>}</p>
           <div className="tablewrap" style={{ marginTop: 0 }}>
             <table>
@@ -87,7 +91,8 @@ export default async function CheckInTab({ searchParams }: { searchParams: Promi
                         <input type="hidden" name="code" value={a.ticket_code} />
                         <input type="hidden" name="w" value={ciId} />
                         <input type="hidden" name="q" value={q} />
-                        {a.checked_in_at
+                        {ciClosed ? <span className="sub">Closed</span>
+                          : a.checked_in_at
                           ? <><input type="hidden" name="undo" value="1" /><PendingButton className="btn ghost">Undo</PendingButton></>
                           : ciOpen ? <PendingButton pendingText="Checking in…">Check in</PendingButton> : <span className="sub">Not open yet</span>}
                       </form>
