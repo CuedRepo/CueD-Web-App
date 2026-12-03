@@ -1,17 +1,15 @@
 /* eslint-disable @next/next/no-img-element -- decorative art from /public/brand, sized by CSS */
 import Link from "next/link";
-import { DancerOnD, Stunt, type StuntPose } from "./Stunt";
+import { Stunt, type StuntPose } from "./Stunt";
 
-/** The collage on the right of the home hero: two pinned posters, a star sticker, and the
- * stick-figure dancer sitting on the first poster, who jumps down and grooves on its bottom edge. */
+/** The collage on the right of the home hero: two pinned posters and a star sticker. The dancer who starts on the
+ * DANCE UP poster and travels down the page is DancerJourney. */
 export function HeroArt() {
   return (
     <div className="heroart" aria-hidden="true">
       <img className="ha-poster ha-a" src="/brand/dance-up.webp" alt="" />
       <img className="ha-poster ha-b" src="/brand/red-dancer.webp" alt="" />
       <img className="ha-sticker ha-star" src="/brand/star-halftone.webp" alt="" />
-      {/* Same box as the DANCE UP poster, so the dancer sits on its top edge and lands on its bottom edge. */}
-      <div className="ha-a ha-dancer"><DancerOnD /></div>
     </div>
   );
 }
