@@ -14,12 +14,12 @@ export function HeroArt() {
   );
 }
 
-/** A small white dancer for the corner of a page hero (sign in, studios). */
-export function HeroStunt({ pose, sticker }: { pose: StuntPose; sticker?: "camera" | "star-stitched" | "headphones" }) {
+/** The corner of a page hero: a sticker and/or a small white dancer (sign in: both; studios: the sticker only). */
+export function HeroStunt({ pose, sticker }: { pose?: StuntPose; sticker?: "camera" | "star-stitched" | "headphones" }) {
   return (
     <div className="herostunt" aria-hidden="true">
       {sticker && <img className={`hs-sticker hs-${sticker}`} src={`/brand/${sticker}.webp`} alt="" />}
-      <Stunt pose={pose} ghosts={2} motion="sway" className="hs-fig" />
+      {pose && <Stunt pose={pose} ghosts={2} motion="sway" className="hs-fig" />}
     </div>
   );
 }
