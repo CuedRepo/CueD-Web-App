@@ -205,7 +205,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 <h2>{label}</h2>
                 {diff <= 1 && <span className="range">{range}</span>}
               </div>
-              <div className="cards">{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
+              <CardRail label={label}>{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
             </section>
           );
         })}
@@ -214,7 +214,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   );
 }
 
-/** A studio's workshops as a sideways carousel: swipe on phones, arrows on bigger screens. */
+/** A row of workshop cards as a sideways carousel (each week on home, all upcoming on a studio's page): swipe on phones, arrows on bigger screens. */
 function CardRail({ label, children }: { label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
