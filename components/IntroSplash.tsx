@@ -8,9 +8,9 @@ const KEY = "cued:intro";
 export const REPLAY_KEY = "cued:intro-replay";
 /** Fired by the header logo when the home page is already open. */
 export const REPLAY_EVENT = "cued:intro";
-/** The CSS timeline (globals.css, "Intro"): the red curtain starts at 4.8 s, the screen has lifted by 6.6 s. */
-const CURTAIN_MS = 4800;
-const DONE_MS = 6900;
+/** The CSS timeline (globals.css, "Intro"): the red curtain starts at 6.8 s, the screen has lifted by 8.6 s. */
+const CURTAIN_MS = 6800;
+const DONE_MS = 8900;
 
 /**
  * The opening screen on the home page: a white dancer spins a flare, "cue" rises in, the red "D" stamps down,

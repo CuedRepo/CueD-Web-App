@@ -3,6 +3,7 @@ import { getStudios, getUpcomingWorkshops } from "@/lib/data";
 import { getViewer } from "@/lib/supabase";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { IntroSplash } from "@/components/IntroSplash";
+import { DancerJourney } from "@/components/DancerJourney";
 import { HeroArt, MoveBand } from "@/components/BrandArt";
 
 export const revalidate = 60;
@@ -17,6 +18,7 @@ export default async function Home() {
       <IntroSplash />
       <WorkshopBrowser workshops={workshops} studios={studios} art={<HeroArt />} />
       <MoveBand />
+      <DancerJourney />
     </>
   );
 }

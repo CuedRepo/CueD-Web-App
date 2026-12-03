@@ -1096,7 +1096,7 @@ a.freechip:hover, a.freechip:focus-visible { filter: brightness(1.08); outline: 
    It plays even with "reduce motion" on (that setting is common on phones in battery saver). */
 html[data-intro="seen"] .intro { display: none; }
 .intro { position: fixed; inset: 0; z-index: 200; background: #0B0A0A; color: #F2ECE4; display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  animation: intro-out 1s cubic-bezier(.77, 0, .18, 1) 5.6s both; }
+  animation: intro-out 1s cubic-bezier(.77, 0, .18, 1) 7.6s both; }
 .intro::before { content: ""; position: absolute; inset: 0; background-image: var(--grain); opacity: .22; mix-blend-mode: overlay; pointer-events: none; z-index: 1; }
 .intro-glow { position: absolute; width: 120vmax; height: 120vmax; left: 50%; top: 50%; translate: -50% -50%;
   background: radial-gradient(closest-side, rgba(242,53,42,.45), rgba(143,15,10,.2) 45%, transparent 70%); animation: intro-pulse 3s ease-in-out infinite alternate; }
@@ -1122,7 +1122,7 @@ html[data-intro="seen"] .intro { display: none; }
   animation: intro-fade .8s ease 2.4s both; }
 .intro-skip:hover { background: #F2352A; border-color: #F2352A; }
 .intro-curtain { position: absolute; inset: 0; z-index: 3; background: #F2352A; color: #0B0A0A; display: grid; place-items: center; transform: translateY(101%);
-  animation: intro-curtain .8s cubic-bezier(.77, 0, .18, 1) 4.8s both; }
+  animation: intro-curtain .8s cubic-bezier(.77, 0, .18, 1) 6.8s both; }
 .intro-curtain span { font-weight: 800; font-size: clamp(64px, 17vw, 220px); letter-spacing: -.07em; line-height: 1; }
 .intro-curtain b { color: #F2ECE4; }
 /* Skipped: the curtain and the exit restart with no wait (new animation names, so they start over). */
@@ -1179,12 +1179,20 @@ html[data-intro="seen"] .intro { display: none; }
   .ha-star { animation: ha-in 1.2s var(--ease) both, ha-float 3s ease-in-out 1.2s infinite alternate; }
 }
 
-/* The hero dancer: DancerOnD inside a box the size of the DANCE UP poster. 1em = the poster's width (container
-   units), so it sits on the poster's top edge and lands on its bottom edge at any screen size. */
-.heroart .ha-dancer { position: absolute; aspect-ratio: 1; container-type: inline-size; }
-.ha-dancer .dond { font-size: 100cqw; color: #fff; --dw: .32em; left: .48em; --dond-sit: calc(.012em - .655 * var(--dw));
-  --dond-dx: -.4em; --dond-dy: calc(.985em - .943 * var(--dw) - var(--dond-sit)); filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
-@media (max-width: 979px) { .ha-dancer .dond { --dw: .42em; left: .44em; --dond-dx: -.38em; } }
+/* The home page dancer (DancerJourney): drawn in page coordinates, moved by JS. One pose shows at a time. */
+.dj-fig { position: absolute; left: 0; top: 0; z-index: 40; visibility: hidden; pointer-events: none; color: var(--ink);
+  transform-origin: 50% 65%; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45)); will-change: transform; }
+.dj-fig .stunt { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.dj-fig[data-pose="sit"] .djp-sit, .dj-fig[data-pose="tuck"] .djp-tuck, .dj-fig[data-pose="crouch"] .djp-crouch,
+.dj-fig[data-pose="stepA"] .djp-stepA, .dj-fig[data-pose="stepB"] .djp-stepB { display: block; }
+@media (max-width: 700px) { .dj-fig { filter: none; } }
+/* On the home page the footer dancer waits off stage until the travelling dancer vanishes, then pops onto the D
+   and plays its routine once. */
+html.dj footer.site .dond:not(.dj-go) { visibility: hidden; }
+html.dj footer.site .dond:not(.dj-go), html.dj footer.site .dond:not(.dj-go) .stunt { animation: none; }
+html.dj footer.site .dond.dj-go { animation: dond-move 9s linear both, dj-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+html.dj footer.site .dond.dj-go .stunt { animation-iteration-count: 1; }
+@keyframes dj-pop { from { scale: 0; } to { scale: 1; } }
 /* A small dancer (and sticker) in the corner of the sign-in and studios heroes. */
 .herostunt { right: max(8px, calc((100vw - 1200px) / 2)); top: 56px; width: clamp(110px, 18vw, 220px); aspect-ratio: 1; opacity: .9; }
 .hs-fig { width: 100%; filter: drop-shadow(0 0 14px rgba(255,255,255,.22)); }
