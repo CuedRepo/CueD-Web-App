@@ -40,8 +40,8 @@ function readUrl(): Filters {
   };
 }
 
-/** `cover` is an already-checked https image URL (see safeUrl in lib/studio-profile.ts) shown behind the hero. */
-export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cover }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode; cover?: string | null }) {
+/** `art` is decorative artwork for the hero (the home page collage). `cover` is an already-checked https image URL (see safeUrl in lib/studio-profile.ts) shown behind the hero. */
+export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cover, art }: { workshops: Workshop[]; studios: Studio[]; lockStudio?: string; hero?: React.ReactNode; top?: React.ReactNode; cover?: string | null; art?: React.ReactNode }) {
   const [f, setF] = useState<Filters>(EMPTY);
   // Where the current filter came from, for the chip above the results ("Trending: Meera K.").
   const [via, setVia] = useState<"trending" | null>(null);
@@ -115,7 +115,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   return (
     <>
       <section className={cover ? "stage hascover" : "stage"} style={cover ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.55), rgba(8,7,7,.92)), url("${cover}")` } : undefined}>
-        <div className="wrap hero">
+        {art}
+        <div className={art ? "wrap hero withart" : "wrap hero"}>
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
             <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
