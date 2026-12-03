@@ -1161,7 +1161,14 @@ html[data-intro="seen"] .intro { display: none; }
   .hero.withart { padding-right: min(32vw, 400px); }
   .hero.withart h1 { font-size: clamp(46px, 6.4vw, 96px); }
 }
-@media (max-width: 979px) { .heroart { display: none; } }
+@media (max-width: 979px) {
+  /* Phones and tablets: the collage becomes a strip of tilted posters under the search and studios. */
+  .stage > .heroart { position: relative; display: block; right: auto; top: auto; width: min(100%, 440px); height: auto; aspect-ratio: 1.75; margin: -8px auto 28px; }
+  .ha-a { width: 48%; left: 6%; top: 8%; }
+  .ha-b { width: 28%; right: 12%; top: 0; }
+  .ha-star { width: 17%; right: 0; top: auto; bottom: 4%; }
+  .ha-poster { border-width: 4px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   @keyframes ha-in { from { opacity: 0; translate: 0 40px; scale: .9; } }
   .heroart > * { animation: ha-in 1.2s var(--ease) both; }
@@ -1176,7 +1183,8 @@ html[data-intro="seen"] .intro { display: none; }
 .herostunt { right: max(8px, calc((100vw - 1200px) / 2)); top: 56px; width: clamp(110px, 18vw, 220px); aspect-ratio: 1; opacity: .9; }
 .hs-fig { width: 100%; filter: drop-shadow(0 0 14px rgba(255,255,255,.22)); }
 .hs-sticker { position: absolute; width: 52%; left: -38%; bottom: -6%; rotate: -12deg; filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); }
-@media (max-width: 560px) { .herostunt { top: 8px; width: 96px; opacity: .55; } .hs-sticker { display: none; } }
+/* Phones: down in the empty space beside the stats row, clear of the headline. */
+@media (max-width: 560px) { .herostunt { top: auto; bottom: 14px; right: 14px; width: 96px; } .hs-sticker { width: 50%; left: -46%; bottom: 0; } }
 
 /* The band near the bottom of the home page (MoveBand). Always dark, like the hero. */
 .moveband { background: var(--stage); color: var(--stage-ink); margin-top: 64px; padding-bottom: 56px; position: relative; overflow: hidden; }
@@ -1215,7 +1223,10 @@ footer.site .footmark { margin-top: calc(28px + .16em); }
 footer.site { overflow-x: clip; }
 /* Measured on the wordmark font: the D's top edge is ~.03em below the box top, the baseline ~.75em, the glyph ends at ~.67em.
    Sitting: the seat (65% down the dancer's box) on the D's top. Landed: the feet (94% down) on the baseline, just right of the D. */
-.dond { --dond-dx: .42em; --dond-dy: .632em; position: absolute; width: .3em; height: .3em; left: .2em; top: -.168em; color: var(--ink); pointer-events: none; }
+.dond { --dw: .3em; --dond-sit: calc(.0285em - .655 * var(--dw)); --dond-dx: .42em; --dond-dy: calc(.747em - .943 * var(--dw) - var(--dond-sit));
+  position: absolute; width: var(--dw); height: var(--dw); left: .2em; top: var(--dond-sit); color: var(--ink); pointer-events: none; }
+/* Phones: the wordmark is small, so the dancer is a bigger share of it (and gets more room above). */
+@media (max-width: 560px) { .dond { --dw: .44em; } footer.site .footmark { margin-top: calc(28px + .3em); } }
 .dond .stunt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .dond .dond-sit { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {

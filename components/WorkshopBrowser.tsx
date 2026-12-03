@@ -115,7 +115,6 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   return (
     <>
       <section className={cover ? "stage hascover" : "stage"} style={cover ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.55), rgba(8,7,7,.92)), url("${cover}")` } : undefined}>
-        {art}
         <div className={art ? "wrap hero withart" : "wrap hero"}>
           {hero ?? <h1>Find your <span>main character</span> moment</h1>}
           <div className="searchrow">
@@ -147,6 +146,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
             </nav>
           )}
         </div>
+        {art}
       </section>
 
       <main className="wrap" id="results">
