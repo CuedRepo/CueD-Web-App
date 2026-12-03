@@ -13,9 +13,9 @@ const CURTAIN_MS = 6800;
 const DONE_MS = 8900;
 
 /**
- * The opening screen on the home page: a white dancer spins two flares, "cue" rises in, the red "D" stamps down
- * and the dancer drops onto it and sits still (so the lines below get the attention), then a red curtain sweeps
- * up into the home page. It plays on the first visit in a browser tab session and
+ * The opening screen on the home page: "cue" rises in letter by letter with a small white dancer walking across
+ * the tops of c, u and e as they appear, the red "D" stamps down and the dancer hops onto it and sits still (so the
+ * lines below get the attention), then a red curtain sweeps up into the home page. It plays on the first visit in a browser tab session and
  * every time someone taps the cueD logo in the header. The inline script in the root layout hides it before
  * paint on other visits, so there's no flash.
  *
@@ -82,9 +82,12 @@ export function IntroSplash() {
       <img className="intro-sticker s2" src="/brand/star-stitched.webp" alt="" aria-hidden="true" />
       <img className="intro-sticker s3" src="/brand/headphones.webp" alt="" aria-hidden="true" />
       <div className="intro-center">
-        <Stunt pose="flare" ghosts={3} motion="spin" className="intro-fig" swoosh={false} />
         <p className="intro-mark" aria-label="cueD">
-          <span aria-hidden="true"><i>c</i><i>u</i><i>e</i><b>D<Stunt pose="sit" swoosh={false} className="intro-sit" /></b></span>
+          <span aria-hidden="true"><i>c</i><i>u</i><i>e</i><b>D</b>
+            <span className="intro-walker">
+              {(["stepA", "stepB", "tuck", "sit"] as const).map((p) => <Stunt key={p} pose={p} swoosh={false} className={`iw-${p}`} />)}
+            </span>
+          </span>
         </p>
         <img className="intro-script" src="/brand/dance-script.webp" alt="" aria-hidden="true" />
         <p className="intro-line">One platform. <span>Every workshop, every studio, one tap.</span></p>
