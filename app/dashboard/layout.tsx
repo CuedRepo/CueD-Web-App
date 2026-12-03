@@ -19,7 +19,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <main className="wrap">
         <div className="dashhead">
           <h1><span className="mono" style={{ background: gradient(name) }}>{initials(name)}</span>{name}</h1>
-          <Link className="btn" href="/submit">+ New workshop</Link>
+          <div className="row">
+            <Link className="btn" href="/submit">+ New workshop</Link>
+            <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
+          </div>
         </div>
         <DashTabs badges={{ "/dashboard/requests": waiting }} />
         {children}

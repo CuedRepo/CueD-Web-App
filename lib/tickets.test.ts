@@ -24,3 +24,16 @@ describe("parseTicketCode", () => {
     }
   });
 });
+
+describe("check-in closes when the workshop ends", async () => {
+  const { checkInClosed } = await import("./tickets");
+  const w = { starts_at: "2030-01-05T11:00:00+05:30", duration_minutes: 120 };
+  it("stays open until the end time, including while the class is on", () => {
+    expect(checkInClosed(w, Date.parse("2030-01-05T11:30:00+05:30"))).toBe(false);
+    expect(checkInClosed(w, Date.parse("2030-01-05T12:59:00+05:30"))).toBe(false);
+  });
+  it("closes at the end time and after", () => {
+    expect(checkInClosed(w, Date.parse("2030-01-05T13:00:00+05:30"))).toBe(true);
+    expect(checkInClosed(w, Date.parse("2030-01-06T09:00:00+05:30"))).toBe(true);
+  });
+});

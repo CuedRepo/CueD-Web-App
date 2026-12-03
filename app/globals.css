@@ -536,7 +536,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 
 /* In-card players (round 2, item F): sized by the video's shape, not a fixed height. */
 .video.yt.vertical iframe { aspect-ratio: 9 / 16; max-height: min(78vh, 640px); }
-.video.ig iframe { aspect-ratio: 9 / 15; min-height: 420px; background: #fff; }
+/* Instagram fit to frame: the embed shows the reel at 4:5 below a 54px account header, with likes and caption under
+   it. The frame is 4:5 and the embed is shifted up past the header and made tall enough never to scroll. */
+.video.ig .igframe { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #000; }
+.video.ig .igframe iframe { position: absolute; left: 0; top: -54px; width: 100%; height: calc(100% + 54px + 400px); aspect-ratio: auto; max-width: none; background: #000; }
 .vopen { display: block; padding: 9px 14px; background: var(--surface); color: var(--accent); font-weight: 600; font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--line); }
 .vopen:hover { text-decoration: underline; }
 .vsound { position: absolute; left: 10px; top: 10px; z-index: 3; border: 0; border-radius: 999px; padding: 8px 12px; background: rgba(0,0,0,.6); color: #fff; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }

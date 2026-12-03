@@ -7,7 +7,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { directions } from "@/lib/maps";
 import { gradient } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
-import { CHECK_IN_OPENS_HOURS, SAMPLE_TICKET_CODE, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
+import { CHECK_IN_OPENS_HOURS, SAMPLE_TICKET_CODE, checkInClosed, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ticket · cueD", robots: { index: false, follow: false } };
@@ -84,7 +84,10 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             {staff && confirmed && !t?.checked_in_at && !checkInOpen(t!.workshop.starts_at) && (
               <p className="fine">Check-in opens {istWhen(checkInOpensAt(t!.workshop.starts_at))}, {CHECK_IN_OPENS_HOURS} hours before the start.</p>
             )}
-            {staff && confirmed && (t?.checked_in_at || checkInOpen(t!.workshop.starts_at)) && (
+            {staff && confirmed && checkInClosed(t!.workshop) && (
+              <p className="fine">This workshop is over, so check-in is closed.{t?.checked_in_at ? ` Checked in at ${istTime(t.checked_in_at)}.` : ""}</p>
+            )}
+            {staff && confirmed && !checkInClosed(t!.workshop) && (t?.checked_in_at || checkInOpen(t!.workshop.starts_at)) && (
               <form action={checkIn} className="ticket-staff">
                 <input type="hidden" name="code" value={code} />
                 {t?.checked_in_at
