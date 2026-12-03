@@ -93,6 +93,17 @@ button { font: inherit; color: inherit; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 /* A playing video makes its card tall; the other cards keep their own height instead of stretching to match. */
 .cards:has(.video) > .card:not(:has(.video)) { align-self: start; }
+/* A studio's page: each week is a sideways carousel instead of a grid. */
+.rail { position: relative; }
+.cards.carousel { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(84vw, 320px); align-items: start;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 2px; overscroll-behavior-x: contain; padding: 2px 2px 10px; scrollbar-width: thin; }
+.cards.carousel > * { scroll-snap-align: start; }
+.railbtn { position: absolute; top: 96px; z-index: 2; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0,0,0,.35); font-size: 18px; cursor: pointer; }
+.railbtn.prev { left: -14px; } .railbtn.next { right: -14px; }
+.railbtn:hover:not(:disabled) { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.railbtn:disabled { opacity: 0; pointer-events: none; }
+@media (max-width: 700px), (hover: none) { .railbtn { display: none; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .poster { position: relative; aspect-ratio: 4 / 3; color: #fff; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
 .poster.drawn::after { content: ""; position: absolute; right: -30px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; border: 24px solid rgba(255,255,255,.12); }
@@ -1190,8 +1201,8 @@ html[data-intro="seen"] .intro { display: none; }
    and plays its routine once. */
 html.dj footer.site .dond:not(.dj-go) { visibility: hidden; }
 html.dj footer.site .dond:not(.dj-go), html.dj footer.site .dond:not(.dj-go) .stunt { animation: none; }
-html.dj footer.site .dond.dj-go { animation: dond-move 9s linear both, dj-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
-html.dj footer.site .dond.dj-go .stunt { animation-iteration-count: 1; }
+html.dj footer.site .dond.dj-go { animation: dond-move 13s linear both, dj-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+html.dj footer.site .dond.dj-go .stunt { animation-iteration-count: 1; animation-play-state: running; }
 @keyframes dj-pop { from { scale: 0; } to { scale: 1; } }
 /* A small dancer (and sticker) in the corner of the sign-in and studios heroes. */
 .herostunt { right: max(8px, calc((100vw - 1200px) / 2)); top: 56px; width: clamp(110px, 18vw, 220px); aspect-ratio: 1; opacity: .9; }
@@ -1243,24 +1254,29 @@ footer.site { overflow-x: clip; }
 @media (max-width: 560px) { .dond { --dw: .44em; } footer.site .footmark { margin-top: calc(28px + .3em); } }
 .dond .stunt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .dond .dond-sit { opacity: 1; }
-.dond { animation: dond-move 9s linear infinite; }
-.dond .dond-sit { animation: dond-sit 9s steps(1, end) infinite; }
-.dond .dond-tuck { animation: dond-tuck 9s steps(1, end) infinite; }
-.dond .dond-crouch { animation: dond-crouch 9s steps(1, end) infinite; }
-.dond .dond-stepA { animation: dond-stepA 9s steps(1, end) infinite; }
-.dond .dond-stepB { animation: dond-stepB 9s steps(1, end) infinite; }
-/* 0–30% sitting · 30–42% the jump (up and over to the right, then down) · 42–48% landing · 48–88% grooving · 88–100% fade, back on the D. */
+.dond { animation: dond-move 13s linear infinite; }
+.dond .dond-sit { animation: dond-sit 13s steps(1, end) infinite; }
+.dond .dond-tuck { animation: dond-tuck 13s steps(1, end) infinite; }
+.dond .dond-crouch { animation: dond-crouch 13s steps(1, end) infinite; }
+.dond .dond-stepA { animation: dond-stepA 13s steps(1, end) infinite; }
+.dond .dond-stepB { animation: dond-stepB 13s steps(1, end) infinite; }
+/* Held on the D (sitting) while the footer is off screen; DancerOnD adds .live once it's in view, so whoever
+   scrolls down always catches the long sit before the jump. */
+footer.site .dond, footer.site .dond .stunt { animation-play-state: paused; }
+footer.site .dond.live, footer.site .dond.live .stunt { animation-play-state: running; }
+/* 13 s: 0–46% sitting (about 6 s) · 46–56% the jump (up and over to the right, then down) · 56–60% landing ·
+   60–88% grooving · 88–100% fade, back on the D. */
 @keyframes dond-move {
-  0%, 30% { transform: translate(0, 0); opacity: 1; animation-timing-function: ease-out; }
-  36% { transform: translate(calc(var(--dond-dx) * .55), -.07em); animation-timing-function: ease-in; }
-  42% { transform: translate(var(--dond-dx), var(--dond-dy)); }
+  0%, 46% { transform: translate(0, 0); opacity: 1; animation-timing-function: ease-out; }
+  51% { transform: translate(calc(var(--dond-dx) * .55), -.07em); animation-timing-function: ease-in; }
+  56% { transform: translate(var(--dond-dx), var(--dond-dy)); }
   88% { transform: translate(var(--dond-dx), var(--dond-dy)); opacity: 1; }
   94% { transform: translate(var(--dond-dx), var(--dond-dy)); opacity: 0; }
   95% { transform: translate(0, 0); opacity: 0; }
   100% { transform: translate(0, 0); opacity: 1; }
 }
-@keyframes dond-sit { 0% { opacity: 1; } 30% { opacity: 0; } 95% { opacity: 1; } }
-@keyframes dond-tuck { 0% { opacity: 0; } 30% { opacity: 1; } 41% { opacity: 0; } }
-@keyframes dond-crouch { 0% { opacity: 0; } 41% { opacity: 1; } 48% { opacity: 0; } }
-@keyframes dond-stepA { 0% { opacity: 0; } 48% { opacity: 1; } 53% { opacity: 0; } 58% { opacity: 1; } 63% { opacity: 0; } 68% { opacity: 1; } 73% { opacity: 0; } 78% { opacity: 1; } 83% { opacity: 0; } }
-@keyframes dond-stepB { 0% { opacity: 0; } 53% { opacity: 1; } 58% { opacity: 0; } 63% { opacity: 1; } 68% { opacity: 0; } 73% { opacity: 1; } 78% { opacity: 0; } 83% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes dond-sit { 0% { opacity: 1; } 46% { opacity: 0; } 95% { opacity: 1; } }
+@keyframes dond-tuck { 0% { opacity: 0; } 46% { opacity: 1; } 55% { opacity: 0; } }
+@keyframes dond-crouch { 0% { opacity: 0; } 55% { opacity: 1; } 60% { opacity: 0; } }
+@keyframes dond-stepA { 0% { opacity: 0; } 60% { opacity: 1; } 64% { opacity: 0; } 68% { opacity: 1; } 72% { opacity: 0; } 76% { opacity: 1; } 80% { opacity: 0; } 84% { opacity: 1; } 88% { opacity: 0; } }
+@keyframes dond-stepB { 0% { opacity: 0; } 64% { opacity: 1; } 68% { opacity: 0; } 72% { opacity: 1; } 76% { opacity: 0; } 80% { opacity: 1; } 84% { opacity: 0; } 88% { opacity: 1; } 95% { opacity: 0; } }

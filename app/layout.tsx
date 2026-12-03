@@ -5,7 +5,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
-import { DancerOnD } from "@/components/Stunt";
+import { DancerOnD } from "@/components/DancerOnD";
 import { LogoLink } from "@/components/LogoLink";
 import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
