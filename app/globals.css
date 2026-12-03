@@ -1122,30 +1122,43 @@ html[data-intro="seen"] .intro { display: none; }
 .intro-mark i:nth-child(2) { animation-delay: .9s; }
 .intro-mark i:nth-child(3) { animation-delay: 1.1s; }
 .intro-mark b { display: inline-block; color: #F2352A; text-shadow: 0 0 60px rgba(242,53,42,.55); animation: intro-stamp .8s cubic-bezier(.2,1.4,.4,1) 1.6s both; }
-/* The walker (IntroSplash): drops onto the "c" as it rises, walks across the tops of c, u, e as they appear, hops onto the
-   red D once it has stamped and sits there, still, from 2.9 s. Everything is in em of the wordmark, so it scales with it.
-   Measured on the wordmark font: x-height top --xt, cap top --ct (from the top of the word), the walk from --x0 to --x1,
-   and the seat on the D at --xd. Walking, the feet (94% down the dancer's box) are on --xt; sitting, the seat (65%) on --ct. */
+/* The hopper (IntroSplash, .intro-walker): drops onto the "c" as it rises, hops to the "u" and then the "e" as each
+   appears, and once the red D has stamped hops onto it and sits there, still, from 2.85 s. One 3 s timeline:
+   1.0 drop · 1.3 bend · 1.4–1.7 hop to u · 1.9 bend · 2.0–2.3 hop to e · 2.4 bend · 2.5–2.85 hop onto the D, sit.
+   Sideways moves are on `translate`, the arcs on `transform`, so each hop is a smooth curve. Everything is in em of the
+   wordmark, measured on its font: x-height top --xt, cap top --ct, letter centres --xc/--xu/--xe, the seat on the D --xd.
+   Standing, the feet (94% down the dancer's box) are on --xt; sitting, the seat (65%) is on --ct. */
 .intro-mark > span { position: relative; display: inline-block; }
-.intro-walker { --dw: .38em; --xt: .28em; --ct: .09em; --x0: .14em; --x1: 1.7em; --xd: 2.08em;
+.intro-walker { --dw: .38em; --xt: .28em; --ct: .09em; --xc: .33em; --xu: .93em; --xe: 1.52em; --xd: 2.08em;
   --wy: calc(var(--xt) - .943 * var(--dw)); --sy: calc(var(--ct) - .655 * var(--dw));
   position: absolute; left: 0; top: 0; width: var(--dw); height: var(--dw); margin-left: calc(var(--dw) / -2); color: #F2ECE4;
-  opacity: 0; animation: intro-walk 3s linear both; filter: drop-shadow(0 0 10px rgba(255,255,255,.25)); }
-.intro-walker .stunt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-.intro-walker .iw-stepA { animation: intro-stepA .28s steps(1, end) 1s 5; }
-.intro-walker .iw-stepB { animation: intro-stepB .28s steps(1, end) 1s 5; }
-.intro-walker .iw-tuck { animation: intro-show .46s steps(1, end) 2.4s; }
-.intro-walker .iw-sit { animation: intro-show .01s 2.86s forwards; }
-@keyframes intro-walk {
-  0%, 33% { opacity: 0; translate: var(--x0) calc(var(--wy) - .3em); }
-  37% { opacity: 1; translate: var(--x0) var(--wy); }
-  80% { opacity: 1; translate: var(--x1) var(--wy); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  87% { translate: calc((var(--x1) + var(--xd)) / 2) calc(var(--sy) - .28em); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
-  95.3%, 100% { opacity: 1; translate: var(--xd) var(--sy); }
+  opacity: 0; animation: iw-x 3s linear both, iw-y 3s both; filter: drop-shadow(0 0 10px rgba(255,255,255,.25)); }
+.intro-walker .stunt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: 3s steps(1, end) both; }
+.intro-walker .iw-stand { animation-name: iw-stand; }
+.intro-walker .iw-prep { animation-name: iw-prep; }
+.intro-walker .iw-hop { animation-name: iw-hop; }
+.intro-walker .iw-sit { animation-name: iw-sit; }
+@keyframes iw-x {
+  0%, 33% { opacity: 0; translate: var(--xc) 0; }
+  35%, 46.7% { opacity: 1; translate: var(--xc) 0; }
+  56.7%, 66.7% { opacity: 1; translate: var(--xu) 0; }
+  76.7%, 83.3% { opacity: 1; translate: var(--xe) 0; }
+  95%, 100% { opacity: 1; translate: var(--xd) 0; }
 }
-@keyframes intro-stepA { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes intro-stepB { 0% { opacity: 0; } 50% { opacity: 1; } }
-@keyframes intro-show { from, to { opacity: 1; } }
+@keyframes iw-y {
+  0%, 33.3% { transform: translateY(calc(var(--wy) - .35em)); animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
+  36.7%, 46.7% { transform: translateY(var(--wy)); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  51.7% { transform: translateY(calc(var(--wy) - .2em)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  56.7%, 66.7% { transform: translateY(var(--wy)); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  71.7% { transform: translateY(calc(var(--wy) - .2em)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  76.7%, 83.3% { transform: translateY(var(--wy)); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  89% { transform: translateY(calc(var(--sy) - .2em)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  95%, 100% { transform: translateY(var(--sy)); }
+}
+@keyframes iw-stand { 0% { opacity: 0; } 36.7% { opacity: 1; } 43.3% { opacity: 0; } 60% { opacity: 1; } 63.3% { opacity: 0; } }
+@keyframes iw-prep { 0% { opacity: 0; } 43.3% { opacity: 1; } 46.7% { opacity: 0; } 56.7% { opacity: 1; } 60% { opacity: 0; } 63.3% { opacity: 1; } 66.7% { opacity: 0; } 76.7% { opacity: 1; } 83.3% { opacity: 0; } }
+@keyframes iw-hop { 0% { opacity: 1; } 36.7% { opacity: 0; } 46.7% { opacity: 1; } 56.7% { opacity: 0; } 66.7% { opacity: 1; } 76.7% { opacity: 0; } 83.3% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes iw-sit { 0% { opacity: 0; } 95%, 100% { opacity: 1; } }
 .intro-script { width: auto; height: min(15vh, 22vw, 150px); margin-top: -2%; rotate: -7deg; animation: intro-fade 1s ease 2.2s both; }
 .intro-line { margin: 2px 0 0; font-weight: 700; font-size: clamp(17px, 2.4vw, 28px); letter-spacing: -.01em; color: #F2ECE4; animation: intro-fade 1s ease 2.6s both; }
 .intro-line span { color: #F2352A; }
