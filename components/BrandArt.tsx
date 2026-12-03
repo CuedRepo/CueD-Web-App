@@ -2,16 +2,13 @@
 import Link from "next/link";
 import { Stunt, type StuntPose } from "./Stunt";
 
-/** The collage on the right of the home hero: pinned posters, stickers and a white dancer mid-leap. Phones get only the dancer. */
+/** The collage on the right of the home hero: two pinned posters and a star sticker. Wide screens only. */
 export function HeroArt() {
   return (
     <div className="heroart" aria-hidden="true">
       <img className="ha-poster ha-a" src="/brand/dance-up.webp" alt="" />
       <img className="ha-poster ha-b" src="/brand/red-dancer.webp" alt="" />
       <img className="ha-sticker ha-star" src="/brand/star-halftone.webp" alt="" />
-      <img className="ha-sticker ha-phones" src="/brand/headphones.webp" alt="" />
-      <img className="ha-script" src="/brand/dance-script.webp" alt="" />
-      <Stunt pose="leap" ghosts={2} motion="bob" className="ha-fig" />
     </div>
   );
 }
@@ -26,9 +23,9 @@ export function HeroStunt({ pose, sticker }: { pose: StuntPose; sticker?: "camer
   );
 }
 
-/** The band near the bottom of the home page: a moving line of words, posters and stunt figures. */
+/** The band near the bottom of the home page: a moving line of words and a few posters. */
 export function MoveBand() {
-  const words = ["Flare", "Freeze", "Headspin", "Leap", "Repeat"];
+  const words = ["Workshops", "Studios", "Artists", "Choreography", "Bollywood", "Contemporary", "Hip hop", "Freestyle", "Groove", "Rehearse", "Perform", "Main character", "One tap", "Bengaluru"];
   return (
     <section className="moveband" aria-label="cueD">
       <div className="mb-marquee" aria-hidden="true">
@@ -42,10 +39,9 @@ export function MoveBand() {
         </div>
         <div className="mb-tiles" aria-hidden="true">
           <figure className="mb-tile t1"><img src="/brand/sound.webp" alt="" loading="lazy" /></figure>
-          <figure className="mb-tile t2"><img src="/brand/red-star-blur.webp" alt="" loading="lazy" /><Stunt pose="headspin" ghosts={3} motion="spin" className="mb-fig" swoosh={false} /></figure>
+          <figure className="mb-tile t2"><img src="/brand/red-star-blur.webp" alt="" loading="lazy" /></figure>
           <figure className="mb-tile t3 cut"><img src="/brand/where-is-my-mind.webp" alt="" loading="lazy" /></figure>
           <figure className="mb-tile t4 cut"><img src="/brand/camera.webp" alt="" loading="lazy" /></figure>
-          <Stunt pose="freeze" ghosts={2} motion="sway" className="mb-free" />
         </div>
       </div>
     </section>

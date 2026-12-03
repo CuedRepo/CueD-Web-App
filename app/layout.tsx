@@ -6,7 +6,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
-import { Stunt } from "@/components/Stunt";
+import { DancerOnD } from "@/components/Stunt";
 import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site">
           <div className="wrap">
             <div className="footrow"><span>[Bengaluru]</span><p>Every dance workshop in the city, week by week. Find your main character moment.</p></div>
-            <div className="footart"><p className="footmark" aria-hidden="true">cue<b>D</b></p><Stunt pose="freeze" ghosts={2} motion="sway" className="footfig" /></div>
+            <p className="footmark" aria-hidden="true">cue<b>D<DancerOnD /></b></p>
             <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><span>Made for dancers, by dancers</span></div>
           </div>
         </footer>

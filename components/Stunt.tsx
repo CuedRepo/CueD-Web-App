@@ -8,7 +8,67 @@
 type Pt = [number, number];
 type Pose = { head: Pt; limbs: Pt[][]; pivot: Pt; swoosh?: string };
 
-const POSES: Record<"flare" | "freeze" | "leap" | "headspin", Pose> = {
+// Ground is y = 190 in every standing pose; "sit" has its seat (the ledge it sits on) at y = 134.
+const POSES: Record<"flare" | "freeze" | "leap" | "headspin" | "sit" | "tuck" | "crouch" | "stepA" | "stepB", Pose> = {
+  // Sitting on a ledge, legs dangling over the front, hands beside the hips.
+  sit: {
+    head: [94, 52],
+    limbs: [
+      [[96, 74], [98, 126]],
+      [[96, 76], [114, 100], [122, 126]],
+      [[96, 76], [80, 100], [78, 126]],
+      [[98, 126], [132, 128], [136, 176]],
+      [[98, 126], [124, 134], [120, 180]],
+    ],
+    pivot: [100, 130],
+  },
+  // Mid-jump, knees tucked, arms up.
+  tuck: {
+    head: [100, 46],
+    limbs: [
+      [[100, 68], [100, 112]],
+      [[100, 72], [80, 50], [66, 28]],
+      [[100, 72], [120, 50], [134, 28]],
+      [[100, 112], [126, 120], [114, 150]],
+      [[100, 112], [74, 120], [88, 150]],
+    ],
+    pivot: [100, 100],
+  },
+  // Landing: knees bent, arms out for balance.
+  crouch: {
+    head: [104, 94],
+    limbs: [
+      [[102, 116], [96, 150]],
+      [[102, 118], [76, 134], [56, 126]],
+      [[102, 118], [128, 132], [148, 124]],
+      [[96, 150], [122, 162], [118, 190]],
+      [[96, 150], [74, 166], [80, 190]],
+    ],
+    pivot: [100, 190],
+  },
+  // A groove, two counts: knee up, arms swinging, then the other side.
+  stepA: {
+    head: [100, 40],
+    limbs: [
+      [[100, 62], [100, 114]],
+      [[100, 66], [76, 84], [62, 62]],
+      [[100, 66], [124, 86], [140, 106]],
+      [[100, 114], [96, 152], [94, 190]],
+      [[100, 114], [128, 134], [122, 166]],
+    ],
+    pivot: [100, 190],
+  },
+  stepB: {
+    head: [100, 40],
+    limbs: [
+      [[100, 62], [100, 114]],
+      [[100, 66], [124, 84], [138, 62]],
+      [[100, 66], [76, 86], [60, 106]],
+      [[100, 114], [104, 152], [106, 190]],
+      [[100, 114], [72, 134], [78, 166]],
+    ],
+    pivot: [100, 190],
+  },
   // Thomas flare: one hand on the floor, body tilted, legs swinging wide in a V.
   flare: {
     head: [82, 140],
@@ -64,6 +124,19 @@ const POSES: Record<"flare" | "freeze" | "leap" | "headspin", Pose> = {
 };
 
 export type StuntPose = keyof typeof POSES;
+
+/**
+ * The footer dancer: sits on the big red D, jumps down beside it and dances on the same line as "cueD", then
+ * climbs back (fades) and starts again. Lives inside the D, so it is sized in em and scales with the wordmark.
+ * Each pose is its own SVG; globals.css ("Footer dancer") moves the box and shows one pose at a time.
+ */
+export function DancerOnD() {
+  return (
+    <span className="dond" aria-hidden="true">
+      {(["sit", "tuck", "crouch", "stepA", "stepB"] as const).map((p) => <Stunt key={p} pose={p} swoosh={false} className={`dond-${p}`} />)}
+    </span>
+  );
+}
 
 function Figure({ p }: { p: Pose }) {
   return (

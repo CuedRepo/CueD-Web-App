@@ -61,7 +61,8 @@ export function IntroSplash() {
           <span aria-hidden="true"><i>c</i><i>u</i><i>e</i><b>D</b></span>
         </p>
         <img className="intro-script" src="/brand/dance-script.webp" alt="" aria-hidden="true" />
-        <p className="intro-tag"><span>[Bengaluru]</span> every dance workshop in the city</p>
+        <p className="intro-line">One platform. <span>Every workshop, every studio, one tap.</span></p>
+        <p className="intro-tag"><span>[Bengaluru]</span> dance workshops</p>
       </div>
       <button type="button" className="intro-skip" onClick={(e) => { e.stopPropagation(); skip(); }}>Enter →</button>
       <div className="intro-curtain" aria-hidden="true"><span>cue<b>D</b></span></div>
