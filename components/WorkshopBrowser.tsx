@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
@@ -184,7 +184,17 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
           </div>
         )}
         {list.length === 0 && <div className="empty">Nothing matches yet. Try another song, artist or studio.</div>}
-        {[...weeks.entries()].map(([wk, ws]) => {
+        {lockStudio && list.length > 0 && (
+          // A studio's own page: every upcoming workshop in one sideways carousel, soonest first.
+          <section className="week">
+            <div className="weekhead">
+              <h2>Upcoming workshops</h2>
+              <span className="range">{list.length} workshop{list.length === 1 ? "" : "s"}</span>
+            </div>
+            <CardRail label="Upcoming">{list.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+          </section>
+        )}
+        {!lockStudio && [...weeks.entries()].map(([wk, ws]) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
           const range = `${fmtShort(wk)} – ${fmtShort(addDays(wk, 6))}`;
           // Later weeks are titled by their dates, so the range isn't repeated beside them.
@@ -201,5 +211,32 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         })}
       </main>
     </>
+  );
+}
+
+/** A studio's workshops as a sideways carousel: swipe on phones, arrows on bigger screens. */
+function CardRail({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: true });
+  const update = () => {
+    const el = ref.current;
+    if (el) setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 });
+  };
+  useEffect(() => {
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  const go = (dir: number) => { const el = ref.current; el?.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" }); };
+  return (
+    <div className="rail">
+      <div ref={ref} className="cards carousel" role="region" aria-label={`${label}: workshops`} tabIndex={0} onScroll={update}>{children}</div>
+      {!(edge.start && edge.end) && (
+        <>
+          <button type="button" className="railbtn prev" aria-label="Previous workshops" disabled={edge.start} onClick={() => go(-1)}>←</button>
+          <button type="button" className="railbtn next" aria-label="More workshops" disabled={edge.end} onClick={() => go(1)}>→</button>
+        </>
+      )}
+    </div>
   );
 }

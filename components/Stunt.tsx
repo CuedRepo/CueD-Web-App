@@ -125,19 +125,6 @@ const POSES: Record<"flare" | "freeze" | "leap" | "headspin" | "sit" | "tuck" | 
 
 export type StuntPose = keyof typeof POSES;
 
-/**
- * The footer dancer: sits on the big red D, jumps down beside it and dances on the same line as "cueD", then
- * climbs back (fades) and starts again. Lives inside the D, so it is sized in em and scales with the wordmark.
- * Each pose is its own SVG; globals.css ("Footer dancer") moves the box and shows one pose at a time.
- */
-export function DancerOnD() {
-  return (
-    <span className="dond" aria-hidden="true">
-      {(["sit", "tuck", "crouch", "stepA", "stepB"] as const).map((p) => <Stunt key={p} pose={p} swoosh={false} className={`dond-${p}`} />)}
-    </span>
-  );
-}
-
 function Figure({ p }: { p: Pose }) {
   return (
     <>

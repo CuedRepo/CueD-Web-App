@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Stunt } from "./Stunt";
+import { FOOTER_VIEW_EVENT } from "./DancerOnD";
 
 /**
  * The home page dancer's route: sits on the DANCE UP poster, jumps onto the search bar and grooves, jumps down
- * beside "Trending now" and walks along that line, jumps onto the first workshop card, grooves, vanishes, and then
- * appears on the big D in the footer (which plays its own routine once). Then it starts again from the poster.
+ * beside "Trending now" and walks along that line, jumps onto the first workshop card, grooves and vanishes. If the
+ * footer is on screen it then appears on the big D there (which sits for a while, then plays its own routine);
+ * otherwise it starts again from the poster. Scrolling down to the footer also sends it straight to the D, and it
+ * keeps dancing there while the footer is in view; once the footer is scrolled away it goes back to the poster.
  *
  * Every stop is measured from the page at the start of each run, so it follows the layout on any screen size, and
  * skips a stop that isn't on the page (no trending row, no cards). The dancer is drawn in page coordinates (portal
@@ -18,7 +21,6 @@ type PoseName = (typeof POSES)[number];
 type Pt = { x: number; y: number };
 // Fractions of the dancer's box (the Stunt viewBox is -10..210): where the seat and the feet are, and the middle.
 const SEAT = 0.655, FEET = 0.943;
-const FOOTER_MS = 9000; // the footer routine (globals.css, dond-move)
 
 type Seg = { ms: number; at: (t: number) => { p: Pt; pose: PoseName; rot?: number; fade?: number } };
 
@@ -69,11 +71,15 @@ export function DancerJourney() {
   useEffect(() => {
     const el = box.current;
     if (!el || !host) return;
-    let raf = 0, timer = 0, stopped = false;
+    let raf = 0, timer = 0, stopped = false, onFooter = false;
     const footer = () => document.querySelector<HTMLElement>("footer.site .footmark .dond");
+    const footerInView = () => {
+      const m = footer()?.closest(".footmark")?.getBoundingClientRect();
+      return !!m && m.height > 0 && Math.min(m.bottom, innerHeight) - Math.max(m.top, 0) >= m.height * 0.6;
+    };
 
     const run = () => {
-      if (stopped) return;
+      if (stopped || onFooter) return;
       // Wait while the intro covers the page, or the poster hasn't loaded yet.
       const poster = document.querySelector<HTMLElement>(".heroart .ha-a");
       if (document.querySelector(".intro") || !poster || !poster.offsetWidth) { timer = window.setTimeout(run, 600); return; }
@@ -115,7 +121,11 @@ export function DancerJourney() {
       const frame = (now: number) => {
         let t = now - t0;
         const seg = segs.find((g) => (t < g.ms ? true : ((t -= g.ms), false)));
-        if (!seg) { el.style.visibility = "hidden"; toFooter(); return; }
+        if (!seg) {
+          el.style.visibility = "hidden";
+          if (footerInView()) toFooter(); else timer = window.setTimeout(run, 1200);
+          return;
+        }
         const s = seg.at(Math.min(1, t / seg.ms));
         const top = s.pose === "sit" ? SEAT : FEET;
         el.style.transform = `translate(${s.p.x - w / 2}px, ${s.p.y - top * w}px) rotate(${s.rot ?? 0}deg) scale(${1 - (s.fade ?? 0) * 0.6})`;
@@ -126,24 +136,41 @@ export function DancerJourney() {
       raf = requestAnimationFrame(frame);
     };
 
-    // Gone from the card: appear on the D in the footer, dance there once, then back to the poster.
+    // Off to the footer D: it pops up there, sits, then does its routine (globals.css, dond-move).
     const toFooter = () => {
       const f = footer();
-      if (f) { f.classList.remove("dj-go"); void f.offsetWidth; f.classList.add("dj-go"); }
-      timer = window.setTimeout(() => { f?.classList.remove("dj-go"); timer = window.setTimeout(run, 900); }, f ? FOOTER_MS : 1500);
+      if (!f || stopped) return;
+      onFooter = true;
+      cancelAnimationFrame(raf); clearTimeout(timer);
+      el.style.visibility = "hidden";
+      f.classList.remove("dj-go"); void f.offsetWidth; f.classList.add("dj-go");
     };
+    // The footer routine ended: go again while the footer is still in view, else back to the poster.
+    const onFooterEnd = (e: AnimationEvent) => {
+      const f = footer();
+      if (!f || !onFooter || e.target !== f || e.animationName !== "dond-move") return;
+      if (footerInView()) { toFooter(); return; }
+      f.classList.remove("dj-go");
+      onFooter = false;
+      timer = window.setTimeout(run, 900);
+    };
+    // Scrolled down to the footer: the dancer leaves wherever it is on the page and appears on the D.
+    const onFooterView = (e: Event) => { if ((e as CustomEvent<boolean>).detail && !onFooter && !document.querySelector(".intro")) toFooter(); };
+    document.addEventListener("animationend", onFooterEnd);
+    window.addEventListener(FOOTER_VIEW_EVENT, onFooterView);
 
     // A new layout (rotated phone, resized window): start the route again from the poster with fresh positions.
     let resizeT = 0;
     const onResize = () => {
       clearTimeout(resizeT);
-      resizeT = window.setTimeout(() => { cancelAnimationFrame(raf); clearTimeout(timer); footer()?.classList.remove("dj-go"); el.style.visibility = "hidden"; run(); }, 300);
+      resizeT = window.setTimeout(() => { if (onFooter) return; cancelAnimationFrame(raf); clearTimeout(timer); el.style.visibility = "hidden"; run(); }, 300);
     };
     window.addEventListener("resize", onResize);
     timer = window.setTimeout(run, 400);
     return () => {
       stopped = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(resizeT);
       window.removeEventListener("resize", onResize); footer()?.classList.remove("dj-go");
+      document.removeEventListener("animationend", onFooterEnd); window.removeEventListener(FOOTER_VIEW_EVENT, onFooterView);
     };
   }, [host]);
 
