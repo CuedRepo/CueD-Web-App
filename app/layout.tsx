@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 // Fonts are bundled from npm (self-hosted), so builds never depend on reaching Google Fonts.
 import "@fontsource-variable/inter";
 import { getSupabase, getViewer } from "@/lib/supabase";
@@ -7,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
 import { DancerOnD } from "@/components/Stunt";
+import { LogoLink } from "@/components/LogoLink";
 import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="topnav">
           <div className="wrap nav">
-            <Link href="/" className="logo" aria-label="cueD home"><Wordmark /> <small>BLR</small></Link>
+            <LogoLink><Wordmark /> <small>BLR</small></LogoLink>
             <nav className="pills" aria-label="Main">
               <NavLinks links={profile?.role === "studio" ? [
                 ["/dashboard", "Dashboard"],
