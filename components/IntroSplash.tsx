@@ -13,8 +13,8 @@ const CURTAIN_MS = 6800;
 const DONE_MS = 8900;
 
 /**
- * The opening screen on the home page: "cue" rises in letter by letter with a small white dancer walking across
- * the tops of c, u and e as they appear, the red "D" stamps down and the dancer hops onto it and sits still (so the
+ * The opening screen on the home page: "cue" rises in letter by letter with a small white dancer hopping from
+ * c to u to e as they appear, the red "D" stamps down and the dancer hops onto it and sits still (so the
  * lines below get the attention), then a red curtain sweeps up into the home page. It plays on the first visit in a browser tab session and
  * every time someone taps the cueD logo in the header. The inline script in the root layout hides it before
  * paint on other visits, so there's no flash.
@@ -85,7 +85,7 @@ export function IntroSplash() {
         <p className="intro-mark" aria-label="cueD">
           <span aria-hidden="true"><i>c</i><i>u</i><i>e</i><b>D</b>
             <span className="intro-walker">
-              {(["stepA", "stepB", "tuck", "sit"] as const).map((p) => <Stunt key={p} pose={p} swoosh={false} className={`iw-${p}`} />)}
+              {(["stand", "prep", "hop", "sit"] as const).map((p) => <Stunt key={p} pose={p} swoosh={false} className={`iw-${p}`} />)}
             </span>
           </span>
         </p>

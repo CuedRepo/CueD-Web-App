@@ -9,7 +9,43 @@ type Pt = [number, number];
 type Pose = { head: Pt; limbs: Pt[][]; pivot: Pt; swoosh?: string };
 
 // Ground is y = 190 in every standing pose; "sit" has its seat (the ledge it sits on) at y = 134.
-const POSES: Record<"flare" | "freeze" | "leap" | "headspin" | "sit" | "tuck" | "crouch" | "stepA" | "stepB", Pose> = {
+const POSES: Record<"flare" | "freeze" | "leap" | "headspin" | "sit" | "tuck" | "crouch" | "stepA" | "stepB" | "stand" | "prep" | "hop", Pose> = {
+  // Standing relaxed, arms hanging a little out from the sides.
+  stand: {
+    head: [100, 40],
+    limbs: [
+      [[100, 62], [100, 116]],
+      [[100, 70], [80, 96], [70, 122]],
+      [[100, 70], [120, 96], [130, 122]],
+      [[100, 116], [88, 152], [84, 190]],
+      [[100, 116], [112, 152], [116, 190]],
+    ],
+    pivot: [100, 190],
+  },
+  // About to hop to the right (and just landed): knees bent forward, leaning in, arms swung back.
+  prep: {
+    head: [114, 74],
+    limbs: [
+      [[108, 96], [98, 138]],
+      [[106, 102], [80, 112], [58, 106]],
+      [[106, 102], [82, 126], [62, 130]],
+      [[98, 138], [130, 154], [122, 190]],
+      [[98, 138], [114, 166], [96, 190]],
+    ],
+    pivot: [100, 190],
+  },
+  // In the air, hopping to the right: front knee up, back leg trailing, arms reaching forward.
+  hop: {
+    head: [112, 38],
+    limbs: [
+      [[107, 60], [98, 110]],
+      [[105, 66], [130, 56], [152, 38]],
+      [[105, 66], [128, 78], [154, 70]],
+      [[98, 110], [128, 124], [120, 156]],
+      [[98, 110], [86, 140], [62, 150]],
+    ],
+    pivot: [100, 120],
+  },
   // Sitting on a ledge, legs dangling over the front, hands beside the hips.
   sit: {
     head: [94, 52],
