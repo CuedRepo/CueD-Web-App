@@ -6,6 +6,7 @@ import { getSupabase, getViewer } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
+import { Stunt } from "@/components/Stunt";
 import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(sessionStorage.getItem("cued:intro")==="1")document.documentElement.dataset.intro="seen"}catch(e){}` }} />
       </head>
       <body>
         <header className="topnav">
@@ -65,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site">
           <div className="wrap">
             <div className="footrow"><span>[Bengaluru]</span><p>Every dance workshop in the city, week by week. Find your main character moment.</p></div>
-            <p className="footmark" aria-hidden="true">cue<b>D</b></p>
+            <div className="footart"><p className="footmark" aria-hidden="true">cue<b>D</b></p><Stunt pose="freeze" ghosts={2} motion="sway" className="footfig" /></div>
             <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><span>Made for dancers, by dancers</span></div>
           </div>
         </footer>

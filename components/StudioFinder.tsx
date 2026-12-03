@@ -1,5 +1,6 @@
 "use client";
 
+import { HeroStunt } from "./BrandArt";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,7 @@ export function StudioFinder({ studios }: { studios: FinderStudio[] }) {
   return (
     <>
       <section className="stage">
+        <HeroStunt pose="headspin" sticker="camera" />
         <div className="wrap hero">
           <h1>Find your <span>studio</span></h1>
           <div className="searchrow">

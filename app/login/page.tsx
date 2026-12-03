@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeroStunt } from "@/components/BrandArt";
 import { redirect } from "next/navigation";
 import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
 import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_ONLY_PASSWORD, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
@@ -202,7 +203,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Sign <span>in</span></h1></div></section>
+      <section className="stage"><HeroStunt pose="flare" sticker="star-stitched" /><div className="wrap hero small"><h1>Sign <span>in</span></h1></div></section>
       <main className="wrap">
         <div className="panel narrow">
           {as === "admin" ? <h1>Site admin</h1> : (

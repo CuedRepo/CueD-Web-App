@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getStudios, getUpcomingWorkshops } from "@/lib/data";
 import { getViewer } from "@/lib/supabase";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
+import { IntroSplash } from "@/components/IntroSplash";
+import { HeroArt, MoveBand } from "@/components/BrandArt";
 
 export const revalidate = 60;
 
@@ -10,5 +12,11 @@ export default async function Home() {
   const { profile } = await getViewer();
   if (profile?.role === "studio" && profile.studio_id) redirect("/dashboard");
   const [workshops, studios] = await Promise.all([getUpcomingWorkshops(), getStudios()]);
-  return <WorkshopBrowser workshops={workshops} studios={studios} />;
+  return (
+    <>
+      <IntroSplash />
+      <WorkshopBrowser workshops={workshops} studios={studios} art={<HeroArt />} />
+      <MoveBand />
+    </>
+  );
 }
