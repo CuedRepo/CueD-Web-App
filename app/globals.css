@@ -1321,3 +1321,16 @@ footer.site .dond.live, footer.site .dond.live .stunt { animation-play-state: ru
 @keyframes dond-crouch { 0% { opacity: 0; } 55% { opacity: 1; } 60% { opacity: 0; } }
 @keyframes dond-stepA { 0% { opacity: 0; } 60% { opacity: 1; } 64% { opacity: 0; } 68% { opacity: 1; } 72% { opacity: 0; } 76% { opacity: 1; } 80% { opacity: 0; } 84% { opacity: 1; } 88% { opacity: 0; } }
 @keyframes dond-stepB { 0% { opacity: 0; } 64% { opacity: 1; } 68% { opacity: 0; } 72% { opacity: 1; } 76% { opacity: 0; } 80% { opacity: 1; } 84% { opacity: 0; } 88% { opacity: 1; } 95% { opacity: 0; } }
+
+/* Hero lines (WorkshopBrowser, home): "Find your main character moment" and "One platform. Every studio, every workshop."
+   take turns, 5 s each, cross-fading. Both sit in the same grid cell, so the heading keeps the taller line's height. */
+.hero h1.herorot { display: grid; }
+.herorot .hr-line { grid-area: 1 / 1; color: #F2ECE4; animation: hero-rot 10s ease-in-out infinite both; }
+.herorot .hr-line:nth-child(2) { animation-delay: 5s; opacity: 0; }
+.herorot .hr-line > span { color: var(--accent); }
+@keyframes hero-rot {
+  0% { opacity: 0; translate: 0 14px; }
+  6%, 44% { opacity: 1; translate: 0 0; }
+  50%, 100% { opacity: 0; translate: 0 -14px; }
+}
+
