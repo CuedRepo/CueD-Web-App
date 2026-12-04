@@ -29,7 +29,9 @@ const BASE_WORKSHOP_FIELDS =
   "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy, phone, whatsapp)";
 /** Columns added by migration 0019. */
 export const MEDIA_FIELDS = "poster_url, artist_instagram";
-export const WORKSHOP_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}`;
+/** The linked artist's photo (artist directory, 0023): the card image when a workshop has no poster. Flattened by statsOnly. */
+const ARTIST_PHOTO = "artist:choreographers(photo_url)";
+export const WORKSHOP_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
 
 /**
  * Runs a workshops query with every public column. If the database is missing the newer media columns
@@ -40,14 +42,18 @@ export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ 
   return r.error?.code === "42703" ? run(BASE_WORKSHOP_FIELDS) : r;
 }
 
-type Row = Omit<Workshop, "interested" | "trending">;
+type Row = Omit<Workshop, "interested" | "trending"> & { artist?: { photo_url: string | null } | null };
+
+/** Flattens the embedded artist row into artist_photo_url. */
+const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.photo_url ?? null });
 
 /** Adds interest counts and the trending flag from the workshop_stats view, and the booking state. */
 async function withStats(rows: Row[]): Promise<Workshop[]> {
   return withBookingState(await statsOnly(rows));
 }
 
-async function statsOnly(rows: Row[]): Promise<Workshop[]> {
+async function statsOnly(raw: Row[]): Promise<Workshop[]> {
+  const rows = raw.map(flat);
   const supabase = await getSupabase();
   if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: 0, trending: false }));
   const { data } = await supabase

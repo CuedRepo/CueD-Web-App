@@ -6,7 +6,7 @@ import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramProfileUrl } from "@/lib/instagram";
 import { clipHasSound, parseVideo, type AudioProbe, type ParsedVideo } from "@/lib/video";
 import { gradient, initials } from "@/lib/styles";
-import { safeUrl } from "@/lib/studio-profile";
+import { cardImage } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
@@ -58,7 +58,7 @@ function FileVideo({ w, src, close }: { w: Workshop; src: string; close: React.R
   const [muted, setMuted] = useState(false);
   // null: not known yet (treated as "has sound"), so the sound button only disappears when we're sure.
   const [sound, setSound] = useState<boolean | null>(null);
-  const poster = w.poster_url ? safeUrl(w.poster_url) ?? undefined : undefined;
+  const poster = cardImage(w) ?? undefined;
 
   useEffect(() => {
     const v = ref.current;
@@ -154,7 +154,7 @@ function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClo
  */
 export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode }) {
   const [zoom, setZoom] = useState(false);
-  const src = w.poster_url ? safeUrl(w.poster_url) : null;
+  const src = cardImage(w);
   const d = dayParts(w.starts_at);
   return (
     <div className={src ? "poster hasimg" : "poster drawn"} style={src ? undefined : { background: gradient(w.choreographer_name) }}>
@@ -277,7 +277,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       )}
       <div className="cbody">
         {/* A drawn poster already shows the song in large type; only uploaded posters need it here. */}
-        {w.song && w.poster_url && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
+        {w.song && cardImage(w) && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
         <p className="artist">{w.choreographer_name}</p>
         {w.artist_instagram && <a className="handle" href={instagramProfileUrl(w.artist_instagram)} target="_blank" rel="noopener noreferrer">@{w.artist_instagram}</a>}
         <div className="where">
