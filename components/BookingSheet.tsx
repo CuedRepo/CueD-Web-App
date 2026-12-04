@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
-import { safeUrl } from "@/lib/studio-profile";
+import { cardImage } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
 import { policyText } from "@/lib/policy";
 import { PolicyText } from "./PolicyText";
@@ -50,7 +50,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [agreed, setAgreed] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
   const d = dayParts(w.starts_at);
-  const poster = w.poster_url ? safeUrl(w.poster_url) : null;
+  const poster = cardImage(w);
   // Coupon: checked on the server (POST /api/v1/coupons/validate) and again when the booking starts.
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeInput, setCodeInput] = useState("");

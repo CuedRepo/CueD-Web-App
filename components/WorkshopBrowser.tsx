@@ -8,7 +8,7 @@ import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 import { StudioSelect } from "./StudioFinder";
-import { safeUrl } from "@/lib/studio-profile";
+import { cardImage } from "@/lib/studio-profile";
 
 const WHEN = [
   ["all", "Any day"],
@@ -116,7 +116,13 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     <>
       <section className={cover ? "stage hascover" : "stage"} style={cover ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.55), rgba(8,7,7,.92)), url("${cover}")` } : undefined}>
         <div className={art ? "wrap hero withart" : "wrap hero"}>
-          {hero ?? <h1>Find your <span>main character</span> moment</h1>}
+          {hero ?? (
+            // Two lines that take turns every 5 s (globals.css, "Hero lines"); stacked in one spot so nothing below moves.
+            <h1 className="herorot">
+              <span className="hr-line">Find your <span>main character</span> moment</span>
+              <span className="hr-line">One platform. <span>Every studio, every workshop.</span></span>
+            </h1>
+          )}
           <div className="searchrow">
             <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
               <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
@@ -159,7 +165,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 const hearts = liveCounts[w.id] ?? w.interested;
                 const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
                 // The studio's poster when there is one (same as on the workshop card), else the drawn gradient.
-                const poster = w.poster_url ? safeUrl(w.poster_url) : null;
+                const poster = cardImage(w);
                 return (
                 <button key={w.id} type="button" className={poster ? "tcard hasimg" : "tcard"} style={poster ? undefined : { background: gradient(w.choreographer_name) }}
                   onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>

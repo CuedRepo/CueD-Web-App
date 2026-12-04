@@ -29,6 +29,11 @@ export function safeUrl(v: unknown): string | null {
   return /^https:\/\/[^\s"'()<>\\]{3,490}$/i.test(s) ? s : null;
 }
 
+/** The image on a workshop card: the studio's poster, else the artist's photo from the artist directory, else none (drawn). */
+export function cardImage(w: { poster_url?: string | null; artist_photo_url?: string | null }): string | null {
+  return safeUrl(w.poster_url) ?? safeUrl(w.artist_photo_url);
+}
+
 /** Phone as typed digits with an optional leading +, e.g. "+91 98765 43210" -> "+919876543210". */
 export function cleanPhone(v: unknown): string | null {
   const s = String(v ?? "").trim();
