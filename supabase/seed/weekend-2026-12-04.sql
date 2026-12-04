@@ -3,7 +3,7 @@
 -- Real listings: is_sample = false, so they're bookable (as test bookings while ALLOW_TEST_BOOKINGS is on).
 -- Run by hand in the Supabase SQL editor AFTER cleanup-2026-12-test-data.sql. Safe to run more than once.
 --
--- BEFORE RUNNING: fill in each studio's price (₹) and slots in `wk_studio` below. The script stops with an error while
+-- Price ₹1000 and 40 slots for every workshop (Nikhil, 4 Dec). To change, edit `wk_studio` below. The script stops with an error while
 -- any price is blank, so nothing goes live as free by mistake. A single workshop with a different price can be set in its
 -- own row (the `price` column of `wk`, null = the studio's price).
 --
@@ -16,9 +16,9 @@ drop table if exists wk; drop table if exists wk_artist; drop table if exists wk
 create temp table wk_studio (slug text primary key, price int, cap int);
 insert into wk_studio values
   -- slug            price (₹)  slots
-  ('vins-dance-co',  null,      null),
-  ('dance-in',       null,      null),
-  ('dna',            null,      null);
+  ('vins-dance-co', 1000, 40),
+  ('dance-in', 1000, 40),
+  ('dna', 1000, 40);
 
 do $$ begin
   if exists (select 1 from wk_studio where price is null) then
