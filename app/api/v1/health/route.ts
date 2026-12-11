@@ -45,6 +45,7 @@ export async function GET() {
     auth: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     payments: { provider, configured: payments, live_keys: Boolean(process.env.RAZORPAY_KEY_ID?.startsWith("rzp_live_")), webhook_secret: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET), test_bookings_allowed: testBookingsAllowed },
     email: Boolean(process.env.RESEND_API_KEY),
+    imports: { cron_secret: Boolean(process.env.CRON_SECRET), disabled: process.env.IMPORTS_DISABLED === "true" },
     site_url: process.env.NEXT_PUBLIC_SITE_URL ?? null,
     time: new Date().toISOString(),
   };

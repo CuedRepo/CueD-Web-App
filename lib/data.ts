@@ -31,14 +31,18 @@ const BASE_WORKSHOP_FIELDS =
 export const MEDIA_FIELDS = "poster_url, artist_instagram";
 /** The linked artist's photo (artist directory, 0023): the card image when a workshop has no poster. Flattened by statsOnly. */
 const ARTIST_PHOTO = "artist:choreographers(photo_url)";
-export const WORKSHOP_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
+/** Set on listings copied from an unclaimed studio's own site (migration 0030). */
+export const IMPORT_FIELDS = "external_source";
+const PRE_IMPORT_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
+export const WORKSHOP_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
 
 /**
- * Runs a workshops query with every public column. If the database is missing the newer media columns
- * (code deployed before migration 0019 was run), it runs again without them instead of failing the page.
+ * Runs a workshops query with every public column. If the database is missing newer columns (code deployed
+ * before migration 0030 or 0019 was run), it runs again without them instead of failing the page.
  */
 export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
-  const r = await run(WORKSHOP_FIELDS);
+  let r = await run(WORKSHOP_FIELDS);
+  if (r.error?.code === "42703") r = await run(PRE_IMPORT_FIELDS);
   return r.error?.code === "42703" ? run(BASE_WORKSHOP_FIELDS) : r;
 }
 
@@ -185,4 +189,12 @@ export async function getStudioSlug(studioId: string): Promise<string | null> {
   if (!supabase) return null;
   const { data } = await supabase.from("studios").select("slug").eq("id", studioId).maybeSingle();
   return (data?.slug as string | undefined) ?? null;
+}
+
+/** Whether a studio is unclaimed (listings copied from its own site, migration 0030). False before that migration. */
+export async function isStudioUnclaimed(studioId: string): Promise<boolean> {
+  const supabase = await getSupabase();
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("studios").select("unclaimed").eq("id", studioId).maybeSingle();
+  return !error && Boolean((data as { unclaimed?: boolean } | null)?.unclaimed);
 }

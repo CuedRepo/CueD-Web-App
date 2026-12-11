@@ -28,6 +28,7 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
+import { importVins, recentImportRuns } from "@/lib/import-runner";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -36,6 +37,8 @@ const VIA: Record<string, string> = { google: "Google", apple: "Apple", email: "
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · cueD" };
+// "Run Vins import now" reads about 20 pages, under a second apart.
+export const maxDuration = 60;
 
 async function setStatus(formData: FormData) {
   "use server";
@@ -50,6 +53,17 @@ async function setStatus(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/");
   if (error || !data?.length) redirect("/admin?listing=failed#listings");
+}
+
+async function runVinsImport() {
+  "use server";
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const r = await importVins();
+  revalidatePath("/");
+  revalidatePath("/studios/vins-dance-co");
+  revalidatePath("/admin");
+  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
 }
 
 async function signOutEverywhere() {
@@ -211,6 +225,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: ci } = (await getAdminSupabase()?.from("bookings").select("workshop_id").not("checked_in_at", "is", null).in("workshop_id", all.map((w) => w.id))) ?? { data: null };
     for (const r of ci ?? []) checkins.set(r.workshop_id as string, (checkins.get(r.workshop_id as string) ?? 0) + 1);
   }
+  const importRuns = await recentImportRuns();
+  const impDone = (sp.imp ?? "").split(".").map(Number);
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -553,6 +569,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="row w4"><button className="btn" type="submit">Create code</button></div>
           </form>
         </details>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co, daily at 6 am</span></div>
+        {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
+        {sp.imp_err && <p className="err" role="alert">Import didn&apos;t run: {sp.imp_err}</p>}
+        <section className="panel">
+          <p className="fine" style={{ marginTop: 0 }}>
+            Workshops at studios that haven&apos;t joined cueD are copied (artist, song, date, time, price only) from their own site and
+            show &ldquo;Unclaimed&rdquo; with a link to book there. Fix an artist name with Edit; the import keeps your change. To stop
+            it for a takedown request, set IMPORTS_DISABLED=true in Vercel and hide the listings below. When the studio joins, untick
+            &ldquo;unclaimed&rdquo; for it in Supabase and the import stops.
+          </p>
+          <form action={runVinsImport} className="row"><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
+          {importRuns.length > 0 && (
+            <div className="tablewrap" style={{ marginTop: 12 }}>
+              <table>
+                <thead><tr><th>Run</th><th>Result</th><th>Events</th><th>Added</th><th>Updated</th><th>Hidden</th></tr></thead>
+                <tbody>
+                  {importRuns.map((r) => (
+                    <tr key={r.started_at}>
+                      <td>{new Date(r.started_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</td>
+                      <td>{r.ok ? "OK" : r.ok === false ? <span title={r.error ?? ""}>Failed: {r.error}</span> : "Running"}{r.notes?.length ? <span className="sub" title={r.notes.join("\n")}>{r.notes.length} note{r.notes.length === 1 ? "" : "s"}</span> : null}</td>
+                      <td>{r.events}</td><td>{r.created}</td><td>{r.updated}</td><td>{r.hidden}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span><Link href="/submit">+ New workshop</Link></span></div>
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}

@@ -28,6 +28,8 @@ export type Studio = {
   /** Keys from lib/facilities.ts. */
   facilities?: string[];
   cover_image_url?: string | null;
+  /** Not on cueD yet: its listings are copied from its own site (migration 0030). */
+  unclaimed?: boolean;
 };
 
 /** A teacher shown on a studio page. Display only: no styles, levels or logins. */
@@ -118,4 +120,9 @@ export type Workshop = {
   booking_state?: BookingState;
   /** When the class ends (ISO). */
   ends_at?: string;
+  /**
+   * Set when the listing was copied from the studio's own website because the studio hasn't joined cueD yet
+   * (lib/import-runner.ts). Such cards say "Unclaimed" and send dancers to registration_url to book.
+   */
+  external_source?: string | null;
 };
