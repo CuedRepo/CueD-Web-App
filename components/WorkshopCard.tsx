@@ -174,6 +174,7 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
         <span className="tags">
           {w.trending && <span className="tag hot">Trending</span>}
           {w.is_sample && <span className="tag">Sample</span>}
+          {w.external_source && <span className="tag" title="This studio isn't on cueD yet. Details are from its own website.">Unclaimed</span>}
         </span>
       </div>
       <div className="date">
@@ -293,6 +294,9 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
                 <span className="book over" aria-disabled="true">Ended</span>
               ) : state === "full" ? (
                 <span className="book" aria-disabled="true">Full</span>
+              ) : w.external_source && w.registration_url ? (
+                // Copied from a studio that hasn't joined cueD: it takes its own bookings, on its own site.
+                <a className="book ext" href={w.registration_url} target="_blank" rel="noopener noreferrer nofollow" title="Booking happens on the studio's own website">Book on studio site ↗</a>
               ) : w.booking_open === false ? (
                 <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (

@@ -77,6 +77,12 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   const state = w ? bookingState(w) : null;
   if (!w || w.status !== "approved" || state === "over" || state === "removed") return bad(404, "not_bookable", "This workshop isn't open for booking.");
   if (state === "full") return bad(409, "full", "Sorry, this workshop is full.");
+  // Copied from an unclaimed studio's own site (migration 0030): it takes its own bookings, never cueD. Checked on
+  // its own so this still works before that migration (the column is missing then and the read just fails).
+  const { data: ext } = await db.from("workshops").select("external_source").eq("id", w.id).maybeSingle();
+  if ((ext as { external_source?: string | null } | null)?.external_source) {
+    return bad(409, "book_on_studio_site", "This studio takes bookings on its own website. Use “Book on studio site”.");
+  }
   if (await alreadyBooked(db, w.id, email, phone)) return bad(409, "already_booked", ALREADY_BOOKED);
 
   const listPrice = w.price_inr ?? 0;

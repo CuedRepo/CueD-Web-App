@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase";
-import { getStudio, getStudioPhotos, getTeachers, getUpcomingWorkshops } from "@/lib/data";
+import { getStudio, getStudioPhotos, getTeachers, getUpcomingWorkshops, isStudioUnclaimed } from "@/lib/data";
 import { StudioGallery } from "@/components/StudioGallery";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { StudioMap } from "@/components/StudioMap";
@@ -50,11 +50,13 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   if (!studio) notFound();
   // A studio login sees only its own public page, not other studios'.
   if (profile?.role === "studio" && profile.studio_id && profile.studio_id !== studio.id) redirect("/dashboard");
-  const [workshops, teachers, photos] = await Promise.all([
+  const [workshops, teachers, photos, unclaimed] = await Promise.all([
     getUpcomingWorkshops().then((all) => all.filter((w) => w.studio.slug === slug)),
     getTeachers(studio.id),
     getStudioPhotos(studio.id),
+    isStudioUnclaimed(studio.id),
   ]);
+  const claimHref = `mailto:admin@getcued.in?subject=${encodeURIComponent(`Claim ${studio.name} on cueD`)}`;
 
   const rating = ratingLabel(studio);
   const mapsLink = safeUrl(studio.google_maps_url);
@@ -96,6 +98,14 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
         }
         top={
           <>
+            {unclaimed && (
+              <section className="sect" id="claim">
+                <div className="panel claim">
+                  <p><b>Unclaimed page.</b> {studio.name} isn&apos;t on cueD yet. These workshops are copied from the studio&apos;s own website each day, and you book them there.</p>
+                  <p>Is this your studio? <a href={claimHref}>Claim it</a> to manage your listings, or ask us to take them down.</p>
+                </div>
+              </section>
+            )}
             {(about || map) && (
               <section className={`sect studioinfo${about && map ? " two" : ""}`}>
                 {about && (
@@ -137,12 +147,12 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
                 </ul>
               </section>
             )}
-            <section className="sect">
+            {!unclaimed && <section className="sect">
               <details className="panel policysect">
                 <summary>Refund policy</summary>
                 <div className="policy"><p>{policyText(studio)}</p></div>
               </details>
-            </section>
+            </section>}
           </>
         }
       />

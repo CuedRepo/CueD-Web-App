@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { artistFromTitle, eventLinks, parseEventPage, readTime } from "./import-vins";
+
+// Shaped like Vins's Wix pages as seen on 2026-12-11 (text only; no posters or descriptions are kept).
+const NOW = Date.parse("2026-12-11T08:00:00Z");
+const ADDRESS = `<p>Vin's Dance Company, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India</p>`;
+const ticket = (name: string, price: string, fee: string) =>
+  `<div><span>${name}</span><div><span>Price</span><span>&#x20B9;${price}</span><span>+&#x20B9;${fee} service fee</span></div></div>`;
+
+const sahil = `<html><head><title>Sahil-dec | Vins Dance Co</title>
+<meta property="og:title" content="Sahil-dec | Vins Dance Co"/>
+<meta property="og:description" content="12th dec 4pm - mithe ras se 6pm - jiya jale 8pm - vadhaavo re"/>
+<script>window.x = {"name":"Not a row, 12th, 9pm"}</script></head><body>
+<h1>Sahil-dec</h1><p>12 Dec 2026, 12:00 am – 12:59 pm</p>${ADDRESS}
+${ticket("Mithe ras se, 12th,4pm", "850.00", "21.25")}
+${ticket("Vadhaavo re, 12th,8pm", "850.00", "21.25")}
+${ticket("Jiya jale, 12th,6pm", "850.00", "21.25")}
+</body></html>`;
+
+const abhi = `<html><head><meta property="og:title" content="Abhi dec | Vins Dance Co"/>
+<meta property="og:description" content="12th dec 1pm - sawarloon 3pm - alfaaz 13th dec 12pm - Mahiya 2pm - arz kiya hain"/></head><body>
+${ADDRESS}
+${ticket("Sawarloon, 12th dec, 1pm", "950.00", "23.75")}
+${ticket("Alfaaz, 12th dec, 3pm", "950.00", "23.75")}
+${ticket("Mahiya, sunday, 12pm", "950.00", "23.75")}
+${ticket("arz kiya hain, sunday, 2pm", "1,000.00", "25.00")}
+</body></html>`;
+
+describe("eventLinks", () => {
+  it("lists each event slug once, relative or absolute", () => {
+    const html = `<a href="https://www.vinsdanceco.com/events/sahil-dec">Buy Tickets</a>
+      <a href="/events/abhi-dec?lang=en">x</a><a href="https://www.vinsdanceco.com/events/sahil-dec">Details</a><a href="/book-online">no</a>`;
+    expect(eventLinks(html)).toEqual(["sahil-dec", "abhi-dec"]);
+  });
+});
+
+describe("artistFromTitle", () => {
+  it("drops months, years and event words", () => {
+    expect(artistFromTitle("Sahil-dec | Vins Dance Co")).toBe("Sahil");
+    expect(artistFromTitle("nandini pillai dec")).toBe("Nandini Pillai");
+    expect(artistFromTitle("DMK DEC")).toBe("DMK");
+    expect(artistFromTitle("Pravin agawane intensive march")).toBe("Pravin Agawane");
+    expect(artistFromTitle("simran jat nov")).toBe("Simran Jat");
+  });
+});
+
+describe("readTime", () => {
+  it("reads 12-hour times", () => {
+    expect(readTime("4pm")).toBe(16 * 60);
+    expect(readTime("12pm")).toBe(12 * 60);
+    expect(readTime("12 am")).toBe(0);
+    expect(readTime("4.30 p.m.")).toBe(16 * 60 + 30);
+    expect(readTime("16:00")).toBeNull();
+  });
+});
+
+describe("parseEventPage", () => {
+  it("makes one session per ticket row, in time order, in Bengaluru time", () => {
+    const e = parseEventPage(sahil, "sahil-dec", NOW);
+    expect(e.skipped).toBeUndefined();
+    expect(e.sessions.map((s) => [s.song, s.starts_at, s.duration_minutes, s.price_inr])).toEqual([
+      ["Mithe Ras Se", "2026-12-12T10:30:00.000Z", 120, 850],
+      ["Jiya Jale", "2026-12-12T12:30:00.000Z", 120, 850],
+      ["Vadhaavo Re", "2026-12-12T14:30:00.000Z", 120, 850],
+    ]);
+    expect(e.sessions[0]).toMatchObject({ artist: "Sahil", key: "vins:sahil-dec:mithe-ras-se", url: "https://www.vinsdanceco.com/events/sahil-dec" });
+  });
+
+  it("puts weekday rows on the first such day from the dated rows, and reads prices with commas", () => {
+    const e = parseEventPage(abhi, "abhi-dec", NOW);
+    expect(e.sessions.map((s) => [s.song, s.starts_at, s.price_inr])).toEqual([
+      ["Sawarloon", "2026-12-12T07:30:00.000Z", 950],
+      ["Alfaaz", "2026-12-12T09:30:00.000Z", 950],
+      ["Mahiya", "2026-12-13T06:30:00.000Z", 950], // Sunday 13 Dec, 12 pm
+      ["Arz Kiya Hain", "2026-12-13T08:30:00.000Z", 1000],
+    ]);
+  });
+
+  it("skips Chennai events and events with no tickets on sale", () => {
+    const chennai = `<meta property="og:title" content="ronak and harshit | Vins Dance Co"/><p>Chennai, 31, Warren Rd, Mylapore, Chennai</p>${ticket("Desi boys, 2nd nov, 1pm", "800.00", "20.00")}`;
+    expect(parseEventPage(chennai, "ronak-and-harshit", NOW)).toMatchObject({ sessions: [], skipped: "not in Bengaluru" });
+    const past = `<meta property="og:title" content="nandini pillai dec | Vins Dance Co"/>${ADDRESS}<p>Tickets are not on sale</p>`;
+    expect(parseEventPage(past, "nandini-pillai-dec", NOW)).toMatchObject({ sessions: [], skipped: "no tickets on sale" });
+  });
+
+  it("rolls a January date into next year", () => {
+    const jan = `<meta property="og:title" content="Kunal jan | Vins Dance Co"/>${ADDRESS}${ticket("Song, 3rd jan, 5pm", "900.00", "22.50")}`;
+    expect(parseEventPage(jan, "kunal-jan", NOW).sessions[0].starts_at).toBe("2027-01-03T11:30:00.000Z");
+  });
+});

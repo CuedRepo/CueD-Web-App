@@ -416,6 +416,7 @@ details summary { list-style: none; }
 
 /* Card button when the studio isn't taking online bookings yet. */
 .book.soon { background: var(--chip); color: var(--muted); cursor: help; font-size: 12.5px; }
+.book.ext { font-size: 12.5px; white-space: nowrap; }
 /* Clear button inside the search box. */
 .search .clear { flex: none; border: 0; background: rgba(255,255,255,.16); color: var(--stage-ink); width: 26px; height: 26px; border-radius: 999px; cursor: pointer; font-size: 16px; line-height: 1; }
 .search .clear:hover { background: rgba(255,255,255,.26); }
@@ -1334,3 +1335,7 @@ footer.site .dond.live, footer.site .dond.live .stunt { animation-play-state: ru
   50%, 100% { opacity: 0; translate: 0 -14px; }
 }
 
+/* Unclaimed studio page: listings copied from the studio's own site. */
+.panel.claim p { margin: 0; font-size: 14px; line-height: 1.5; }
+.panel.claim p + p { margin-top: 6px; color: var(--muted); }
+.panel.claim a { font-weight: 600; }
