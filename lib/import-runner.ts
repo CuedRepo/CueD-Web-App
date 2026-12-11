@@ -4,13 +4,15 @@ import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type VinsSes
 
 // The daily import of Vins Dance Co's workshops (Vercel cron → app/api/cron/import-vins, or "Run now" in /admin).
 // It runs only while the studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
-// switch for a takedown request). It is polite: one page at a time, under a second apart, with a user agent that says who
-// we are. If the listing page can't be read, nothing is changed.
+// switch for a takedown request). It is polite: at most 3 pages at a time, with a user agent that says who we are. If the listing page can't be read, nothing is changed.
 
 const STUDIO_SLUG = "vins-dance-co";
 const SOURCE = "vins";
 const UA = "cueD-listings/1.0 (+https://www.getcued.in; admin@getcued.in)";
 const MAX_EVENTS = 30;
+const CONCURRENCY = 3;
+/** Stop reading pages after this long, leaving time to save (the route and /admin allow 60 s). */
+const DEADLINE_MS = 35_000;
 
 export type ImportResult = {
   ok: boolean;
@@ -23,7 +25,7 @@ export type ImportResult = {
 };
 
 async function get(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
@@ -48,17 +50,25 @@ export async function importVins(now: number = Date.now()): Promise<ImportResult
     result.events = slugs.length;
     const sessions: VinsSession[] = [];
     const readOk = new Set<string>(); // event pages we could read (only their sessions can be hidden)
-    for (const slug of slugs) {
-      await pause(800);
-      try {
-        const e = parseEventPage(await get(`${VINS_ORIGIN}/events/${slug}`), slug, now);
-        readOk.add(slug);
-        if (e.skipped) result.notes.push(`${slug}: ${e.skipped}`);
-        sessions.push(...e.sessions.filter((s) => Date.parse(s.starts_at) > now));
-      } catch (err) {
-        result.notes.push(`${slug}: couldn't read (${(err as Error).message})`);
+    // Wix pages are heavy (1-3 s each), so read a few at a time and stop before the function's time limit.
+    // Pages not read this run are left as they are (never hidden) and get read next time.
+    const deadline = Date.now() + DEADLINE_MS;
+    const queue = [...slugs];
+    const worker = async () => {
+      for (let slug = queue.shift(); slug; slug = queue.shift()) {
+        if (Date.now() > deadline) { result.notes.push(`${slug}: not read (out of time)`); continue; }
+        try {
+          const e = parseEventPage(await get(`${VINS_ORIGIN}/events/${slug}`), slug, now);
+          readOk.add(slug);
+          if (e.skipped) result.notes.push(`${slug}: ${e.skipped}`);
+          sessions.push(...e.sessions.filter((s) => Date.parse(s.starts_at) > now));
+        } catch (err) {
+          result.notes.push(`${slug}: couldn't read (${(err as Error).message})`);
+        }
+        await pause(300);
       }
-    }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
     // 2. Add new sessions and update the ones we have. The artist name is only set when a listing is created, so an
     //    admin's correction (e.g. "Rudraxadib" → "Rudra x Adib") sticks. Listings an admin hid stay hidden.
