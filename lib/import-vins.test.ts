@@ -83,6 +83,11 @@ describe("parseEventPage", () => {
     expect(parseEventPage(past, "nandini-pillai-dec", NOW)).toMatchObject({ sessions: [], skipped: "no tickets on sale" });
   });
 
+  it("turns dashes in song names into spaces", () => {
+    const dmk = `<meta property="og:title" content="DMK DEC | Vins Dance Co"/>${ADDRESS}${ticket("Jigar-ka-tukda, 18th dec, 7pm", "1,000.00", "25.00")}`;
+    expect(parseEventPage(dmk, "dmk-dec", NOW).sessions[0]).toMatchObject({ artist: "DMK", song: "Jigar Ka Tukda" });
+  });
+
   it("rolls a January date into next year", () => {
     const jan = `<meta property="og:title" content="Kunal jan | Vins Dance Co"/>${ADDRESS}${ticket("Song, 3rd jan, 5pm", "900.00", "22.50")}`;
     expect(parseEventPage(jan, "kunal-jan", NOW).sessions[0].starts_at).toBe("2027-01-03T11:30:00.000Z");
