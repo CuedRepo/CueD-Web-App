@@ -224,7 +224,7 @@ export function parseEventPage(html: string, slug: string, now: number = Date.no
     return {
       key,
       artist,
-      song: titleCase(x.row.song),
+      song: titleCase(x.row.song.replace(/[-_]+/g, " ")), // "Jigar-ka-tukda" → "Jigar Ka Tukda"
       starts_at: x.iso,
       duration_minutes: Math.max(45, Math.min(DEFAULT_MINUTES, gap)),
       price_inr: x.row.price,

@@ -597,6 +597,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
           )}
+          {importRuns[0]?.notes?.length ? (
+            <details style={{ marginTop: 10 }}>
+              <summary className="fine">Notes from the last run ({importRuns[0].notes.length})</summary>
+              <ul className="fine">{importRuns[0].notes.map((n) => <li key={n}>{n}</li>)}</ul>
+            </details>
+          ) : null}
+          {importRuns[0] && importRuns[0].ok === null && <p className="fine">The last run never finished (it ran out of time). Press the button again.</p>}
         </section>
 
         <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span><Link href="/submit">+ New workshop</Link></span></div>
