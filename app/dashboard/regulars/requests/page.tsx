@@ -4,6 +4,7 @@ import { listEnrollments, type Enrollment } from "@/lib/regulars-server";
 import { PLAN_LABEL, decisionMessage, whatsappTo } from "@/lib/regulars";
 import { fmtINR } from "@/lib/format";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { RegularsSubnav } from "../subnav";
 import { confirmRequest, rejectRequest } from "../actions";
 
@@ -53,7 +54,7 @@ function RequestCard({ e, studio, justDecided }: { e: Enrollment; studio: string
           </form>
           <details>
             <summary className="btn ghost sm" style={{ display: "inline-block" }}>Reject</summary>
-            <form action={rejectRequest} className="sheet-form" style={{ marginTop: 10 }}>
+            <KeepForm action={rejectRequest} className="sheet-form" style={{ marginTop: 10 }}>
               <input type="hidden" name="id" value={e.id} />
               <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend style={{ marginBottom: 6 }}>Reason (the dancer sees this)</legend>
@@ -61,7 +62,7 @@ function RequestCard({ e, studio, justDecided }: { e: Enrollment; studio: string
               </fieldset>
               <label className="field">Or in your own words<input name="reason_text" maxLength={300} placeholder="Optional" /></label>
               <div><PendingButton className="btn ghost" pendingText="Rejecting…">Reject request</PendingButton></div>
-            </form>
+            </KeepForm>
           </details>
         </>
       )}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { saveClass } from "@/app/dashboard/regulars/actions";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { AGE_GROUPS, REGULAR_LEVELS, SLOT_MAX, parseSlots, slotClashes, type RegularClass, type RegularSlot } from "@/lib/regulars";
 import { WEEKDAY_NAMES, fmtClock, fromMinutes } from "@/lib/venues";
 
@@ -37,7 +38,7 @@ export function RegularClassForm({ c, teachers, halls, others, prefix }: {
   };
 
   return (
-    <form action={saveClass} className="grid">
+    <KeepForm action={saveClass} className="grid" errorClassName="err w4">
       {c && <input type="hidden" name="id" value={c.id} />}
       <input type="hidden" name="slots_json" value={JSON.stringify(slots)} />
       <label className="field w2">Class name<input id={id("title")} name="title" required maxLength={80} placeholder="Hip-hop Foundations" defaultValue={c?.title ?? ""} /></label>
@@ -95,6 +96,6 @@ export function RegularClassForm({ c, teachers, halls, others, prefix }: {
         <option value="active">Yes, dancers can join</option><option value="paused">Not yet (paused)</option></select></label>}
       <p className="fine w4">Leave the batch dates empty for an ongoing class. Dancers pay you directly; set your UPI or bank details under My studio → Payment details.</p>
       <div className="row w4"><PendingButton disabled={!!problem}>{c ? "Save class" : "Add class"}</PendingButton></div>
-    </form>
+    </KeepForm>
   );
 }
