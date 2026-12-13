@@ -28,16 +28,17 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
-import { importVins, recentImportRuns } from "@/lib/import-runner";
+import { importDanceInn, importVins, recentImportRuns } from "@/lib/import-runner";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
+const IMPORT_NAMES: Record<string, string> = { vins: "Vins Dance Co", danceinn: "Dance Inn" };
 const VIA: Record<string, string> = { google: "Google", apple: "Apple", email: "Email code", phone: "Phone code" };
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · cueD" };
-// "Run Vins import now" reads about 20 pages, under a second apart.
+// "Run … import now" reads about 10-20 pages, under a second apart.
 export const maxDuration = 60;
 
 async function setStatus(formData: FormData) {
@@ -62,6 +63,17 @@ async function runVinsImport() {
   const r = await importVins();
   revalidatePath("/");
   revalidatePath("/studios/vins-dance-co");
+  revalidatePath("/admin");
+  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+}
+
+async function runDanceInnImport() {
+  "use server";
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const r = await importDanceInn();
+  revalidatePath("/");
+  revalidatePath("/studios/dance-in");
   revalidatePath("/admin");
   redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
 }
@@ -570,7 +582,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </form>
         </details>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co, daily at 6 am</span></div>
+        <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
         {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
         {sp.imp_err && <p className="err" role="alert">Import didn&apos;t run: {sp.imp_err}</p>}
         <section className="panel">
@@ -580,15 +592,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             it for a takedown request, set IMPORTS_DISABLED=true in Vercel and hide the listings below. When the studio joins, untick
             &ldquo;unclaimed&rdquo; for it in Supabase and the import stops.
           </p>
-          <form action={runVinsImport} className="row"><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
+          <div className="row">
+            <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
+            <form action={runDanceInnImport}><PendingButton className="btn" pendingText="Importing… (about 15 s)">Run Dance Inn import now</PendingButton></form>
+          </div>
           {importRuns.length > 0 && (
             <div className="tablewrap" style={{ marginTop: 12 }}>
               <table>
-                <thead><tr><th>Run</th><th>Result</th><th>Events</th><th>Added</th><th>Updated</th><th>Hidden</th></tr></thead>
+                <thead><tr><th>Run</th><th>Studio</th><th>Result</th><th>Events</th><th>Added</th><th>Updated</th><th>Hidden</th></tr></thead>
                 <tbody>
                   {importRuns.map((r) => (
                     <tr key={r.started_at}>
                       <td>{new Date(r.started_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</td>
+                      <td>{IMPORT_NAMES[r.source] ?? r.source}</td>
                       <td>{r.ok ? "OK" : r.ok === false ? <span title={r.error ?? ""}>Failed: {r.error}</span> : "Running"}{r.notes?.length ? <span className="sub" title={r.notes.join("\n")}>{r.notes.length} note{r.notes.length === 1 ? "" : "s"}</span> : null}</td>
                       <td>{r.events}</td><td>{r.created}</td><td>{r.updated}</td><td>{r.hidden}</td>
                     </tr>
@@ -599,7 +615,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           )}
           {importRuns[0]?.notes?.length ? (
             <details style={{ marginTop: 10 }}>
-              <summary className="fine">Notes from the last run ({importRuns[0].notes.length})</summary>
+              <summary className="fine">Notes from the last run, {IMPORT_NAMES[importRuns[0].source] ?? importRuns[0].source} ({importRuns[0].notes.length})</summary>
               <ul className="fine">{importRuns[0].notes.map((n) => <li key={n}>{n}</li>)}</ul>
             </details>
           ) : null}

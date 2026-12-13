@@ -14,8 +14,9 @@
 export const VINS_ORIGIN = "https://www.vinsdanceco.com";
 export const VINS_LISTING_URL = `${VINS_ORIGIN}/workshops`;
 
-export type VinsSession = {
-  /** Stable id for this session across runs: vins:<event slug>:<song>. */
+/** One class read from a studio's site, as the import runner (lib/import-runner.ts) saves it. */
+export type ImportSession = {
+  /** Stable id for this session across runs, e.g. vins:<event slug>:<song>. */
   key: string;
   artist: string;
   song: string;
@@ -23,11 +24,13 @@ export type VinsSession = {
   starts_at: string;
   duration_minutes: number;
   price_inr: number | null;
-  /** The event page on Vins's site, where dancers book. */
+  /** Where dancers book, on the studio's own site (or its payment page). */
   url: string;
-  /** The event's own image on Vins's site (a card-sized copy from Wix), or null. */
+  /** The studio's own image for the class (card-sized), or null. */
   poster_url: string | null;
 };
+/** Vins sessions: key vins:<event slug>:<song>; url is the event page; the poster is the event's image from Wix. */
+export type VinsSession = ImportSession;
 
 export type VinsEvent = { slug: string; url: string; sessions: VinsSession[]; skipped?: string };
 
@@ -63,7 +66,7 @@ export function eventLinks(html: string): string[] {
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#8377": "₹", "#x20b9": "₹" };
-function decode(s: string) {
+export function decode(s: string) {
   return s.replace(/&(#?x?[0-9a-z]+);/gi, (all, e: string) => {
     const k = e.toLowerCase();
     if (ENTITIES[k]) return ENTITIES[k];
@@ -173,7 +176,7 @@ const istIso = (y: number, mo: number, d: number, minutes: number) =>
   new Date(`${y}-${pad(mo + 1)}-${pad(d)}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00+05:30`).toISOString();
 
 /** The year that puts day/month nearest after `now` (a date more than 60 days back means next year). */
-function yearFor(month: number, day: number, now: number): number {
+export function yearFor(month: number, day: number, now: number): number {
   const y = new Date(now + 5.5 * 3600_000).getUTCFullYear();
   const t = Date.parse(`${y}-${pad(month + 1)}-${pad(day)}T00:00:00+05:30`);
   return t < now - 60 * 86_400_000 ? y + 1 : t > now + 300 * 86_400_000 ? y - 1 : y;

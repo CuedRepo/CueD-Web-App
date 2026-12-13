@@ -1,20 +1,20 @@
 import "server-only";
 import { getAdminSupabase } from "./admin";
-import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type VinsSession } from "./import-vins";
+import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type ImportSession } from "./import-vins";
+import { DANCEINN_LISTING_URL, matchPrice, parseDanceInnPage, priceItems } from "./import-danceinn";
 
-// The daily import of Vins Dance Co's workshops (Vercel cron → app/api/cron/import-vins, or "Run now" in /admin).
-// It runs only while the studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
-// switch for a takedown request). It is polite: at most 3 pages at a time, with a user agent that says who we are. If the listing page can't be read, nothing is changed.
+// The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
+// "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com) and Dance Inn Bangalore (danceinn.studio).
+// Each runs only while its studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
+// switch for a takedown request). They are polite: at most 3 pages at a time, with a user agent that says who we are.
+// If a studio's listing page can't be read, nothing is changed.
 
-const STUDIO_SLUG = "vins-dance-co";
-const SOURCE = "vins";
 const UA = "cueD-listings/1.0 (+https://www.getcued.in; admin@getcued.in)";
-const MAX_EVENTS = 30;
-/** Posters the importer set come from here; anything else on a listing was put there by an admin and is kept. */
-const WIX_PREFIX = "https://static.wixstatic.com/";
 const CONCURRENCY = 3;
-/** Stop reading pages after this long, leaving time to save (the route and /admin allow 60 s). */
+/** Stop reading pages after this long, leaving time to save (the routes and /admin allow 60 s). */
 const DEADLINE_MS = 35_000;
+/** Posters the importers set come from the studios' own sites; anything else on a listing was put there by an admin. */
+const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio)\//;
 
 export type ImportResult = {
   ok: boolean;
@@ -26,58 +26,128 @@ export type ImportResult = {
   error?: string;
 };
 
-async function get(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "user-agent": UA, accept: "text/html" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+/** What one read of a studio's site found. */
+type Read = {
+  /** Pages or artist blocks found (shown as "Events" in /admin). */
+  events: number;
+  sessions: ImportSession[];
+  notes: string[];
+  /** Whether an upcoming listing missing from this read may be hidden (its page was read and it's gone). */
+  mayHide: (key: string) => boolean;
+};
+
+type Source = { source: string; studioSlug: string; name: string; read: (now: number) => Promise<Read> };
+
+async function get(url: string, accept = "text/html"): Promise<string> {
+  const res = await fetch(url, { headers: { "user-agent": UA, accept }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function importVins(now: number = Date.now()): Promise<ImportResult> {
+/** Runs `work` over `items`, a few at a time, skipping what's left once the deadline passes. */
+async function pool<T>(items: T[], work: (item: T) => Promise<void>, late: (item: T) => void) {
+  const deadline = Date.now() + DEADLINE_MS;
+  const queue = [...items];
+  const worker = async () => {
+    for (let it = queue.shift(); it !== undefined; it = queue.shift()) {
+      if (Date.now() > deadline) { late(it); continue; }
+      await work(it);
+      await pause(300);
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Vins Dance Co: a listing page of events, one page per event (lib/import-vins.ts).
+// ---------------------------------------------------------------------------------------------------------------
+const VINS: Source = {
+  source: "vins",
+  studioSlug: "vins-dance-co",
+  name: "Vins Dance Co",
+  async read(now) {
+    const slugs = eventLinks(await get(VINS_LISTING_URL)).slice(0, 30);
+    if (!slugs.length) throw new Error("No events found on the workshops page; nothing changed.");
+    const sessions: ImportSession[] = [];
+    const notes: string[] = [];
+    const readOk = new Set<string>(); // event pages we could read (only their sessions can be hidden)
+    // Wix pages are heavy (1-3 s each). Pages not read this run are left as they are and get read next time.
+    await pool(slugs, async (slug) => {
+      try {
+        const e = parseEventPage(await get(`${VINS_ORIGIN}/events/${slug}`), slug, now);
+        readOk.add(slug);
+        if (e.skipped) notes.push(`${slug}: ${e.skipped}`);
+        sessions.push(...e.sessions);
+      } catch (err) {
+        notes.push(`${slug}: couldn't read (${(err as Error).message})`);
+      }
+    }, (slug) => notes.push(`${slug}: not read (out of time)`));
+    return {
+      events: slugs.length,
+      sessions,
+      notes,
+      mayHide: (key) => { const slug = key.split(":")[1]; return !slugs.includes(slug) || readOk.has(slug); },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dance Inn Bangalore: one page of artists and classes; prices from each artist's Razorpay page (lib/import-danceinn.ts).
+// ---------------------------------------------------------------------------------------------------------------
+const DANCE_INN: Source = {
+  source: "danceinn",
+  studioSlug: "dance-in",
+  name: "Dance Inn",
+  async read(now) {
+    const artists = parseDanceInnPage(await get(DANCEINN_LISTING_URL), now);
+    if (!artists.length) throw new Error("No workshops found on the Bangalore page; nothing changed.");
+    const notes: string[] = [];
+    const sessions = artists.flatMap((a) => a.sessions);
+    // Prices: one payment page per artist (only for artists with classes still to come).
+    const pages = [...new Set(artists.filter((a) => a.book_url && a.sessions.some((s) => Date.parse(s.starts_at) > now)).map((a) => a.book_url!))];
+    const prices = new Map<string, { name: string; price_inr: number }[]>();
+    await pool(pages, async (url) => {
+      try { prices.set(url, priceItems(await get(url))); } catch (err) { notes.push(`price: couldn't read ${url} (${(err as Error).message})`); }
+    }, (url) => notes.push(`price: ${url} not read (out of time)`));
+    for (const s of sessions) {
+      const items = prices.get(s.url);
+      if (items) s.price_inr = matchPrice(s.song, items);
+      if (items && s.price_inr == null && Date.parse(s.starts_at) > now) notes.push(`${s.artist} · ${s.song}: price not clear, shown as TBA`);
+    }
+    for (const a of artists) if (!a.book_url) notes.push(`${a.name}: no booking link on the page`);
+    // The whole schedule is one page, so a class missing from it is gone.
+    return { events: artists.length, sessions, notes, mayHide: () => true };
+  },
+};
+
+/** Reads one studio's site and brings its imported listings in line with it. */
+async function runImport(src: Source, now: number): Promise<ImportResult> {
   const result: ImportResult = { ok: false, events: 0, created: 0, updated: 0, hidden: 0, notes: [] };
   if (process.env.IMPORTS_DISABLED === "true") return { ...result, error: "Imports are switched off (IMPORTS_DISABLED)." };
   const db = getAdminSupabase();
   if (!db) return { ...result, error: "No database (SUPABASE_SERVICE_ROLE_KEY missing)." };
 
-  const { data: studio, error: studioErr } = await db.from("studios").select("id, unclaimed").eq("slug", STUDIO_SLUG).maybeSingle();
+  const { data: studio, error: studioErr } = await db.from("studios").select("id, unclaimed").eq("slug", src.studioSlug).maybeSingle();
   if (studioErr) return { ...result, error: `Couldn't read the studio (run migration 0030?): ${studioErr.message}` };
-  if (!studio) return { ...result, error: `No studio with slug ${STUDIO_SLUG}.` };
-  if (!studio.unclaimed) return { ...result, error: "Vins Dance Co has claimed its page, so the import is off." };
+  if (!studio) return { ...result, error: `No studio with slug ${src.studioSlug}.` };
+  if (!studio.unclaimed) return { ...result, error: `${src.name} isn't marked unclaimed (it has claimed its page, or migration 0031 hasn't run), so the import is off.` };
 
-  const { data: run } = await db.from("import_runs").insert({ source: SOURCE }).select("id").maybeSingle();
+  const { data: run } = await db.from("import_runs").insert({ source: src.source }).select("id").maybeSingle();
   try {
-    // 1. Read the listing and every event page on it.
-    const slugs = eventLinks(await get(VINS_LISTING_URL)).slice(0, MAX_EVENTS);
-    if (!slugs.length) throw new Error("No events found on the workshops page; nothing changed.");
-    result.events = slugs.length;
-    const sessions: VinsSession[] = [];
-    const readOk = new Set<string>(); // event pages we could read (only their sessions can be hidden)
-    // Wix pages are heavy (1-3 s each), so read a few at a time and stop before the function's time limit.
-    // Pages not read this run are left as they are (never hidden) and get read next time.
-    const deadline = Date.now() + DEADLINE_MS;
-    const queue = [...slugs];
-    const worker = async () => {
-      for (let slug = queue.shift(); slug; slug = queue.shift()) {
-        if (Date.now() > deadline) { result.notes.push(`${slug}: not read (out of time)`); continue; }
-        try {
-          const e = parseEventPage(await get(`${VINS_ORIGIN}/events/${slug}`), slug, now);
-          readOk.add(slug);
-          if (e.skipped) result.notes.push(`${slug}: ${e.skipped}`);
-          sessions.push(...e.sessions.filter((s) => Date.parse(s.starts_at) > now));
-        } catch (err) {
-          result.notes.push(`${slug}: couldn't read (${(err as Error).message})`);
-        }
-        await pause(300);
-      }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    // 1. Read the studio's site.
+    const read = await src.read(now);
+    result.events = read.events;
+    result.notes.push(...read.notes);
+    const sessions = read.sessions.filter((s) => Date.parse(s.starts_at) > now);
 
     // 2. Add new sessions and update the ones we have. The artist name is only set when a listing is created, so an
-    //    admin's correction (e.g. "Rudraxadib" → "Rudra x Adib") sticks. Listings an admin hid stay hidden.
+    //    admin's correction sticks; so is the song, except that a "TBA" song is filled in once the studio names it.
+    //    Listings an admin hid stay hidden.
     const { data: existing, error } = await db
       .from("workshops")
-      .select("id, external_key, status, import_hidden, starts_at, poster_url")
-      .eq("external_source", SOURCE);
+      .select("id, external_key, status, import_hidden, starts_at, poster_url, song")
+      .eq("external_source", src.source);
     if (error) throw new Error(error.message);
     const byKey = new Map((existing ?? []).map((w) => [w.external_key as string, w]));
     const stamp = new Date(now).toISOString();
@@ -86,28 +156,27 @@ export async function importVins(now: number = Date.now()): Promise<ImportResult
       const have = byKey.get(s.key);
       if (have) {
         const back = have.import_hidden ? { status: "approved", import_hidden: false } : {};
-        // The poster follows Vins's site, unless an admin has put a different one on the listing (not from Wix).
+        // The poster follows the studio's site, unless an admin has put a different one on the listing.
         const current = (have.poster_url as string | null) ?? null;
-        const poster = s.poster_url && (!current || current.startsWith(WIX_PREFIX)) ? { poster_url: s.poster_url } : {};
-        const { error: e } = await db.from("workshops").update({ ...facts, ...back, ...poster }).eq("id", have.id);
+        const poster = s.poster_url && (!current || IMPORTED_POSTER.test(current)) ? { poster_url: s.poster_url } : {};
+        const named = have.song === "TBA" && s.song !== "TBA" ? { song: s.song, title: s.song } : {};
+        const { error: e } = await db.from("workshops").update({ ...facts, ...back, ...poster, ...named }).eq("id", have.id);
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
       } else {
         const { error: e } = await db.from("workshops").insert({
           ...facts, studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: s.poster_url,
-          status: "approved", is_sample: false, external_source: SOURCE, external_key: s.key,
+          status: "approved", is_sample: false, external_source: src.source, external_key: s.key,
         });
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.created++;
       }
     }
 
-    // 3. Hide upcoming listings that are gone from Vins's site: their event left the listing, or its page was read
-    //    and no longer has that session (sold out and closed, or cancelled). They come back if they reappear.
+    // 3. Hide upcoming listings that are gone from the studio's site (sold out and closed, moved or cancelled).
+    //    They come back if they reappear.
     const seen = new Set(sessions.map((s) => s.key));
     for (const w of existing ?? []) {
       const key = w.external_key as string;
-      const slug = key.split(":")[1];
-      const gone = !seen.has(key) && (!slugs.includes(slug) || readOk.has(slug));
-      if (!gone || w.status !== "approved" || Date.parse(w.starts_at as string) <= now) continue;
+      if (seen.has(key) || !read.mayHide(key) || w.status !== "approved" || Date.parse(w.starts_at as string) <= now) continue;
       const { error: e } = await db.from("workshops").update({ status: "rejected", import_hidden: true }).eq("id", w.id);
       if (!e) result.hidden++;
     }
@@ -124,10 +193,13 @@ export async function importVins(now: number = Date.now()): Promise<ImportResult
   return result;
 }
 
-/** The latest import runs, newest first, for /admin. Empty before migration 0030. */
-export async function recentImportRuns(limit = 5) {
+export const importVins = (now: number = Date.now()) => runImport(VINS, now);
+export const importDanceInn = (now: number = Date.now()) => runImport(DANCE_INN, now);
+
+/** The latest import runs (all studios), newest first, for /admin. Empty before migration 0030. */
+export async function recentImportRuns(limit = 8) {
   const db = getAdminSupabase();
   if (!db) return [];
-  const { data } = await db.from("import_runs").select("started_at, ok, events, created, updated, hidden, notes, error").order("started_at", { ascending: false }).limit(limit);
-  return (data ?? []) as { started_at: string; ok: boolean | null; events: number; created: number; updated: number; hidden: number; notes: string[]; error: string | null }[];
+  const { data } = await db.from("import_runs").select("source, started_at, ok, events, created, updated, hidden, notes, error").order("started_at", { ascending: false }).limit(limit);
+  return (data ?? []) as { source: string; started_at: string; ok: boolean | null; events: number; created: number; updated: number; hidden: number; notes: string[]; error: string | null }[];
 }
