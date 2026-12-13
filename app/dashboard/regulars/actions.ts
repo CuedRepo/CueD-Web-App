@@ -39,12 +39,15 @@ function fromForm(f: FormData): Record<string, unknown> {
   };
 }
 
-/** Adds a class, or saves one (when the form carries an id), with its weekly times. */
-export async function saveClass(formData: FormData) {
+/**
+ * Adds a class, or saves one (when the form carries an id), with its weekly times. A problem comes back as { error }
+ * so the form (KeepForm) shows it without reloading and the studio keeps what they typed.
+ */
+export async function saveClass(formData: FormData): Promise<{ error: string } | undefined> {
   const { db, studioId } = await requireStudioAction();
   const id = String(formData.get("id") ?? "") || undefined;
   const r = await saveRegularClass(db, studioId, fromForm(formData), id);
-  if ("error" in r) fail(r.error, id);
+  if ("error" in r) return { error: r.error };
   refresh();
   redirect(back(`saved=${id ? "class" : "added"}`, (r as { id: string }).id));
 }
@@ -82,14 +85,14 @@ export async function confirmRequest(formData: FormData) {
   redirect(`/dashboard/regulars/requests?done=confirmed&id=${id}#e-${id}`);
 }
 
-/** Rejects a join request with a reason the dancer sees. */
-export async function rejectRequest(formData: FormData) {
+/** Rejects a join request with a reason the dancer sees. A problem comes back as { error }, keeping the typed reason. */
+export async function rejectRequest(formData: FormData): Promise<{ error: string } | undefined> {
   const { db } = await requireStudioAction();
   const id = String(formData.get("id") ?? "");
   const own = String(formData.get("reason_text") ?? "").trim();
   const pick = String(formData.get("reason_pick") ?? "").trim();
   const r = await decideEnrollment(db, id, "rejected", own || pick);
   refresh();
-  if ("error" in r) redirect(`/dashboard/regulars/requests?err=${encodeURIComponent(r.error)}#e-${id}`);
+  if ("error" in r) return { error: r.error };
   redirect(`/dashboard/regulars/requests?done=rejected&id=${id}#e-${id}`);
 }
