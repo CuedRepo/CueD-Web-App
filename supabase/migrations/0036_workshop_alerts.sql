@@ -31,6 +31,8 @@ alter table public.alert_subscribers enable row level security;
 alter table public.alert_digests enable row level security;
 revoke all on public.alert_subscribers from anon, authenticated;
 revoke all on public.alert_digests from anon, authenticated;
+-- New tables get no API grants by default on newer Supabase projects, so the server's service role needs them spelled out.
+grant all on public.alert_subscribers, public.alert_digests to service_role;
 
 -- Check: both tables exist with row level security on.
 select relname, relrowsecurity from pg_class where relname in ('alert_subscribers', 'alert_digests');
