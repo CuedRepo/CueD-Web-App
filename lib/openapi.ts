@@ -321,6 +321,35 @@ export const openapi = {
     "/studio/halls/{id}/blocks/{blockId}": {
       delete: { summary: "Remove a blocked time", security: auth, parameters: ["id", "blockId"].map((name) => ({ name, in: "path", required: true, schema: { type: "string" } })), responses: { 200: { description: "Deleted" }, 404: err } },
     },
+    "/studio/regulars": {
+      get: { summary: "This studio's regular (weekly) classes with their times, paused ones too", security: auth, responses: { 200: { description: "OK" }, 401: err, 403: err, 503: err } },
+      post: { summary: "Add a regular class (up to 40) with its weekly slots", security: auth, requestBody: json({ type: "object", required: ["title", "style", "price_monthly_inr", "slots"], properties: {
+        title: { type: "string", maxLength: 80 }, style: { type: "string", maxLength: 40 }, level: { enum: ["Beginner", "Intermediate", "Advanced", "Open level"] },
+        age_group: { enum: ["adults", "teens", "kids", "all"] }, teacher_id: { type: ["string", "null"] }, teacher_name: { type: ["string", "null"] }, hall_id: { type: ["string", "null"] },
+        description: { type: ["string", "null"], maxLength: 600 }, capacity: { type: ["integer", "null"] }, price_monthly_inr: { type: "integer" }, price_dropin_inr: { type: ["integer", "null"] },
+        trial_price_inr: { type: ["integer", "null"], description: "null = no trial, 0 = free" }, pack_classes: { type: ["integer", "null"] }, pack_price_inr: { type: ["integer", "null"] },
+        starts_on: { type: ["string", "null"], format: "date" }, ends_on: { type: ["string", "null"], format: "date" }, status: { enum: ["active", "full", "paused"] },
+        slots: { type: "array", maxItems: 14, items: { type: "object", properties: { weekday: { type: "integer", minimum: 0, maximum: 6 }, starts: { type: "string", example: "19:00" }, duration_minutes: { type: "integer", minimum: 30, maximum: 240 } } } },
+      } }), responses: { 201: { description: "Created" }, 400: err, 409: err } },
+    },
+    "/studio/regulars/{id}": {
+      patch: { summary: "Change a regular class; slots replaces the whole week", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "Saved" }, 400: err, 404: err } },
+      delete: { summary: "Delete a class nobody has asked to join (409 has_requests otherwise)", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "Deleted" }, 404: err, 409: err } },
+    },
+    "/studio/regulars/requests": {
+      get: { summary: "Join requests: waiting, and decided in the last 60 days", security: auth, responses: { 200: { description: "OK" }, 401: err, 503: err } },
+    },
+    "/studio/regulars/requests/{id}": {
+      post: { summary: "Confirm (payment received) or reject (with a note the dancer sees) a waiting join request", security: auth, parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: json({ type: "object", required: ["status"], properties: { status: { enum: ["confirmed", "rejected"] }, note: { type: "string", maxLength: 300 } } }), responses: { 200: { description: "Saved" }, 400: err, 403: err, 409: err } },
+    },
+    "/studio/payment-info": {
+      get: { summary: "The studio's UPI / QR / bank details for regular classes (private)", security: auth, responses: { 200: { description: "OK" }, 401: err } },
+      put: { summary: "Replace the payment details (missing fields are cleared)", security: auth, requestBody: json({ type: "object", properties: {
+        payee_name: { type: "string" }, upi_id: { type: "string", example: "yourstudio@okhdfcbank" }, qr_url: { type: "string" }, bank_account_name: { type: "string" },
+        bank_account_no: { type: "string" }, bank_account_no_confirm: { type: "string" }, bank_ifsc: { type: "string", example: "HDFC0001234" },
+      } }), responses: { 200: { description: "Saved" }, 400: err } },
+    },
     "/studio/workshops": {
       get: { summary: "This studio's workshops (each with choreographer_id)", security: auth, responses: { 200: { description: "OK" }, 401: err } },
       post: { summary: "Publish a workshop", security: auth, requestBody: json({ $ref: "#/components/schemas/WorkshopInput" }), responses: { 201: { description: "Created" }, 400: err, 401: err } },

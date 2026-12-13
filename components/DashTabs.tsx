@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 const TABS: [string, string][] = [
   ["/dashboard", "Overview"],
   ["/dashboard/workshops", "Workshops"],
+  ["/dashboard/regulars", "Regulars"],
   ["/dashboard/registrations", "Registrations"],
   ["/dashboard/check-in", "Check-in"],
   ["/dashboard/coupons", "Coupons"],
@@ -22,7 +23,7 @@ export function DashTabs({ tabs = TABS, label = "Dashboard sections", badges = {
     <nav className="dashtabs" aria-label={label}>
       <div role="tablist">
         {tabs.map(([href, label]) => {
-          const on = path === href || (href === "/dashboard/artists" && path.startsWith("/dashboard/artists/"));
+          const on = path === href || ((href === "/dashboard/artists" || href === "/dashboard/regulars") && path.startsWith(href + "/"));
           const n = badges[href] ?? 0;
           return (
             <Link key={href} href={href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined}>

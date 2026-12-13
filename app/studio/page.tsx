@@ -11,6 +11,10 @@ import { gradient, initials } from "@/lib/styles";
 import { normalizePolicy } from "@/lib/policy";
 import { PolicyEditor } from "@/components/PolicyEditor";
 import { anonClient, passwordProblem, PASSWORD_HINT, PW_MESSAGES, studioAuthPassword } from "@/lib/auth";
+import { MediaUpload } from "@/components/MediaUpload";
+import { getPaymentInfo, savePaymentInfo } from "@/lib/regulars-server";
+import { canTakePayments } from "@/lib/regulars";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My studio · cueD" };
@@ -54,6 +58,19 @@ async function savePolicy(formData: FormData) {
   redirect(error ? "/studio?policy=err#policy" : "/studio?policy=1#policy");
 }
 
+/** UPI / QR / bank details for regular classes (migration 0038). Dancers see them only after tapping Join. */
+async function savePayment(formData: FormData) {
+  "use server";
+  const supabase = await getSupabase();
+  const { profile } = await getViewer();
+  if (!supabase || profile?.role !== "studio" || !profile.studio_id) redirect("/login?next=/studio");
+  const r = await savePaymentInfo(supabase as unknown as SupabaseClient, profile.studio_id, Object.fromEntries(formData));
+  revalidatePath("/studio");
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/regulars", "layout");
+  redirect("error" in r ? `/studio?payerr=${encodeURIComponent(r.error)}#payment` : "/studio?pay=1#payment");
+}
+
 async function changePassword(formData: FormData) {
   "use server";
   const supabase = await getSupabase();
@@ -94,11 +111,12 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const [studio, details, teachers, photos] = await Promise.all([
+  const [studio, details, teachers, photos, pay] = await Promise.all([
     getStudios().then((all) => all.find((s) => s.id === profile.studio_id)),
     getSupabase().then((sb) => sb!.rpc("my_studio_private").maybeSingle()),
     getTeachers(profile.studio_id),
     getStudioPhotos(profile.studio_id),
+    getSupabase().then((sb) => getPaymentInfo(sb as unknown as SupabaseClient, profile.studio_id!)),
   ]);
   const extra = (details.data ?? {}) as { notify_email?: string | null };
   const name = studio?.name ?? "Your studio";
@@ -135,6 +153,23 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
 
         <div className="sechead" style={{ marginTop: 28 }} id="teachers"><h2>Teachers</h2></div>
         <TeachersEditor studioId={profile.studio_id} teachers={teachers} back="/studio" />
+
+        <div className="sechead" style={{ marginTop: 28 }} id="payment"><h2>Payment details</h2><span>For regular classes</span></div>
+        <form action={savePayment} className="panel grid" style={{ marginTop: 0 }}>
+          <p className="fine w4" style={{ marginTop: 0 }}>Dancers who join one of your regular classes pay you directly. cueD shows these details only to someone who taps Join, never on your public page.
+            {!canTakePayments(pay) && <> <b>Add a UPI ID, a QR or a bank account</b> so dancers can pay; until then your classes only show &ldquo;Enquire on WhatsApp&rdquo;.</>}</p>
+          {sp.pay && <p className="ok w4" role="status">Payment details saved</p>}
+          {sp.payerr && <p className="err w4" role="alert">{sp.payerr}</p>}
+          <label className="field w2">Name dancers see<input id="pay-payee" name="payee_name" maxLength={80} placeholder={name} defaultValue={pay?.payee_name ?? ""} /></label>
+          <label className="field w2">UPI ID<input id="pay-upi" name="upi_id" maxLength={100} placeholder="yourstudio@okhdfcbank" autoCapitalize="none" spellCheck={false} defaultValue={pay?.upi_id ?? ""} /></label>
+          <div className="w4"><MediaUpload kind="photo" name="qr_url" label="UPI QR code" defaultUrl={pay?.qr_url} hint="The QR your bank or UPI app gives you, as a JPG, PNG or WebP screenshot." /></div>
+          <label className="field w2">Account holder name<input id="pay-accname" name="bank_account_name" maxLength={100} defaultValue={pay?.bank_account_name ?? ""} /></label>
+          <label className="field w2">IFSC<input id="pay-ifsc" name="bank_ifsc" maxLength={11} placeholder="HDFC0001234" autoCapitalize="characters" spellCheck={false} defaultValue={pay?.bank_ifsc ?? ""} /></label>
+          <label className="field w2">Account number<input id="pay-acc" name="bank_account_no" inputMode="numeric" maxLength={24} autoComplete="off" defaultValue={pay?.bank_account_no ?? ""} /></label>
+          <label className="field w2">Account number again<input id="pay-acc2" name="bank_account_no_confirm" inputMode="numeric" maxLength={24} autoComplete="off" defaultValue={pay?.bank_account_no ?? ""} /></label>
+          <p className="fine w4">Bank details are optional. Leave every field empty and save to remove your payment details.</p>
+          <div className="row w4"><button className="btn" type="submit">Save payment details</button></div>
+        </form>
 
         <div className="sechead" style={{ marginTop: 28 }} id="policy"><h2>Refund policy</h2>
           {sp.policy === "err" && <span className="err" role="alert">Couldn&apos;t save the policy. Try again.</span>}</div>

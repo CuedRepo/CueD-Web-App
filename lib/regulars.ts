@@ -274,6 +274,26 @@ export function upiLink(p: { upi_id: string; payee_name?: string | null; amount_
   return `upi://pay?${q.toString().replace(/\+/g, "%20")}`;
 }
 
+export const PLAN_LABEL: Record<Plan, string> = { trial: "Trial class", monthly: "Monthly", dropin: "Drop-in", pack: "Class pack" };
+
+/**
+ * The WhatsApp text a studio sends a dancer after deciding (pilot: cueD doesn't message dancers yet). Opens with the
+ * reference so the dancer knows which request it is.
+ */
+export function decisionMessage(e: { name: string; ref_code: string; plan: Plan; amount_inr: number; status: string; studio_note: string | null },
+  cls: string, studio: string): string {
+  const first = e.name.split(" ")[0];
+  if (e.status === "confirmed") {
+    return e.amount_inr > 0
+      ? `Hi ${first}, ${studio} here. We've received your ₹${e.amount_inr.toLocaleString("en-IN")} (${e.ref_code}). You're in for ${cls} (${PLAN_LABEL[e.plan]}). See you in class!`
+      : `Hi ${first}, ${studio} here. Your trial for ${cls} is confirmed (${e.ref_code}). See you in class!`;
+  }
+  return `Hi ${first}, ${studio} here, about your request for ${cls} (${e.ref_code}). We couldn't confirm it: ${e.studio_note ?? "please get in touch"}.`;
+}
+
+/** wa.me link to a 10-digit Indian mobile, with a message. */
+export const whatsappTo = (phone: string, text: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
+
 /** "Mon, Wed" from a class's slots. */
 export const slotDays = (slots: RegularSlot[]) => [...new Set(slots.map((s) => s.weekday))].sort().map((d) => WEEKDAYS[d]).join(", ");
 
