@@ -17,14 +17,15 @@ export type SubscribeResult = "subscribed" | "already" | "error";
  */
 export async function subscribe(email: string, source: string): Promise<SubscribeResult> {
   const db = getAdminSupabase();
-  if (!db) return "error";
+  if (!db) { console.error("[alerts] SUPABASE_SERVICE_ROLE_KEY is not set"); return "error"; }
   const { data: have, error: readErr } = await db.from("alert_subscribers").select("token, unsubscribed_at").eq("email", email).maybeSingle();
-  if (readErr) return "error";
+  if (readErr) { console.error("[alerts] read failed:", readErr.code, readErr.message); return "error"; }
   if (have && !have.unsubscribed_at) return "already";
   const { data, error } = have
     ? await db.from("alert_subscribers").update({ unsubscribed_at: null, source }).eq("email", email).select("token").single()
     : await db.from("alert_subscribers").insert({ email, source }).select("token").single();
-  if (error) return error.code === "23505" ? "already" : "error"; // two sign-ups at once: the other one won
+  if (error?.code === "23505") return "already"; // two sign-ups at once: the other one won
+  if (error) { console.error("[alerts] save failed:", error.code, error.message); return "error"; }
   const site = siteUrl();
   await sendEmail({ to: email, subject: "You're on the list for new workshop drops", html: welcomeHtml(site, data.token as string, whatsappChannelUrl()) });
   return "subscribed";
