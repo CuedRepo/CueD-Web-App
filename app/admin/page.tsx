@@ -28,12 +28,12 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
-import { importDanceInn, importVins, recentImportRuns } from "@/lib/import-runner";
+import { importDanceInn, importRtribe, importVins, recentImportRuns } from "@/lib/import-runner";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
-const IMPORT_NAMES: Record<string, string> = { vins: "Vins Dance Co", danceinn: "Dance Inn" };
+const IMPORT_NAMES: Record<string, string> = { vins: "Vins Dance Co", danceinn: "Dance Inn", rtribe: "Rtribe" };
 const VIA: Record<string, string> = { google: "Google", apple: "Apple", email: "Email code", phone: "Phone code" };
 
 export const dynamic = "force-dynamic";
@@ -74,6 +74,17 @@ async function runDanceInnImport() {
   const r = await importDanceInn();
   revalidatePath("/");
   revalidatePath("/studios/dance-inn");
+  revalidatePath("/admin");
+  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+}
+
+async function runRtribeImport() {
+  "use server";
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const r = await importRtribe();
+  revalidatePath("/");
+  revalidatePath("/studios/rtribe");
   revalidatePath("/admin");
   redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
 }
@@ -587,7 +598,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {sp.imp_err && <p className="err" role="alert">Import didn&apos;t run: {sp.imp_err}</p>}
         <section className="panel">
           <p className="fine" style={{ marginTop: 0 }}>
-            Workshops at studios that haven&apos;t joined cueD are copied (artist, song, date, time, price only) from their own site and
+            Workshops at studios that haven&apos;t joined cueD are copied (artist, song, date, time, price, spots and poster) from their own site and
             show &ldquo;Unclaimed&rdquo; with a link to book there. Fix an artist name with Edit; the import keeps your change. To stop
             it for a takedown request, set IMPORTS_DISABLED=true in Vercel and hide the listings below. When the studio joins, untick
             &ldquo;unclaimed&rdquo; for it in Supabase and the import stops.
@@ -595,6 +606,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <div className="row">
             <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
             <form action={runDanceInnImport}><PendingButton className="btn" pendingText="Importing… (about 15 s)">Run Dance Inn import now</PendingButton></form>
+            <form action={runRtribeImport}><PendingButton className="btn" pendingText="Importing… (a few seconds)">Run Rtribe import now</PendingButton></form>
           </div>
           {importRuns.length > 0 && (
             <div className="tablewrap" style={{ marginTop: 12 }}>
