@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
+import { track } from "@/lib/track";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
 import { policyText } from "@/lib/policy";
@@ -91,6 +92,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
     if (!res.ok) { setMsg(data.error?.message ?? "Something went wrong."); setStep("error"); return; }
     setTicket(typeof data.ticket_code === "string" ? data.ticket_code : null);
     setStep("done");
+    track("booking_completed", w, { amount_inr: total });
     onBooked?.();
   }
 
