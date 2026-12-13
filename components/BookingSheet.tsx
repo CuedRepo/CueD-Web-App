@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
-import { cardImage } from "@/lib/studio-profile";
+import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
 import { policyText } from "@/lib/policy";
 import { PolicyText } from "./PolicyText";
@@ -155,7 +155,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
       // padding, so taps on the sheet hit its children), so close when the dialog is the target.
       onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
     >
-      <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.35), rgba(8,7,7,.88)), url("${poster}")` } : { background: gradient(w.choreographer_name) }}>
+      <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.35), rgba(8,7,7,.88)), url("${poster}")`, backgroundPosition: cardFocus(w) } : { background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
         <h2 id="sheet-title">{w.choreographer_name}</h2>
         {w.song && <p>♪ {w.song}</p>}

@@ -28,7 +28,8 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
-import { importDanceInn, importRtribe, importVins, recentImportRuns } from "@/lib/import-runner";
+import { importDanceInn, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
+import { focusPosters } from "@/lib/poster-focus-run";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -56,37 +57,49 @@ async function setStatus(formData: FormData) {
   if (error || !data?.length) redirect("/admin?listing=failed#listings");
 }
 
+/** After a "Run … import now": find the faces on new posters with the time left, refresh the pages, show the result. */
+async function finishImport(r: ImportResult, studioPath: string, started: number): Promise<never> {
+  const f = r.ok ? await focusPosters(started + 52_000) : null;
+  revalidatePath("/");
+  revalidatePath(studioPath);
+  revalidatePath("/admin");
+  const faces = f && !f.error ? `&faces=${f.looked}.${f.faces}.${f.left}` : "";
+  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}${faces}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+}
+
 async function runVinsImport() {
   "use server";
+  const started = Date.now();
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const r = await importVins();
-  revalidatePath("/");
-  revalidatePath("/studios/vins-dance-co");
-  revalidatePath("/admin");
-  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+  await finishImport(await importVins(), "/studios/vins-dance-co", started);
 }
 
 async function runDanceInnImport() {
   "use server";
+  const started = Date.now();
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const r = await importDanceInn();
-  revalidatePath("/");
-  revalidatePath("/studios/dance-inn");
-  revalidatePath("/admin");
-  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+  await finishImport(await importDanceInn(), "/studios/dance-inn", started);
 }
 
 async function runRtribeImport() {
   "use server";
+  const started = Date.now();
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const r = await importRtribe();
-  revalidatePath("/");
-  revalidatePath("/studios/rtribe");
-  revalidatePath("/admin");
-  redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+  await finishImport(await importRtribe(), "/studios/rtribe", started);
+}
+
+/** Looks for faces on every upcoming poster not looked at yet (any studio, uploaded or imported). */
+async function runPosterFaces() {
+  "use server";
+  const started = Date.now();
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const f = await focusPosters(started + 52_000);
+  revalidatePath("/", "layout");
+  redirect(f.error ? `/admin?imp_err=${encodeURIComponent(f.error)}#imports` : `/admin?faces=${f.looked}.${f.faces}.${f.left}#imports`);
 }
 
 async function signOutEverywhere() {
@@ -250,6 +263,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const importRuns = await recentImportRuns();
   const impDone = (sp.imp ?? "").split(".").map(Number);
+  const facesDone = (sp.faces ?? "").split(".").map(Number);
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
@@ -595,6 +609,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
         {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
+        {sp.faces && <p className="ok" role="status">Posters looked at: {facesDone[0] || 0}, faces found on {facesDone[1] || 0}{facesDone[2] ? `; ${facesDone[2]} left for the next run` : ""}.</p>}
         {sp.imp_err && <p className="err" role="alert">Import didn&apos;t run: {sp.imp_err}</p>}
         <section className="panel">
           <p className="fine" style={{ marginTop: 0 }}>
@@ -607,6 +622,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
             <form action={runDanceInnImport}><PendingButton className="btn" pendingText="Importing… (about 15 s)">Run Dance Inn import now</PendingButton></form>
             <form action={runRtribeImport}><PendingButton className="btn" pendingText="Importing… (a few seconds)">Run Rtribe import now</PendingButton></form>
+            <form action={runPosterFaces}><PendingButton className="btn ghost" pendingText="Looking for faces… (up to a minute)">Centre posters on faces</PendingButton></form>
           </div>
           {importRuns.length > 0 && (
             <div className="tablewrap" style={{ marginTop: 12 }}>
