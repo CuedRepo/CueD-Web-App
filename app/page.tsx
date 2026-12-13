@@ -5,6 +5,8 @@ import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { IntroSplash } from "@/components/IntroSplash";
 import { DancerJourney } from "@/components/DancerJourney";
 import { HeroArt, MoveBand } from "@/components/BrandArt";
+import { AlertSignup } from "@/components/AlertSignup";
+import { whatsappChannelUrl } from "@/lib/alerts-server";
 
 export const revalidate = 60;
 
@@ -17,6 +19,7 @@ export default async function Home() {
     <>
       <IntroSplash />
       <WorkshopBrowser workshops={workshops} studios={studios} art={<HeroArt />} />
+      <div className="wrap"><AlertSignup source="home" whatsapp={whatsappChannelUrl()} /></div>
       <MoveBand />
       <DancerJourney />
     </>

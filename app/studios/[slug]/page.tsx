@@ -4,6 +4,8 @@ import { getStudio, getStudioPhotos, getTeachers, getUpcomingWorkshops, isStudio
 import { StudioGallery } from "@/components/StudioGallery";
 import { WorkshopBrowser } from "@/components/WorkshopBrowser";
 import { StudioMap } from "@/components/StudioMap";
+import { AlertSignup } from "@/components/AlertSignup";
+import { whatsappChannelUrl } from "@/lib/alerts-server";
 import { CameraIcon, ChatIcon, PhoneIcon, RouteIcon } from "@/components/Icons";
 import { directions } from "@/lib/maps";
 import { policyText } from "@/lib/policy";
@@ -156,6 +158,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
           </>
         }
       />
+      <div className="wrap"><AlertSignup source={`studio:${studio.slug}`} studio={studio.name} whatsapp={whatsappChannelUrl()} /></div>
     </>
   );
 }

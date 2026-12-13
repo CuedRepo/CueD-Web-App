@@ -30,6 +30,7 @@ import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
 import { importDanceInn, importDna, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
 import { focusPosters } from "@/lib/poster-focus-run";
+import { alertStats, sendDigest } from "@/lib/alerts-server";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -65,6 +66,16 @@ async function finishImport(r: ImportResult, studioPath: string, started: number
   revalidatePath("/admin");
   const faces = f && !f.error ? `&faces=${f.looked}.${f.faces}.${f.left}` : "";
   redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}${faces}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+}
+
+/** "Send today's alert digest now": the same run as the 8 am cron. Only workshops added since the last digest go out. */
+async function runAlertDigest() {
+  "use server";
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const r = await sendDigest();
+  revalidatePath("/admin");
+  redirect(r.ok ? `/admin?digest=${r.workshops}.${r.sent}#alerts` : `/admin?digest_err=${encodeURIComponent(r.error ?? "failed")}#alerts`);
 }
 
 async function runVinsImport() {
@@ -270,6 +281,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     for (const r of ci ?? []) checkins.set(r.workshop_id as string, (checkins.get(r.workshop_id as string) ?? 0) + 1);
   }
   const importRuns = await recentImportRuns();
+  const alerts = await alertStats();
+  const digestDone = (sp.digest ?? "").split(".").map(Number);
   const impDone = (sp.imp ?? "").split(".").map(Number);
   const facesDone = (sp.faces ?? "").split(".").map(Number);
   const maxDay = Math.max(1, ...(o?.last_14_days ?? []).map((d) => d.bookings));
@@ -614,6 +627,42 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="row w4"><button className="btn" type="submit">Create code</button></div>
           </form>
         </details>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="alerts"><h2>Workshop alerts</h2><span>Daily digest about 8 am, only when something new drops</span></div>
+        {sp.digest && <p className="ok" role="status">{digestDone[0] ? `Digest sent: ${digestDone[0]} new workshop${digestDone[0] === 1 ? "" : "s"} to ${digestDone[1] || 0} subscriber${digestDone[1] === 1 ? "" : "s"}.` : "Nothing new since the last digest, so no email went out."}</p>}
+        {sp.digest_err && <p className="err" role="alert">Digest didn&apos;t send: {sp.digest_err}</p>}
+        {!alerts ? <p className="fine">Run migration 0036 in Supabase to turn on workshop alerts.</p> : (
+          <section className="panel">
+            <div className="tiles" style={{ marginTop: 0 }}>
+              {([[alerts.subscribers, "subscribers"], [alerts.new_this_week, "joined in the last 7 days"], [alerts.unsubscribed, "unsubscribed"]] as [number, string][])
+                .map(([v, l]) => <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>)}
+            </div>
+            <p className="fine" style={{ marginTop: 12 }}>
+              Dancers sign up with just an email on the home page and studio pages. Each digest lists the workshops added since the last one
+              (imported listings too) and goes out through Resend. Resend&apos;s free plan sends 100 emails a day in total, bookings included, so
+              move to its paid plan before the list passes about 80. To pause digests, set ALERTS_DISABLED=true in Vercel.
+            </p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <form action={runAlertDigest}><PendingButton className="btn ghost" pendingText="Sending…">Send today&apos;s digest now</PendingButton></form>
+            </div>
+            {alerts.digests.length > 0 && (
+              <div className="tablewrap" style={{ marginTop: 12 }}>
+                <table>
+                  <thead><tr><th>Run</th><th>New workshops</th><th>Subscribers</th><th>Sent</th><th>Failed</th><th>Note</th></tr></thead>
+                  <tbody>
+                    {alerts.digests.map((d) => (
+                      <tr key={d.started_at}>
+                        <td>{new Date(d.started_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</td>
+                        <td>{d.workshops}</td><td>{d.recipients}</td><td>{d.sent}</td><td>{d.failed}</td>
+                        <td>{d.error ?? (d.workshops === 0 ? "Nothing new" : d.recipients === 0 ? "No subscribers yet" : "OK")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
         {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
