@@ -73,7 +73,7 @@ async function runDanceInnImport() {
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const r = await importDanceInn();
   revalidatePath("/");
-  revalidatePath("/studios/dance-in");
+  revalidatePath("/studios/dance-inn");
   revalidatePath("/admin");
   redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
 }
