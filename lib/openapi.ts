@@ -140,6 +140,14 @@ export const openapi = {
       },
     },
     "/studios": { get: { summary: "All studios with location", parameters: [{ name: "q", in: "query", schema: { type: "string" }, description: "Optional: every word must appear in the name, area or address" }], responses: { 200: { description: "OK", ...json({ type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Studio" } } } }) } } } },
+    "/regulars": { get: { summary: "Weekly classes dancers can join, grouped by studio (?studio=<slug> for one)", parameters: [{ name: "studio", in: "query", schema: { type: "string" } }], responses: { 200: { description: "OK" } } } },
+    "/regulars/{id}/payment": { get: { summary: "The studio's UPI / QR / bank details and a fresh ref_code for the payment note (paid plans)", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err, 409: err } } },
+    "/regulars/join": {
+      post: { summary: "Ask to join a regular class (no account; pay the studio directly first for paid plans)", requestBody: json({ type: "object", required: ["class_id", "plan", "name", "phone"], properties: {
+        class_id: { type: "string" }, plan: { enum: ["trial", "monthly", "dropin", "pack"] }, name: { type: "string", maxLength: 80 }, phone: { type: "string", example: "9845012345" },
+        email: { type: "string" }, utr: { type: "string", description: "Required for paid plans" }, ref_code: { type: "string", example: "CUED-7F3K" },
+      } }), responses: { 201: { description: "Requested" }, 400: err, 403: err, 404: err, 409: err, 429: err } },
+    },
     "/studios/{slug}": { get: { summary: "One studio with its profile, teachers, gallery photos and workshops", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: err } } },
     "/bookings": {
       post: {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  canTakePayments, cleanPhone, decisionMessage, nextSession, parseJoin, parsePaymentInfo, parseRegularClass, parseSlots, planOptions,
+  canTakePayments, classWhen, cleanPhone, decisionMessage, nextSession, parseJoin, parsePaymentInfo, parseRegularClass, parseSlots, planOptions,
   regularsDbError, slotClashes, slotDays, upiLink, whatsappTo, type RegularSlot,
 } from "./regulars";
 
@@ -121,6 +121,10 @@ describe("schedule helpers", () => {
   // Sun 13 Dec 2026, 8 PM in Bengaluru
   const sunEvening = Date.parse("2026-12-13T20:00:00+05:30");
   it("names the days", () => expect(slotDays(slots)).toBe("Mon, Wed"));
+  it("sums up the week", () => {
+    expect(classWhen({ slots })).toBe("Mon, Wed · 7 PM – 8 PM");
+    expect(classWhen({ slots: [slots[1], { weekday: 5, starts: "10:30", duration_minutes: 90 }] })).toBe("Mon 7 PM, Sat 10:30 AM");
+  });
   it("finds the next class, later today or on a later day", () => {
     expect(nextSession({ slots, starts_on: null, ends_on: null }, sunEvening)).toEqual({ day: "2026-12-14", slot: slots[1] });
     expect(nextSession({ slots, starts_on: null, ends_on: null }, Date.parse("2026-12-14T18:00:00+05:30"))?.day).toBe("2026-12-14");

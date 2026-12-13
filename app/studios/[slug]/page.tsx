@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase";
 import { getStudio, getStudioPhotos, getTeachers, getUpcomingWorkshops, isStudioUnclaimed } from "@/lib/data";
@@ -13,6 +14,9 @@ import { FACILITIES } from "@/lib/facilities";
 import { ratingLabel, safeUrl, whatsappUrl } from "@/lib/studio-profile";
 import { gradient, initials } from "@/lib/styles";
 import type { Studio } from "@/lib/types";
+import { getPublicRegulars } from "@/lib/regulars-public";
+import { classWhen } from "@/lib/regulars";
+import { fmtINR } from "@/lib/format";
 
 export const revalidate = 60;
 
@@ -52,11 +56,12 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   if (!studio) notFound();
   // A studio login sees only its own public page, not other studios'.
   if (profile?.role === "studio" && profile.studio_id && profile.studio_id !== studio.id) redirect("/dashboard");
-  const [workshops, teachers, photos, unclaimed] = await Promise.all([
+  const [workshops, teachers, photos, unclaimed, [regulars]] = await Promise.all([
     getUpcomingWorkshops().then((all) => all.filter((w) => w.studio.slug === slug)),
     getTeachers(studio.id),
     getStudioPhotos(studio.id),
     isStudioUnclaimed(studio.id),
+    getPublicRegulars(slug),
   ]);
   const claimHref = `mailto:admin@getcued.in?subject=${encodeURIComponent(`Claim ${studio.name} on cueD`)}`;
 
@@ -118,6 +123,22 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
                   </div>
                 )}
                 {map && <StudioMap studios={[studio]} height={about ? 220 : 260} />}
+              </section>
+            )}
+            {regulars && (
+              <section className="sect" aria-labelledby="reg-h">
+                <div className="sechead"><h2 id="reg-h">Regular classes</h2>
+                  <span>{regulars.classes.length} weekly · from {fmtINR(Math.min(...regulars.classes.map((c) => c.price_monthly_inr)))}/month</span></div>
+                <ul className="reglist panel">
+                  {regulars.classes.map((c) => (
+                    <li key={c.id}>
+                      <b>{c.title}</b><span>{classWhen(c)}</span><span className="fine">{[c.teacher?.name, c.level].filter(Boolean).join(" · ")}</span>
+                      <span>{fmtINR(c.price_monthly_inr)}/mo</span>
+                      {c.status === "full" ? <span className="pill due">Full</span> : c.trial_price_inr != null ? <span className="pill live">{c.trial_price_inr === 0 ? "Free trial" : "Trial"}</span> : <span />}
+                    </li>
+                  ))}
+                </ul>
+                <p style={{ marginTop: 12 }}><Link className="btn" href={`/regulars/${studio.slug}`}>See timetable and join →</Link></p>
               </section>
             )}
             {photos.length > 0 && (

@@ -98,6 +98,16 @@ Every studio has a refund policy. Before payment, show it and a required tick: "
 
 Refunds are handled by the studio and cueD outside the app. There is no refund endpoint.
 
+### Regular classes
+
+Weekly classes studios run (the Regulars tab). Joining needs no account: a name and a phone number. Dancers pay the studio directly by UPI or bank transfer (pilot: no gateway, cueD never holds the money), with a reference in the payment note; the studio checks its bank and confirms or rejects. Studio logins get `403 studio_cannot_book`.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/regulars?studio=` | `{ data: [{ studio, payments, classes: [{ id, title, style, level, age_group, teacher: { name, instagram } \| null, hall_name, description, capacity, price_monthly_inr, price_dropin_inr, trial_price_inr, pack_classes, pack_price_inr, starts_on, ends_on, status, slots: [{ weekday, starts, duration_minutes }], next: { day, starts } \| null }] }] }`. Only studios with a class that's `active` or `full` (full: shown, can't join). `payments: false` means only free trials can be joined. `weekday` 0 = Monday, Bengaluru time. |
+| GET | `/regulars/{classId}/payment` | After the dancer picks a paid plan: `{ studio, payment: { payee_name, upi_id, qr_url, bank_account_name, bank_account_no, bank_ifsc }, ref_code }`. Build the UPI link `upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&tn={ref_code}&cu=INR`. `409 no_payment_info` when the class can't take payments. |
+| POST | `/regulars/join` | `{ class_id, plan, name, phone, email?, utr?, ref_code? }`. `plan` is one the class offers: `trial` (when `trial_price_inr` isn't null), `monthly`, `dropin`, `pack`. The amount comes from the class. Paid plans need `utr` (the payment's reference) and should send back the `ref_code` used in the note. `201 { id, ref_code, amount_inr, starts_on, status: "requested" }`. Errors: `409 class_closed`, `409 no_payment_info`, `429 rate_limited` (5 per phone number per hour). The studio is emailed. |
+
 ### Booking and payment flow
 
 1. Call `POST /bookings`. The response has `amount_inr` (workshop price), `fee_inr` (convenience fee the dancer pays) and `total_inr` (what is charged). Show all three before payment. The response's `mode` decides what happens next:

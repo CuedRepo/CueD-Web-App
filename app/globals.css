@@ -1360,3 +1360,51 @@ footer.site .dond.live, footer.site .dond.live .stunt { animation-play-state: ru
 .alertwa { grid-column: 1 / -1; justify-self: start; font-size: 13px; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 3px; opacity: .92; }
 .alertwa:hover { opacity: 1; }
 @media (max-width: 720px) { .alertbox { grid-template-columns: 1fr; padding: 22px 18px; } }
+
+/* Regulars (weekly classes): name-only studio cards, class cards, week timetable, Join sheet. */
+.regstudios { list-style: none; margin: 0 0 40px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.regstudio { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; text-decoration: none; color: var(--ink); }
+.regstudio b { font-family: var(--f-display); font-size: 18px; letter-spacing: -.01em; }
+.regstudio span { color: var(--accent); font-size: 20px; font-weight: 700; }
+.regstudio:hover, .regstudio:focus-visible { border-color: var(--accent); }
+.regclasses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 14px; }
+.regclass { display: grid; gap: 12px; align-content: start; }
+.regtop { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.regtop h3 { margin: 0; font-family: var(--f-display); font-size: 21px; letter-spacing: -.01em; }
+.regtop p { margin: 2px 0 0; }
+.regteacher { margin: 0; font-size: 14px; }
+.regteacher a { color: var(--muted); }
+.regfacts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.regfacts dt { font-size: 12px; color: var(--muted); }
+.regfacts dd { margin: 0; }
+.regfacts small { display: block; color: var(--muted); }
+.regweek { margin-top: 14px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.regday { display: grid; grid-template-columns: 64px 1fr; border-bottom: 1px solid var(--line); }
+.regday:last-child { border-bottom: 0; }
+.regday > b { padding: 14px 12px; background: var(--surface); font-size: 14px; }
+.regday abbr { text-decoration: none; }
+.regday > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; align-items: center; }
+.regslot { display: grid; gap: 1px; text-align: left; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 13px; }
+button.regslot { cursor: pointer; }
+button.regslot:hover { border-color: var(--accent); }
+.regslot b { color: var(--violet); }
+.regslot small { color: var(--muted); font-size: 12px; }
+.reglist { list-style: none; margin: 0; padding: 0; }
+.reglist li { display: grid; grid-template-columns: 2fr 1.6fr 1.4fr auto auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.reglist li:last-child { border-bottom: 0; }
+@media (max-width: 720px) { .reglist li { grid-template-columns: 1fr auto; } .reglist li > span:nth-child(2), .reglist li > span:nth-child(3) { grid-column: 1 / -1; } }
+.joinsheet { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.planpick { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.planpick legend { font-weight: 700; margin-bottom: 8px; }
+.planpick label { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; min-height: 44px; }
+.planpick label.on { border-color: var(--accent); }
+.planpick label > span { flex: 1; display: grid; }
+.planpick small { color: var(--muted); font-size: 12.5px; }
+.planpick input { accent-color: var(--accent); width: 18px; height: 18px; }
+.paynote { margin: 0; background: var(--sample-bg); color: var(--sample); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.refcode { color: var(--accent); letter-spacing: .05em; }
+.joinqr { justify-self: center; width: 200px; height: 200px; background: #fff; border-radius: 14px; padding: 8px; object-fit: contain; }
+.bankbox { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.bankbox summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.bankbox .paysum { margin-top: 10px; }
+.doneicon { margin: 0 auto; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); font-size: 28px; }
