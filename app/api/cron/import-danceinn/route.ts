@@ -15,6 +15,6 @@ export async function GET(req: NextRequest) {
   if (!secret) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 503 });
   if (req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const result = await importDanceInn();
-  if (result.ok) { revalidatePath("/"); revalidatePath("/studios/dance-in"); }
+  if (result.ok) { revalidatePath("/"); revalidatePath("/studios/dance-inn"); }
   return NextResponse.json(result, { status: result.ok ? 200 : 500 });
 }

@@ -97,7 +97,7 @@ const VINS: Source = {
 // ---------------------------------------------------------------------------------------------------------------
 const DANCE_INN: Source = {
   source: "danceinn",
-  studioSlug: "dance-in",
+  studioSlug: "dance-inn",
   name: "Dance Inn",
   async read(now) {
     const artists = parseDanceInnPage(await get(DANCEINN_LISTING_URL), now);
@@ -131,7 +131,7 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
   const { data: studio, error: studioErr } = await db.from("studios").select("id, unclaimed").eq("slug", src.studioSlug).maybeSingle();
   if (studioErr) return { ...result, error: `Couldn't read the studio (run migration 0030?): ${studioErr.message}` };
   if (!studio) return { ...result, error: `No studio with slug ${src.studioSlug}.` };
-  if (!studio.unclaimed) return { ...result, error: `${src.name} isn't marked unclaimed (it has claimed its page, or migration 0031 hasn't run), so the import is off.` };
+  if (!studio.unclaimed) return { ...result, error: `${src.name} isn't marked unclaimed (it has claimed its page, or its migration hasn't run), so the import is off.` };
 
   const { data: run } = await db.from("import_runs").insert({ source: src.source }).select("id").maybeSingle();
   try {
