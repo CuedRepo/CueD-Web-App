@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { saveHours } from "@/app/dashboard/halls/actions";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { HALF_HOURS, WEEKDAY_NAMES, WEEKDAYS, copyMondayToWeekdays, fmtClock, toMinutes, validateWeek, type HallHours } from "@/lib/venues";
 
 /**
@@ -29,7 +30,7 @@ export function HoursEditor({ hallId, initial }: { hallId: string; initial: Hall
   const setClosed = (d: number, closed: boolean) => (closed ? update(week.filter((h) => h.weekday !== d)) : addRange(d));
 
   return (
-    <form action={saveHours} className="hoursedit">
+    <KeepForm action={saveHours} className="hoursedit">
       <input type="hidden" name="hall_id" value={hallId} />
       <input type="hidden" name="hours_json" value={JSON.stringify(week)} />
       {WEEKDAYS.map((short, d) => {
@@ -62,6 +63,6 @@ export function HoursEditor({ hallId, initial }: { hallId: string; initial: Hall
         <PendingButton className="btn" disabled={!!problem}>Save hours</PendingButton>
       </div>
       <p className="ok" role="status" aria-live="polite">{copied ? "Copied Monday to Tuesday–Friday. Save to keep it." : ""}</p>
-    </form>
+    </KeepForm>
   );
 }

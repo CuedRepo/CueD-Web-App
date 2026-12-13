@@ -30,10 +30,11 @@ function refresh() {
   revalidatePath("/studios", "layout");
 }
 
-export async function saveTeacher(formData: FormData) {
+/** A problem comes back as { error } (KeepForm shows it in place, keeping what was typed). */
+export async function saveTeacher(formData: FormData): Promise<{ error: string } | undefined> {
   const { supabase, studioId, done } = await caller(formData);
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
-  if (!name) redirect(done("teacher=name"));
+  if (!name) return { error: "Add the teacher's name." };
   const row = { name, instagram: cleanInstagram(formData.get("instagram")), photo_url: safeUrl(formData.get("photo_url")) };
   const id = String(formData.get("teacher_id") ?? "");
   let error;
@@ -43,8 +44,9 @@ export async function saveTeacher(formData: FormData) {
     const { data: last } = await supabase.from("studio_teachers").select("sort").eq("studio_id", studioId).order("sort", { ascending: false }).limit(1).maybeSingle();
     ({ error } = await supabase.from("studio_teachers").insert({ ...row, studio_id: studioId, sort: ((last?.sort as number | undefined) ?? -1) + 1 }));
   }
+  if (error) return { error: "Couldn't save that. Try again." };
   refresh();
-  redirect(done(error ? "teacher=err" : "teacher=saved"));
+  redirect(done("teacher=saved"));
 }
 
 export async function removeTeacher(formData: FormData) {

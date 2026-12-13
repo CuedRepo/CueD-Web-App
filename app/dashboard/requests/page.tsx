@@ -10,18 +10,19 @@ import { fmtDay, fmtRange, istDay } from "@/lib/format";
 import { cleanWhatsapp } from "@/lib/studio-profile";
 import { gradient, initials } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Requests · Dashboard · cueD" };
 
 /** Declines a request with a reason the artist sees (the studio comes from the login). */
-async function decline(formData: FormData) {
+async function decline(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const { db } = await requireStudioAction();
   const id = String(formData.get("id") ?? "");
   const r = await declineRequest(db, id, declineReason(Object.fromEntries(formData)));
   revalidatePath("/dashboard", "layout");
-  if ("error" in r) redirect(`/dashboard/requests?err=${encodeURIComponent(r.error)}#r-${id}`);
+  if ("error" in r) return { error: r.error };
   after(() => notifyArtistOfReply(id));
   redirect("/dashboard/requests?declined=1");
 }
@@ -64,7 +65,7 @@ function RequestCard({ r }: { r: StudioRequest }) {
           <div className="row"><Link className="btn" href={`/submit?request=${r.id}`}>Accept</Link><span className="fine">Opens the New workshop form, filled in. The request is accepted when you save.</span></div>
           <details>
             <summary className="btn ghost sm" style={{ display: "inline-block" }}>Decline</summary>
-            <form action={decline} className="sheet-form" style={{ marginTop: 10 }}>
+            <KeepForm action={decline} className="sheet-form" style={{ marginTop: 10 }}>
               <input type="hidden" name="id" value={r.id} />
               <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend style={{ marginBottom: 6 }}>Reason (the artist sees this)</legend>
@@ -72,7 +73,7 @@ function RequestCard({ r }: { r: StudioRequest }) {
               </fieldset>
               <label className="field">Or in your own words<input name="reply" maxLength={300} placeholder="Optional" /></label>
               <div><PendingButton className="btn ghost" pendingText="Declining…">Decline request</PendingButton></div>
-            </form>
+            </KeepForm>
           </details>
         </>
       )}
@@ -91,7 +92,6 @@ export default async function RequestsTab({ searchParams }: { searchParams: Prom
       <p className="fine" style={{ marginBottom: 12 }}>Artists on cueD asking to run a workshop in your halls. Accept to publish it as a workshop, or decline with a reason.</p>
       {sp.declined && <p className="ok" role="status">Declined. We&apos;ve let the artist know.</p>}
       {sp.accepted && <p className="ok" role="status">Accepted. The workshop is live and we&apos;ve emailed the artist.</p>}
-      {sp.err && <p className="err" role="alert">{sp.err}</p>}
       {pending.length === 0 && <p className="fine">No requests waiting. Artists see your halls&apos; free times once you&apos;ve set them under <Link href="/dashboard/halls">Halls</Link>.</p>}
       <div className="hallist">{pending.map((r) => <RequestCard key={r.id} r={r} />)}</div>
       {answered.length > 0 && (

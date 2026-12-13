@@ -2,6 +2,8 @@ import Link from "next/link";
 import { HeroStunt } from "@/components/BrandArt";
 import { redirect } from "next/navigation";
 import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
+import { KeepForm } from "@/components/KeepForm";
+import { PendingButton } from "@/components/PendingButton";
 import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_ONLY_PASSWORD, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -36,42 +38,44 @@ async function withProvider(formData: FormData) {
 }
 
 /** Sends a one-time code (email or SMS). Email also carries a sign-in link. */
-async function sendCode(formData: FormData) {
+/** Sign-in problems come back as { error } and show in the form (KeepForm), keeping what was typed. */
+async function sendCode(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const as = personTab(formData.get("as"));
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const raw = String(formData.get("to") ?? "").trim();
   const next = safeNext(formData.get("next"));
   const supabase = await getSupabase();
-  if (!supabase) redirect(back(as, { error: "config" }));
+  if (!supabase) return { error: ERR.config };
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   const data = name ? { full_name: name } : undefined;
   if (kind === "email") {
     const email = raw.toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(back(as, { error: "email", kind }));
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: ERR.email };
     if (await isStudioEmail(email)) redirect(back("studio", { error: "studioonly" }));
     const { error } = await supabase.auth.signInWithOtp({ email, options: { data, emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` } });
-    redirect(error ? back(as, { error: "send", kind }) : back(as, { step: "code", kind, to: email, next }));
+    if (error) return { error: ERR.send };
+    redirect(back(as, { step: "code", kind, to: email, next }));
   }
   const phone = normPhone(raw);
-  if (!phone) redirect(back(as, { error: "phone", kind }));
+  if (!phone) return { error: ERR.phone };
   const { error } = await supabase.auth.signInWithOtp({ phone, options: { data } });
-  redirect(error ? back(as, { error: "sms", kind }) : back(as, { step: "code", kind, to: phone, next }));
+  if (error) return { error: ERR.sms };
+  redirect(back(as, { step: "code", kind, to: phone, next }));
 }
 
-async function verifyCode(formData: FormData) {
+async function verifyCode(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
-  const as = personTab(formData.get("as"));
   const kind = formData.get("kind") === "phone" ? "phone" : "email";
   const to = String(formData.get("to") ?? "");
   const token = String(formData.get("code") ?? "").replace(/\D/g, "");
   const next = safeNext(formData.get("next"));
   const supabase = await getSupabase();
-  if (!supabase) redirect(back(as, { error: "config" }));
+  if (!supabase) return { error: ERR.config };
   const { error } = kind === "email"
     ? await supabase.auth.verifyOtp({ email: to, token, type: "email" })
     : await supabase.auth.verifyOtp({ phone: to, token, type: "sms" });
-  if (error) redirect(back(as, { step: "code", kind, to, next, error: "code" }));
+  if (error) return { error: ERR.code };
   const { data: { user } } = await supabase.auth.getUser();
   if (user && (await isStudioUser(user.id))) {
     await supabase.auth.signOut();
@@ -80,17 +84,17 @@ async function verifyCode(formData: FormData) {
   redirect(next);
 }
 
-async function studioSignIn(formData: FormData) {
+async function studioSignIn(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const username = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
   const supabase = await getSupabase();
-  if (!supabase) redirect(back("studio", { error: "config" }));
+  if (!supabase) return { error: ERR.config };
   const login = await studioLoginEmail(username);
   // Same message for an unknown studio and a wrong password, so names can't be probed.
-  if (!login || !password) redirect(back("studio", { error: "studio" }));
+  if (!login || !password) return { error: ERR.studio };
   const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: studioAuthPassword(password) });
-  if (error) redirect(back("studio", { error: error.status === 429 ? "locked" : "studio" }));
+  if (error) return { error: error.status === 429 ? ERR.locked : ERR.studio };
   // Signed in with an easy-to-guess password (e.g. the studio name it was set up with): ask for a new one.
   // Staff who scanned a ticket before signing in go back to that ticket to check the dancer in.
   const ticket = String(formData.get("next") ?? "");
@@ -108,20 +112,20 @@ async function studioForgot(formData: FormData) {
 }
 
 /** Site admins sign in with email and password only (no Google, Apple or codes). */
-async function adminSignIn(formData: FormData) {
+async function adminSignIn(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const supabase = await getSupabase();
-  if (!supabase) redirect(back("admin", { error: "config" }));
-  if (!email || !password) redirect(back("admin", { error: "admin" }));
+  if (!supabase) return { error: ERR.config };
+  if (!email || !password) return { error: ERR.admin };
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.user) redirect(back("admin", { error: error?.status === 429 ? "locked" : "admin" }));
+  if (error || !data.user) return { error: error?.status === 429 ? ERR.locked : ERR.admin };
   const { data: p } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
   // A valid password on a non-admin account gets the same message, and no session.
   if (p?.role !== "admin" && !adminEmails().includes(email)) {
     await supabase.auth.signOut();
-    redirect(back("admin", { error: "admin" }));
+    return { error: ERR.admin };
   }
   redirect("/admin");
 }
@@ -171,14 +175,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const err = sp.error ? ERR[sp.error] ?? ERR["1"] : null;
 
   const otp = sp.step === "code" ? (
-    <form action={verifyCode} className="sheet-form">
+    <KeepForm action={verifyCode} className="sheet-form">
       <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="to" value={sp.to ?? ""} /><input type="hidden" name="next" value={next} />
       <p>We sent a 6-digit code to <b>{sp.to}</b>.{kind === "email" ? " You can also tap the link in that email." : ""}</p>
       <label className="field">Code<input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></label>
-      <button className="btn big" type="submit">Verify and sign in</button>
+      <PendingButton className="btn big" pendingText="Checking…">Verify and sign in</PendingButton>
       <p className="fine"><Link href={back(as, { kind })}>Use another {kind === "phone" ? "number" : "email"}</Link></p>
-    </form>
+    </KeepForm>
   ) : (
     <>
       <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="google" />
@@ -190,14 +194,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
         <Link role="tab" aria-selected={kind === "phone"} href={back(as, { kind: "phone" })}>Phone</Link>
       </div>
-      <form action={sendCode} className="sheet-form">
+      <KeepForm action={sendCode} className="sheet-form">
         <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="next" value={next} />
         {(as === "dancer" || as === "artist") && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
         {kind === "phone"
           ? <label className="field">Mobile number<input name="to" type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" required /></label>
           : <label className="field">Email<input name="to" type="email" autoComplete="email" required /></label>}
-        <button className="btn big" type="submit">Send code</button>
-      </form>
+        <PendingButton className="btn big" pendingText="Sending…">Send code</PendingButton>
+      </KeepForm>
     </>
   );
 
@@ -224,11 +228,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <>
               <p>cueD team only.</p>
               {sp.reset && <p className="ok">If that email has access, a link is on its way.</p>}
-              <form action={adminSignIn} className="sheet-form">
+              <KeepForm action={adminSignIn} className="sheet-form">
                 <label className="field">Admin email<input name="email" type="email" autoComplete="username" required /></label>
                 <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
-                <button className="btn big" type="submit">Sign in as admin</button>
-              </form>
+                <PendingButton className="btn big" pendingText="Signing in…">Sign in as admin</PendingButton>
+              </KeepForm>
               <details>
                 <summary className="fine" style={{ cursor: "pointer" }}>First time, or forgot password?</summary>
                 <form action={adminForgot} className="sheet-form" style={{ marginTop: 10 }}>
@@ -242,12 +246,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {as === "studio" && (
             <>
                             {sp.reset && <p className="ok">If that studio exists, a reset link is on its way.</p>}
-              <form action={studioSignIn} className="sheet-form">
+              <KeepForm action={studioSignIn} className="sheet-form">
                 <input type="hidden" name="next" value={sp.next ?? ""} />
                 <label className="field">Username (studio name)<input name="username" autoComplete="username" required /></label>
                 <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
-                <button className="btn big" type="submit">Sign in to studio</button>
-              </form>
+                <PendingButton className="btn big" pendingText="Signing in…">Sign in to studio</PendingButton>
+              </KeepForm>
               <details>
                 <summary className="fine" style={{ cursor: "pointer" }}>Forgot password?</summary>
                 <form action={studioForgot} className="sheet-form" style={{ marginTop: 10 }}>

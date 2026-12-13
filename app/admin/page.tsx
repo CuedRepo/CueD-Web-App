@@ -28,6 +28,7 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { importDanceInn, importDna, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
 import { focusPosters } from "@/lib/poster-focus-run";
 import { alertStats, sendDigest } from "@/lib/alerts-server";
@@ -130,7 +131,7 @@ async function signOutEverywhere() {
 
 /** Adds a studio, or saves one's details (including the private booking email and payout account). */
 /** Admin: create a coupon for any studio (all of that studio's workshops). */
-async function adminCreateCoupon(formData: FormData) {
+async function adminCreateCoupon(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   const { user, profile } = await getViewer();
@@ -138,11 +139,11 @@ async function adminCreateCoupon(formData: FormData) {
   const studioId = String(formData.get("studio_id") ?? "");
   formData.set("scope", "all");
   const parsed = parseCouponForm(formData, []);
-  if (!studioId) redirect(`/admin?coupon_err=${encodeURIComponent("Pick a studio.")}#coupons`);
-  if (!parsed.ok) redirect(`/admin?coupon_err=${encodeURIComponent(parsed.error)}#coupons`);
+  if (!studioId) return { error: "Pick a studio." };
+  if (!parsed.ok) return { error: parsed.error };
   const { error } = await supabase.from("coupons").insert({ ...parsed.row, studio_id: studioId, created_by: user?.id ?? null });
   revalidatePath("/admin");
-  if (error) redirect(`/admin?coupon_err=${encodeURIComponent(error.code === "23505" ? "That studio already has a code with that name." : "Couldn't save the code.")}#coupons`);
+  if (error) return { error: error.code === "23505" ? "That studio already has a code with that name." : "Couldn't save the code." };
   redirect("/admin?coupon=added#coupons");
 }
 
@@ -158,20 +159,21 @@ async function adminToggleCoupon(formData: FormData) {
   redirect(`/admin?coupon=${active ? "resumed" : "paused"}#coupons`);
 }
 
-async function saveStudio(formData: FormData) {
+/** Problems come back as { error } and show in the form (KeepForm), keeping what was typed. */
+async function saveStudio(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const { profile } = await getViewer();
   const db = getAdminSupabase();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  if (!db) redirect("/admin?studio=config#studios");
+  if (!db) return { error: STUDIO_MSG.config };
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   const id = s("id");
   const name = s("name").slice(0, 80);
-  if (!name) redirect("/admin?studio=name#studios");
+  if (!name) return { error: STUDIO_MSG.name };
   const loc = s("location") ? parseLocation(s("location")) : null;
-  if (s("location") && !loc) redirect("/admin?studio=location#studios");
+  if (s("location") && !loc) return { error: STUDIO_MSG.location };
   const email = s("notify_email").toLowerCase();
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect("/admin?studio=email#studios");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: STUDIO_MSG.email };
   const website = s("website");
   const fields = {
     name, area: s("area") || null, address: s("address") || null, lat: loc?.lat ?? null, lng: loc?.lng ?? null,
@@ -190,13 +192,13 @@ async function saveStudio(formData: FormData) {
   }
   // Adding a studio can also create its login in the same step.
   const loginEmail = id ? "" : s("login_email").toLowerCase();
-  if (loginEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmail)) redirect("/admin?studio=login-email#studios");
+  if (loginEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmail)) return { error: STUDIO_MSG["login-email"] };
   const { data: saved, error } = id
     ? await db.from("studios").update({ ...fields, ...profileFields }).eq("id", id).select("id").maybeSingle()
     : await db.from("studios").insert({ ...fields, slug: slugify(name) || `studio-${Date.now()}`, city_id: "bengaluru" }).select("id").maybeSingle();
   revalidatePath("/");
   revalidatePath("/studios");
-  if (error) redirect(`/admin?studio=${error.code === "23505" ? "dupe" : "failed"}#studios`);
+  if (error) return { error: error.code === "23505" ? STUDIO_MSG.dupe : STUDIO_MSG.failed };
   if (loginEmail && saved) {
     const r = await setStudioLogin(saved.id as string, loginEmail);
     // The studio is added either way; a login problem is reported so it can be retried from the studio's row.
@@ -205,12 +207,13 @@ async function saveStudio(formData: FormData) {
   redirect(`/admin?studio=${id ? "saved" : "added"}#studios`);
 }
 
-async function studioLogin(formData: FormData) {
+async function studioLogin(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   const r = await setStudioLogin(String(formData.get("id") ?? ""), String(formData.get("login_email") ?? ""));
-  redirect(r.ok ? `/admin?login=${encodeURIComponent(r.name)}#studios` : `/admin?studio=login-${r.error}#studios`);
+  if (!r.ok) return { error: STUDIO_MSG[`login-${r.error}`] ?? STUDIO_MSG["login-failed"] };
+  redirect(`/admin?login=${encodeURIComponent(r.name)}#studios`);
 }
 
 const ARTIST_MSG: Record<string, string> = {
@@ -370,7 +373,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {st.login_email ? <span className="pill live">Login</span> : <span className="pill off">No login</span>}
                 </span>
               </summary>
-              <form action={saveStudio} className="grid" style={{ marginTop: 12 }}>
+              <KeepForm action={saveStudio} className="grid" style={{ marginTop: 12 }} errorClassName="err w4">
                 <input type="hidden" name="id" value={st.id} />
                 <label className="field w2">Name<input id={`name-${st.id}`} name="name" required defaultValue={st.name} /></label>
                 <label className="field">Area<input id={`area-${st.id}`} name="area" defaultValue={st.area ?? ""} placeholder="Koramangala" /></label>
@@ -382,13 +385,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <label className="field w4">Razorpay linked account ID (payouts)<input id={`pay-${st.id}`} name="payout_account_id" defaultValue={st.payout_account_id ?? ""} placeholder="acc_XXXXXXXXXXXXXX" /></label>
                 <PolicyEditor idPrefix={`pol-${st.id}`} preset={st.refund_policy_preset} text={st.refund_policy} />
                 <StudioProfileFields s={{ ...st, google_rating: st.google_rating == null ? null : Number(st.google_rating) }} idPrefix={`pf-${st.id}`} />
-                <div className="row w4"><button className="btn" type="submit">Save studio</button><Link className="btn ghost" href={`/studios/${st.slug}`}>View page</Link></div>
-              </form>
-              <form action={studioLogin} className="row" style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <div className="row w4"><PendingButton>Save studio</PendingButton><Link className="btn ghost" href={`/studios/${st.slug}`}>View page</Link></div>
+              </KeepForm>
+              <KeepForm action={studioLogin} className="row" style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
                 <input type="hidden" name="id" value={st.id} />
                 <label className="field" style={{ flex: "1 1 240px" }}>Login email (gets password-reset links)<input id={`le-${st.id}`} name="login_email" type="email" required defaultValue={st.login_email ?? ""} /></label>
                 <button className="btn ghost" type="submit">{st.login_email ? "Reset password to studio name" : "Create login"}</button>
-              </form>
+              </KeepForm>
               <div style={{ marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
                 <h3 className="formhead" style={{ margin: "0 0 10px" }}>Teachers</h3>
                 <TeachersEditor studioId={st.id} teachers={allTeachers.filter((t) => t.studio_id === st.id)} back="/admin" />
@@ -401,15 +404,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           ))}
           <details className="panel">
             <summary><b>+ Add a studio</b></summary>
-            <form action={saveStudio} className="grid" style={{ marginTop: 12 }}>
+            <KeepForm action={saveStudio} className="grid" style={{ marginTop: 12 }} errorClassName="err w4">
               <label className="field w2">Name<input id="new-name" name="name" required /></label>
               <label className="field">Area<input id="new-area" name="area" placeholder="Koramangala" /></label>
               <label className="field">Instagram<input id="new-ig" name="instagram" placeholder="@studio" /></label>
               <label className="field w2">Address<input id="new-addr" name="address" /></label>
               <label className="field w2">Map pin<input id="new-loc" name="location" placeholder="Google Maps link or 12.93, 77.62" /></label>
               <label className="field w4">Login email (optional: creates the studio&apos;s login now; username and starting password are the studio name)<input id="new-login" name="login_email" type="email" /></label>
-              <div className="row w4"><button className="btn" type="submit">Add studio</button></div>
-            </form>
+              <div className="row w4"><PendingButton>Add studio</PendingButton></div>
+            </KeepForm>
           </details>
         </div>
 
@@ -450,11 +453,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         {m.status === "listed" && <PendingButton className="btn ghost" pendingText="Linking…">Link to this artist</PendingButton>}
                       </form>
                     ))}
-                    <form action={rejectArtist} className="row">
+                    <KeepForm action={rejectArtist} className="row">
                       <input type="hidden" name="app_id" value={a.id} />
                       <label className="field" style={{ flex: "1 1 240px" }}>Note to the artist (required to reject)<input name="note" required maxLength={500} placeholder="e.g. We couldn't find your work on Instagram" /></label>
                       <PendingButton className="btn ghost" pendingText="Rejecting…">Reject</PendingButton>
-                    </form>
+                    </KeepForm>
                   </div>
                 </details>
               ))}
@@ -470,23 +473,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <details className="panel" style={{ marginBottom: 12 }}>
               <summary><b>Likely duplicates ({dupes.length})</b> <span className="sub">same name once spaces and dots are ignored</span></summary>
               {dupes.map((g) => g.slice(1).map((d) => (
-                <form key={`${g[0].id}-${d.id}`} action={mergeArtists} className="row" style={{ marginTop: 10 }}>
+                <KeepForm key={`${g[0].id}-${d.id}`} action={mergeArtists} className="row" style={{ marginTop: 10 }}>
                   <input type="hidden" name="keep" value={g[0].code} /><input type="hidden" name="drop" value={d.code} />
                   <span>Keep <b>{g[0].name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{g[0].code}</span>{g[0].instagram ? ` @${g[0].instagram}` : ""} ({g[0].workshops} workshops) and merge in <b>{d.name}</b> <span className="mono-code" style={{ fontSize: 13 }}>{d.code}</span>{d.instagram ? ` @${d.instagram}` : ""} ({d.workshops})</span>
                   <label className="row fine"><input type="checkbox" name="confirm" value="yes" required /> Same person</label>
                   <button className="btn ghost" type="submit">Merge</button>
-                </form>
+                </KeepForm>
               )))}
             </details>
           )}
-          <details className="panel" style={{ marginBottom: 12 }} open={sp.artist?.startsWith("merge-")}>
+          <details className="panel" style={{ marginBottom: 12 }}>
             <summary><b>Merge two artists</b> <span className="sub">by cueD ID</span></summary>
-            <form action={mergeArtists} className="mergeform" style={{ marginTop: 12 }}>
+            <KeepForm action={mergeArtists} className="mergeform" style={{ marginTop: 12 }}>
               <label className="field">Keep this cueD ID<input id="merge-keep" name="keep" required minLength={6} maxLength={6} style={{ textTransform: "uppercase" }} /></label>
               <label className="field">Merge in (then delete) this cueD ID<input id="merge-drop" name="drop" required minLength={6} maxLength={6} style={{ textTransform: "uppercase" }} /></label>
               <label className="row fine"><input type="checkbox" name="confirm" value="yes" required /> I&apos;ve checked these are the same person</label>
-              <button className="btn" type="submit">Merge</button>
-            </form>
+              <PendingButton pendingText="Merging…">Merge</PendingButton>
+            </KeepForm>
             <p className="fine" style={{ marginTop: 8 }}>Workshops, contact details and any login move to the kept record (its own details win where both have one). The other cueD ID is retired. Not possible when both have a login.</p>
           </details>
           <div className="tablewrap" style={{ marginTop: 0 }}>
@@ -508,7 +511,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <td>
                       <details>
                         <summary className="btn ghost">Edit</summary>
-                        <form action={saveArtist} className="grid" style={{ marginTop: 10, minWidth: 280 }}>
+                        <KeepForm action={saveArtist} className="grid" style={{ marginTop: 10, minWidth: 280 }} errorClassName="err w4">
                           <input type="hidden" name="id" value={a.id} />
                           <label className="field w2">Name<input id={`an-${a.id}`} name="name" required maxLength={80} defaultValue={a.name} /></label>
                           <label className="field w2">Instagram<input id={`ai-${a.id}`} name="instagram" defaultValue={a.instagram ? `@${a.instagram}` : ""} placeholder="@artist" /></label>
@@ -516,8 +519,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                           <label className="field w2">Phone<input id={`aph-${a.id}`} name="phone" type="tel" defaultValue={a.phone ?? ""} /></label>
                           <label className="field w2">WhatsApp<input id={`aw-${a.id}`} name="whatsapp" type="tel" defaultValue={a.whatsapp ?? ""} /></label>
                           <label className="field w4">Email<input id={`ae-${a.id}`} name="email" type="email" defaultValue={a.email ?? ""} /></label>
-                          <div className="row w4"><button className="btn" type="submit">Save artist</button></div>
-                        </form>
+                          <div className="row w4"><PendingButton>Save artist</PendingButton></div>
+                        </KeepForm>
                         <form action={setArtistSuspended} className="row" style={{ marginTop: 8 }}>
                           <input type="hidden" name="id" value={a.id} />
                           <input type="hidden" name="op" value={a.status === "suspended" ? "restore" : "suspend"} />
@@ -580,7 +583,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <div className="sechead" style={{ marginTop: 28 }} id="coupons"><h2>Coupons</h2></div>
         {sp.coupon && <p className="ok" role="status">{sp.coupon === "added" ? "Code created." : sp.coupon === "paused" ? "Code paused." : "Code is live again."}</p>}
-        {sp.coupon_err && <p className="err" role="alert">{sp.coupon_err}</p>}
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>Code</th><th>Studio</th><th>Offer</th><th>Used</th><th>Given</th><th></th></tr></thead>
@@ -610,9 +612,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
-        <details className="panel" style={{ marginTop: 12 }} open={!!sp.coupon_err}>
+        <details className="panel" style={{ marginTop: 12 }} >
           <summary><b>+ New code for a studio</b></summary>
-          <form action={adminCreateCoupon} className="coupongrid" style={{ marginTop: 12 }}>
+          <KeepForm action={adminCreateCoupon} className="coupongrid" style={{ marginTop: 12 }}>
             <label className="field w2">Studio<select id="acp-studio" name="studio_id" required defaultValue=""><option value="" disabled>Pick a studio</option>{studioRows.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></label>
             <label className="field">Code<input id="acp-code" name="code" required minLength={3} maxLength={20} placeholder="DANCE20" style={{ textTransform: "uppercase" }} /></label>
             <label className="field">Type<select id="acp-kind" name="kind" defaultValue="percent"><option value="percent">% off</option><option value="flat">₹ off</option></select></label>
@@ -625,7 +627,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <label className="field">Total uses<input id="acp-uses" name="max_uses" type="number" min="1" /></label>
             <p className="fine w4">Works on all of that studio&apos;s workshops, and the studio funds the discount. Studios can pick specific workshops from their own dashboard.</p>
             <div className="row w4"><button className="btn" type="submit">Create code</button></div>
-          </form>
+          </KeepForm>
         </details>
 
         <div className="sechead" style={{ marginTop: 28 }} id="alerts"><h2>Workshop alerts</h2><span>Daily digest about 8 am, only when something new drops</span></div>

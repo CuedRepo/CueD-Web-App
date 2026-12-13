@@ -4,22 +4,23 @@ import { getStudioWorkshops } from "@/lib/data";
 import { requireStudioAction, requireStudioPage } from "@/lib/dashboard";
 import { fmtDay, istDay } from "@/lib/format";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { parseCouponForm } from "@/lib/coupon-input";
 import { couponStatus, offerText } from "@/lib/coupons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Coupons · Dashboard · cueD" };
 
-/** Creates a coupon for this studio (the studio comes from the login, never from the form). */
-async function createCoupon(formData: FormData) {
+/** Creates a coupon for this studio (the studio comes from the login, never from the form). Problems show in the form. */
+async function createCoupon(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const { db: supabase, userId, studioId } = await requireStudioAction();
   const { data: own } = await supabase.from("workshops").select("id").eq("studio_id", studioId);
   const parsed = parseCouponForm(formData, (own ?? []).map((w) => w.id as string));
-  if (!parsed.ok) redirect(`/dashboard/coupons?coupon_err=${encodeURIComponent(parsed.error)}`);
+  if (!parsed.ok) return { error: parsed.error };
   const { error } = await supabase.from("coupons").insert({ ...parsed.row, studio_id: studioId, created_by: userId });
   revalidatePath("/dashboard", "layout");
-  if (error) redirect(`/dashboard/coupons?coupon_err=${encodeURIComponent(error.code === "23505" ? "You already have a code with that name." : "Couldn't save the code. Try again.")}`);
+  if (error) return { error: error.code === "23505" ? "You already have a code with that name." : "Couldn't save the code. Try again." };
   redirect("/dashboard/coupons?coupon=added");
 }
 
@@ -103,7 +104,7 @@ export default async function CouponsTab({ searchParams }: { searchParams: Promi
         )}
         <details className="panel" open={coupons.length === 0 || !!sp.coupon_err} style={{ marginTop: 12 }}>
           <summary><b>+ New code</b></summary>
-          <form action={createCoupon} className="coupongrid" style={{ marginTop: 12 }}>
+          <KeepForm action={createCoupon} className="coupongrid" style={{ marginTop: 12 }}>
             <label className="field">Code<input id="cp-code" name="code" required minLength={3} maxLength={20} placeholder="DANCE20" autoCapitalize="characters" style={{ textTransform: "uppercase" }} /></label>
             <label className="field">Type<select id="cp-kind" name="kind" defaultValue="percent"><option value="percent">% off</option><option value="flat">₹ off</option></select></label>
             <label className="field">How much off<input id="cp-value" name="value" type="number" required min="1" inputMode="numeric" placeholder="20" /></label>
@@ -127,7 +128,7 @@ export default async function CouponsTab({ searchParams }: { searchParams: Promi
             </fieldset>
             <p className="fine w4">Dancers type the code when booking. One code per booking. A code counts as used only when the booking is confirmed. Leave dates empty to start now with no end.</p>
             <div className="row w4"><PendingButton>Create code</PendingButton></div>
-          </form>
+          </KeepForm>
         </details>
     </>
   );

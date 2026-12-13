@@ -10,21 +10,20 @@ export type FormResult = { error: string } | void | undefined;
  * the form (no page reload, nothing cleared), or redirects on success as before. It is called from onSubmit rather
  * than the form's action prop, because React clears a form's fields after an action prop finishes, error or not.
  */
-export function KeepForm({ action, children, className, style, errorClassName = "err" }: {
+export function KeepForm({ action, children, errorClassName = "err", ...form }: {
   action: (formData: FormData) => Promise<FormResult>;
   children: React.ReactNode;
-  className?: string;
-  style?: React.CSSProperties;
   errorClassName?: string;
-}) {
+} & Omit<React.FormHTMLAttributes<HTMLFormElement>, "action" | "onSubmit" | "children">) {
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
 
   return (
-    <form className={className} style={style} aria-busy={pending} onSubmit={(e) => {
+    <form {...form} aria-busy={pending} onSubmit={(e) => {
       e.preventDefault();
       if (pending) return;
-      const data = new FormData(e.currentTarget);
+      // The submitter is included so a button's own name/value (e.g. "Pause" vs "Delete") is sent, as before.
+      const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
       setErr("");
       start(async () => {
         try {

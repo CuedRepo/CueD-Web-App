@@ -17,24 +17,27 @@ function refresh() {
   revalidatePath("/dashboard/halls");
 }
 
-/** Adds a hall, or saves one (when the form carries an id). */
-export async function saveHall(formData: FormData) {
+/**
+ * Adds a hall, or saves one (when the form carries an id). The hall, hours and block forms get problems back as
+ * { error } and show them in place (KeepForm), keeping what was typed.
+ */
+export async function saveHall(formData: FormData): Promise<{ error: string } | undefined> {
   const { db, studioId } = await requireStudioAction();
   const id = String(formData.get("id") ?? "") || undefined;
   const raw: Record<string, unknown> = Object.fromEntries(formData);
   raw.facilities = formData.getAll("facilities");
   raw.active = id ? formData.get("active") === "on" : true;
   const parsed = parseHall(raw, { studioId });
-  if ("error" in parsed) fail(parsed.error, id);
+  if ("error" in parsed) return { error: parsed.error };
   const row = (parsed as { data: Record<string, unknown> }).data;
   let hallId = id;
   if (id) {
     const { data, error } = await db.from("studio_halls").update(row).eq("id", id).eq("studio_id", studioId).select("id");
-    if (error || !data?.length) fail(hallDbError(error?.message).message, id);
+    if (error || !data?.length) return { error: hallDbError(error?.message).message };
   } else {
     const { data: last } = await db.from("studio_halls").select("sort").eq("studio_id", studioId).order("sort", { ascending: false }).limit(1).maybeSingle();
     const { data, error } = await db.from("studio_halls").insert({ ...row, studio_id: studioId, sort: ((last?.sort as number | undefined) ?? -1) + 1 }).select("id").single();
-    if (error || !data) fail(hallDbError(error?.message).message);
+    if (error || !data) return { error: hallDbError(error?.message).message };
     hallId = data!.id as string;
   }
   refresh();
@@ -64,29 +67,29 @@ export async function removeHall(formData: FormData) {
 }
 
 /** Replaces the hall's whole week of open hours (from the hours editor's hidden JSON field). */
-export async function saveHours(formData: FormData) {
+export async function saveHours(formData: FormData): Promise<{ error: string } | undefined> {
   const { db } = await requireStudioAction();
   const hallId = String(formData.get("hall_id") ?? "");
   let raw: unknown;
   try { raw = JSON.parse(String(formData.get("hours_json") ?? "[]")); } catch { raw = null; }
   const week = validateWeek(raw);
-  if ("error" in week) fail(week.error, hallId);
+  if ("error" in week) return { error: week.error };
   const { error } = await db.rpc("set_hall_hours", { p_hall: hallId, p_hours: (week as { data: unknown }).data });
-  if (error) fail(error.message.includes("not your hall") ? "That hall isn't yours." : hallDbError(error.message).message, hallId);
+  if (error) return { error: error.message.includes("not your hall") ? "That hall isn't yours." : hallDbError(error.message).message };
   refresh();
   redirect(back("saved=hours", hallId));
 }
 
 /** Blocks a whole day, or some hours of a day, with an optional private reason. */
-export async function addBlock(formData: FormData) {
+export async function addBlock(formData: FormData): Promise<{ error: string } | undefined> {
   const { db, studioId } = await requireStudioAction();
   const hallId = String(formData.get("hall_id") ?? "");
   const parsed = parseBlock(Object.fromEntries(formData));
-  if ("error" in parsed) fail(parsed.error, hallId);
+  if ("error" in parsed) return { error: parsed.error };
   const { data: hall } = await db.from("studio_halls").select("id").eq("id", hallId).eq("studio_id", studioId).maybeSingle();
-  if (!hall) fail("That hall isn't yours.");
+  if (!hall) return { error: "That hall isn't yours." };
   const { error } = await db.from("hall_blocks").insert({ ...(parsed as { data: Record<string, unknown> }).data, hall_id: hallId });
-  if (error) fail("Couldn't block that time. Try again.", hallId);
+  if (error) return { error: "Couldn't block that time. Try again." };
   refresh();
   redirect(back("saved=blocked", hallId));
 }
