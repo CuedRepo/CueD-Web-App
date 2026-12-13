@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 // Fonts are bundled from npm (self-hosted), so builds never depend on reaching Google Fonts.
 import "@fontsource-variable/inter";
 import { getSupabase, getViewer } from "@/lib/supabase";
@@ -70,6 +71,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><span>Made for dancers, by dancers</span></div>
           </div>
         </footer>
+        {/* Vercel Web Analytics: page views, no cookies. Only reports on the Vercel deployment. */}
+        <Analytics />
       </body>
     </html>
   );
