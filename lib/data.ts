@@ -33,17 +33,23 @@ export const MEDIA_FIELDS = "poster_url, artist_instagram";
 const ARTIST_PHOTO = "artist:choreographers(photo_url)";
 /** Set on listings copied from an unclaimed studio's own site (migration 0030). */
 export const IMPORT_FIELDS = "external_source";
+/** Where cards centre the poster, on its faces (migration 0034). */
+const FOCUS_FIELDS = "poster_focus";
 const PRE_IMPORT_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
-export const WORKSHOP_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
+const PRE_FOCUS_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
+export const WORKSHOP_FIELDS = `${PRE_FOCUS_FIELDS}, ${FOCUS_FIELDS}`;
 
 /**
  * Runs a workshops query with every public column. If the database is missing newer columns (code deployed
- * before migration 0030 or 0019 was run), it runs again without them instead of failing the page.
+ * before migration 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
  */
 export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
   let r = await run(WORKSHOP_FIELDS);
-  if (r.error?.code === "42703") r = await run(PRE_IMPORT_FIELDS);
-  return r.error?.code === "42703" ? run(BASE_WORKSHOP_FIELDS) : r;
+  for (const fields of [PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
+    if (r.error?.code !== "42703") break;
+    r = await run(fields);
+  }
+  return r;
 }
 
 type Row = Omit<Workshop, "interested" | "trending"> & { artist?: { photo_url: string | null } | null };

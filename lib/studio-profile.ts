@@ -1,6 +1,7 @@
 // Studio profile fields (feature C): cleaning input from forms and the API, and building contact links.
 // Shared by the studio dashboard, the admin page, the API and the public studio pages.
 import { cleanFacilities } from "./facilities";
+import { safeFocus } from "./poster-focus";
 
 export const ABOUT_MAX = 600;
 
@@ -32,6 +33,11 @@ export function safeUrl(v: unknown): string | null {
 /** The image on a workshop card: the studio's poster, else the artist's photo from the artist directory, else none (drawn). */
 export function cardImage(w: { poster_url?: string | null; artist_photo_url?: string | null }): string | null {
   return safeUrl(w.poster_url) ?? safeUrl(w.artist_photo_url);
+}
+
+/** Where to centre the card image (a CSS object-position): on the faces in the poster, when they were found (0034). */
+export function cardFocus(w: { poster_url?: string | null; poster_focus?: string | null }): string | undefined {
+  return (safeUrl(w.poster_url) && safeFocus(w.poster_focus)) || undefined;
 }
 
 /** Phone as typed digits with an optional leading +, e.g. "+91 98765 43210" -> "+919876543210". */

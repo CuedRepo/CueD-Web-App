@@ -100,6 +100,8 @@ export type Workshop = {
   video_url: string | null;
   /** Uploaded poster in the workshop-media bucket (migration 0019). Without one, cards draw a poster from the artist and song. */
   poster_url?: string | null;
+  /** Where cards centre the poster, on the faces in it: a CSS object-position such as "48% 30%" (migration 0034). */
+  poster_focus?: string | null;
   /** The linked artist's photo from the artist directory (choreographers.photo_url): the card image when there's no poster. */
   artist_photo_url?: string | null;
   /** "file" (uploaded clip), "youtube" or "instagram", worked out from video_url (lib/video.ts). */

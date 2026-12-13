@@ -6,7 +6,7 @@ import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramProfileUrl } from "@/lib/instagram";
 import { clipHasSound, parseVideo, type AudioProbe, type ParsedVideo } from "@/lib/video";
 import { gradient, initials } from "@/lib/styles";
-import { cardImage } from "@/lib/studio-profile";
+import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
@@ -161,7 +161,7 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
       {src ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster from our own bucket */}
-          <img className="pimg" src={src} alt="" loading="lazy" decoding="async" />
+          <img className="pimg" src={src} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />
           <button type="button" className="pzoom" onClick={() => setZoom(true)} aria-label={`View ${w.choreographer_name}'s poster`} />
         </>
       ) : (

@@ -8,7 +8,7 @@ import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 import { StudioSelect } from "./StudioFinder";
-import { cardImage } from "@/lib/studio-profile";
+import { cardFocus, cardImage } from "@/lib/studio-profile";
 
 const WHEN = [
   ["all", "Any day"],
@@ -170,7 +170,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 <button key={w.id} type="button" className={poster ? "tcard hasimg" : "tcard"} style={poster ? undefined : { background: gradient(w.choreographer_name) }}
                   onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster, same as the workshop card */}
-                  {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" />}
+                  {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />}
                   <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
                   <span><b>{w.choreographer_name}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
