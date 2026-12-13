@@ -256,3 +256,36 @@ export async function notifyArtistOfReply(requestId: string) {
     });
   }
 }
+
+/**
+ * Emails the studio (its booking email) about a new join request for a regular class, with what to look for in its
+ * bank. The request is under Dashboard → Regulars → Join requests either way.
+ */
+export async function notifyStudioOfJoin(enrollmentId: string) {
+  const db = getAdminSupabase();
+  if (!db) return;
+  const { data } = await db.from("regular_enrollments")
+    .select("name, phone, plan, amount_inr, ref_code, utr, starts_on, class:regular_classes(title), studio:studios(name, notify_email)")
+    .eq("id", enrollmentId).maybeSingle();
+  const e = data as unknown as {
+    name: string; phone: string; plan: string; amount_inr: number; ref_code: string; utr: string | null; starts_on: string | null;
+    class: { title: string } | null; studio: { name: string; notify_email: string | null } | null;
+  } | null;
+  if (!e?.studio?.notify_email) return;
+  const cls = e.class?.title ?? "a regular class";
+  const plan = ({ trial: "Trial class", monthly: "Monthly", dropin: "Drop-in", pack: "Class pack" } as Record<string, string>)[e.plan] ?? e.plan;
+  const paid = e.amount_inr > 0;
+  await sendEmail({
+    to: e.studio.notify_email,
+    subject: paid ? `New join request: check ₹${e.amount_inr.toLocaleString("en-IN")} from ${e.name} (${e.ref_code})` : `New trial request: ${e.name} for ${cls}`,
+    html: wrap(`<p><b>${esc(e.name)}</b> (+91 ${esc(e.phone)}) wants to join <b>${esc(cls)}</b>: ${esc(plan)}.</p>
+<div style="border:1px solid #E3DCD1;border-radius:16px;padding:16px">
+${paid ? `<p style="margin:0">Amount: <b>₹${e.amount_inr.toLocaleString("en-IN")}</b></p>
+<p style="margin:6px 0 0">Look for the note <b style="color:#C8160F;letter-spacing:1px">${esc(e.ref_code)}</b>${e.utr ? ` or UTR <b>${esc(e.utr)}</b>` : ""} in your bank or UPI app.</p>`
+    : `<p style="margin:0">Free trial. Reference <b>${esc(e.ref_code)}</b>.</p>`}
+${e.starts_on ? `<p style="margin:6px 0 0">First class: ${esc(e.starts_on)}</p>` : ""}
+</div>
+<p style="margin:14px 0 0;font-size:13px;color:#6B645C">${paid ? "Confirm once the money is in your account, or reject with a reason." : "Confirm the trial spot, or reject with a reason."} Then send the dancer the WhatsApp message we fill in for you.</p>
+${button(`${siteUrl()}/dashboard/regulars/requests`, "Open join requests")}`),
+  });
+}

@@ -3,7 +3,7 @@
 
 import { isMediaOfKind, isOwnMedia } from "./media";
 import { addDays, istDay } from "./format";
-import { WEEKDAYS, fromMinutes, toMinutes, weekdayOf } from "./venues";
+import { WEEKDAYS, fmtClock, fromMinutes, toMinutes, weekdayOf } from "./venues";
 
 export const REGULAR_LEVELS = ["Beginner", "Intermediate", "Advanced", "Open level"] as const;
 export const AGE_GROUPS = { adults: "Adults", teens: "Teens", kids: "Kids", all: "All ages" } as const;
@@ -296,6 +296,16 @@ export const whatsappTo = (phone: string, text: string) => `https://wa.me/91${ph
 
 /** "Mon, Wed" from a class's slots. */
 export const slotDays = (slots: RegularSlot[]) => [...new Set(slots.map((s) => s.weekday))].sort().map((d) => WEEKDAYS[d]).join(", ");
+
+/** "Mon, Wed · 7 PM – 8 PM", or each time ("Mon 7 PM, Sat 10 AM") when they differ. */
+export function classWhen(c: { slots: RegularSlot[] }): string {
+  const [f] = c.slots;
+  if (!f) return "";
+  if (c.slots.every((s) => s.starts === f.starts && s.duration_minutes === f.duration_minutes)) {
+    return `${slotDays(c.slots)} · ${fmtClock(f.starts)} – ${fmtClock((toMinutes(f.starts) ?? 0) + f.duration_minutes)}`;
+  }
+  return c.slots.map((s) => `${WEEKDAYS[s.weekday]} ${fmtClock(s.starts)}`).join(", ");
+}
 
 /**
  * The next class time after `now` within the batch dates, as { day: "YYYY-MM-DD", slot }, or null when there is
