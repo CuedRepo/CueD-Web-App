@@ -28,6 +28,12 @@ export type ImportSession = {
   url: string;
   /** The studio's own image for the class (card-sized), or null. */
   poster_url: string | null;
+  /** Only when the studio's site says (Rtribe does): spots in the class and how many are taken. Kept up to date. */
+  capacity?: number | null;
+  seats_filled?: number;
+  /** Only when the studio's site gives them: the artist's Instagram handle and a choreo clip. Set when a listing is created. */
+  artist_instagram?: string | null;
+  video_url?: string | null;
 };
 /** Vins sessions: key vins:<event slug>:<song>; url is the event page; the poster is the event's image from Wix. */
 export type VinsSession = ImportSession;

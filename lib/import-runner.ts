@@ -2,9 +2,12 @@ import "server-only";
 import { getAdminSupabase } from "./admin";
 import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type ImportSession } from "./import-vins";
 import { DANCEINN_LISTING_URL, matchPrice, parseDanceInnPage, priceItems } from "./import-danceinn";
+import { RTRIBE_API_URL, parseRtribe } from "./import-rtribe";
+import { parseVideo } from "./video";
 
 // The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
-// "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com) and Dance Inn Bangalore (danceinn.studio).
+// "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio) and
+// Rtribe (rtribednw.in).
 // Each runs only while its studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
 // switch for a takedown request). They are polite: at most 3 pages at a time, with a user agent that says who we are.
 // If a studio's listing page can't be read, nothing is changed.
@@ -14,7 +17,7 @@ const CONCURRENCY = 3;
 /** Stop reading pages after this long, leaving time to save (the routes and /admin allow 60 s). */
 const DEADLINE_MS = 35_000;
 /** Posters the importers set come from the studios' own sites; anything else on a listing was put there by an admin. */
-const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio)\//;
+const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in)\//;
 
 export type ImportResult = {
   ok: boolean;
@@ -121,6 +124,24 @@ const DANCE_INN: Source = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// Rtribe: the JSON list its own site draws its workshop cards from (lib/import-rtribe.ts).
+// ---------------------------------------------------------------------------------------------------------------
+const RTRIBE: Source = {
+  source: "rtribe",
+  studioSlug: "rtribe",
+  name: "Rtribe",
+  async read() {
+    let list: unknown;
+    try { list = JSON.parse(await get(RTRIBE_API_URL, "application/json")); } catch (err) { throw new Error(`Couldn't read the workshop list: ${(err as Error).message}`); }
+    if (!Array.isArray(list)) throw new Error("The workshop list wasn't a list; nothing changed.");
+    const sessions = parseRtribe(list);
+    const notes = list.length > sessions.length ? [`${list.length - sessions.length} item(s) skipped (not published, or no date/time)`] : [];
+    // The list is every published workshop, so one missing from it is gone.
+    return { events: list.length, sessions, notes, mayHide: () => true };
+  },
+};
+
 /** Reads one studio's site and brings its imported listings in line with it. */
 async function runImport(src: Source, now: number): Promise<ImportResult> {
   const result: ImportResult = { ok: false, events: 0, created: 0, updated: 0, hidden: 0, notes: [] };
@@ -146,25 +167,32 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
     //    Listings an admin hid stay hidden.
     const { data: existing, error } = await db
       .from("workshops")
-      .select("id, external_key, status, import_hidden, starts_at, poster_url, song")
+      .select("id, external_key, status, import_hidden, starts_at, poster_url, song, seats_filled")
       .eq("external_source", src.source);
     if (error) throw new Error(error.message);
     const byKey = new Map((existing ?? []).map((w) => [w.external_key as string, w]));
     const stamp = new Date(now).toISOString();
     for (const s of sessions) {
       const facts = { starts_at: s.starts_at, duration_minutes: s.duration_minutes, price_inr: s.price_inr, registration_url: s.url, source_url: s.url, imported_at: stamp };
+      // Spots, when the studio's site gives them. Filled spots never go down here: cueD bookings add to them too.
+      const spots = s.capacity !== undefined ? { capacity: s.capacity } : {};
       const have = byKey.get(s.key);
       if (have) {
+        const filled = s.seats_filled !== undefined && s.seats_filled > ((have.seats_filled as number | null) ?? 0) ? { seats_filled: s.seats_filled } : {};
         const back = have.import_hidden ? { status: "approved", import_hidden: false } : {};
         // The poster follows the studio's site, unless an admin has put a different one on the listing.
         const current = (have.poster_url as string | null) ?? null;
         const poster = s.poster_url && (!current || IMPORTED_POSTER.test(current)) ? { poster_url: s.poster_url } : {};
         const named = have.song === "TBA" && s.song !== "TBA" ? { song: s.song, title: s.song } : {};
-        const { error: e } = await db.from("workshops").update({ ...facts, ...back, ...poster, ...named }).eq("id", have.id);
+        const { error: e } = await db.from("workshops").update({ ...facts, ...spots, ...filled, ...back, ...poster, ...named }).eq("id", have.id);
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
       } else {
+        const video = s.video_url ? parseVideo(s.video_url) : null;
         const { error: e } = await db.from("workshops").insert({
-          ...facts, studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: s.poster_url,
+          ...facts, ...spots, ...(s.seats_filled ? { seats_filled: s.seats_filled } : {}),
+          ...(s.artist_instagram ? { artist_instagram: s.artist_instagram } : {}),
+          ...(video ? { video_url: s.video_url, video_kind: video.kind } : {}),
+          studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: s.poster_url,
           status: "approved", is_sample: false, external_source: src.source, external_key: s.key,
         });
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.created++;
@@ -195,6 +223,7 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
 
 export const importVins = (now: number = Date.now()) => runImport(VINS, now);
 export const importDanceInn = (now: number = Date.now()) => runImport(DANCE_INN, now);
+export const importRtribe = (now: number = Date.now()) => runImport(RTRIBE, now);
 
 /** The latest import runs (all studios), newest first, for /admin. Empty before migration 0030. */
 export async function recentImportRuns(limit = 8) {
