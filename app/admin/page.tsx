@@ -28,13 +28,13 @@ import { listRequestsForAdmin } from "@/lib/requests-server";
 import { getArtistVenueCounts } from "@/lib/artist-dashboard-server";
 import { STATUS_LABEL, type RequestStatus } from "@/lib/requests";
 import { PendingButton } from "@/components/PendingButton";
-import { importDanceInn, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
+import { importDanceInn, importDna, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
 import { focusPosters } from "@/lib/poster-focus-run";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
-const IMPORT_NAMES: Record<string, string> = { vins: "Vins Dance Co", danceinn: "Dance Inn", rtribe: "Rtribe" };
+const IMPORT_NAMES: Record<string, string> = { vins: "Vins Dance Co", danceinn: "Dance Inn", rtribe: "Rtribe", dna: "DNA" };
 const VIA: Record<string, string> = { google: "Google", apple: "Apple", email: "Email code", phone: "Phone code" };
 
 export const dynamic = "force-dynamic";
@@ -89,6 +89,14 @@ async function runRtribeImport() {
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
   await finishImport(await importRtribe(), "/studios/rtribe", started);
+}
+
+async function runDnaImport() {
+  "use server";
+  const started = Date.now();
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  await finishImport(await importDna(), "/studios/dna", started);
 }
 
 /** Looks for faces on every upcoming poster not looked at yet (any studio, uploaded or imported). */
@@ -622,6 +630,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
             <form action={runDanceInnImport}><PendingButton className="btn" pendingText="Importing… (about 15 s)">Run Dance Inn import now</PendingButton></form>
             <form action={runRtribeImport}><PendingButton className="btn" pendingText="Importing… (a few seconds)">Run Rtribe import now</PendingButton></form>
+            <form action={runDnaImport}><PendingButton className="btn" pendingText="Importing… (a few seconds)">Run DNA import now</PendingButton></form>
             <form action={runPosterFaces}><PendingButton className="btn ghost" pendingText="Looking for faces… (up to a minute)">Centre posters on faces</PendingButton></form>
           </div>
           {importRuns.length > 0 && (
