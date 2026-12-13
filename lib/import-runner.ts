@@ -3,11 +3,12 @@ import { getAdminSupabase } from "./admin";
 import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type ImportSession } from "./import-vins";
 import { DANCEINN_LISTING_URL, matchPrice, parseDanceInnPage, priceItems } from "./import-danceinn";
 import { RTRIBE_API_URL, parseRtribe } from "./import-rtribe";
+import { DNA_DETAIL_URL, DNA_LIST_URL, isDnaList, parseDnaEvent, parseDnaList } from "./import-dna";
 import { parseVideo } from "./video";
 
 // The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
-// "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio) and
-// Rtribe (rtribednw.in).
+// "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio),
+// Rtribe (rtribednw.in) and DNA (its YoActiv event list).
 // Each runs only while its studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
 // switch for a takedown request). They are polite: at most 3 pages at a time, with a user agent that says who we are.
 // If a studio's listing page can't be read, nothing is changed.
@@ -17,7 +18,7 @@ const CONCURRENCY = 3;
 /** Stop reading pages after this long, leaving time to save (the routes and /admin allow 60 s). */
 const DEADLINE_MS = 35_000;
 /** Posters the importers set come from the studios' own sites; anything else on a listing was put there by an admin. */
-const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in)\//;
+const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in|cdn\.yoactiv\.com)\//;
 
 export type ImportResult = {
   ok: boolean;
@@ -43,6 +44,17 @@ type Source = { source: string; studioSlug: string; name: string; read: (now: nu
 
 async function get(url: string, accept = "text/html"): Promise<string> {
   const res = await fetch(url, { headers: { "user-agent": UA, accept }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  return res.text();
+}
+async function post(url: string, form: Record<string, string>): Promise<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "user-agent": UA, accept: "application/json", "content-type": "application/x-www-form-urlencoded; charset=UTF-8" },
+    body: new URLSearchParams(form).toString(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
@@ -142,6 +154,42 @@ const RTRIBE: Source = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// DNA: its YoActiv event list, then each event's classes from YoActiv's event-details service (lib/import-dna.ts).
+// ---------------------------------------------------------------------------------------------------------------
+const DNA: Source = {
+  source: "dna",
+  studioSlug: "dna",
+  name: "DNA",
+  async read() {
+    const html = await get(DNA_LIST_URL);
+    if (!isDnaList(html)) throw new Error("The YoActiv event list didn't load; nothing changed.");
+    const events = parseDnaList(html).slice(0, 20);
+    const sessions: ImportSession[] = [];
+    const notes: string[] = [];
+    const readOk = new Set<string>();
+    await pool(events, async (ev) => {
+      try {
+        const found = parseDnaEvent(JSON.parse(await post(DNA_DETAIL_URL, { evnid: ev.id })), ev);
+        readOk.add(ev.id);
+        if (!found.length) notes.push(`${ev.name}: no classes with a date and time`);
+        for (const s of found) if (s.price_inr == null) notes.push(`${ev.name} · ${s.song}: price not clear, shown as TBA`);
+        sessions.push(...found);
+      } catch (err) {
+        notes.push(`${ev.name}: couldn't read (${(err as Error).message})`);
+      }
+    }, (ev) => notes.push(`${ev.name}: not read (out of time)`));
+    const listed = new Set(events.map((e) => e.id));
+    return {
+      events: events.length,
+      sessions,
+      notes,
+      // A class can be hidden if its event is gone from the list, or its event was read and the class isn't in it.
+      mayHide: (key) => { const id = key.split(":")[1]; return !listed.has(id) || readOk.has(id); },
+    };
+  },
+};
+
 /** Reads one studio's site and brings its imported listings in line with it. */
 async function runImport(src: Source, now: number): Promise<ImportResult> {
   const result: ImportResult = { ok: false, events: 0, created: 0, updated: 0, hidden: 0, notes: [] };
@@ -224,6 +272,7 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
 export const importVins = (now: number = Date.now()) => runImport(VINS, now);
 export const importDanceInn = (now: number = Date.now()) => runImport(DANCE_INN, now);
 export const importRtribe = (now: number = Date.now()) => runImport(RTRIBE, now);
+export const importDna = (now: number = Date.now()) => runImport(DNA, now);
 
 /** The latest import runs (all studios), newest first, for /admin. Empty before migration 0030. */
 export async function recentImportRuns(limit = 8) {
