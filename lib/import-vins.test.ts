@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { artistFromTitle, eventLinks, parseEventPage, readTime } from "./import-vins";
+import { artistFromTitle, eventLinks, parseEventPage, posterFromPage, readTime } from "./import-vins";
 
-// Shaped like Vins's Wix pages as seen on 2026-12-11 (text only; no posters or descriptions are kept).
+// Shaped like Vins's Wix pages as seen on 2026-12-11 (facts and the event image; no descriptions are kept).
 const NOW = Date.parse("2026-12-11T08:00:00Z");
 const ADDRESS = `<p>Vin's Dance Company, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India</p>`;
 const ticket = (name: string, price: string, fee: string) =>
@@ -93,3 +93,25 @@ describe("parseEventPage", () => {
     expect(parseEventPage(jan, "kunal-jan", NOW).sessions[0].starts_at).toBe("2027-01-03T11:30:00.000Z");
   });
 });
+
+describe("posterFromPage", () => {
+  it("asks Wix for a card-sized copy of the event image", () => {
+    const html = `<meta property="og:image" content="https://static.wixstatic.com/media/ce0fe2_c0cab244dcf34c28a87659d3e5cebf12~mv2.jpeg/v1/fill/w_6000,h_3376,al_c,q_90/ce0fe2_c0cab244dcf34c28a87659d3e5cebf12~mv2.jpeg"/>`;
+    expect(posterFromPage(html)).toBe(
+      "https://static.wixstatic.com/media/ce0fe2_c0cab244dcf34c28a87659d3e5cebf12~mv2.jpeg/v1/fit/w_1200,h_1200,q_85,enc_auto/ce0fe2_c0cab244dcf34c28a87659d3e5cebf12~mv2.jpeg");
+  });
+  it("keeps another plain https image, and refuses anything else", () => {
+    expect(posterFromPage(`<meta property="og:image" content="https://cdn.example.com/p.jpg"/>`)).toBe("https://cdn.example.com/p.jpg");
+    expect(posterFromPage(`<meta property="og:image" content="http://cdn.example.com/p.jpg"/>`)).toBeNull();
+    expect(posterFromPage(`<meta property="og:image" content="javascript:alert(1)"/>`)).toBeNull();
+    expect(posterFromPage("<title>No image</title>")).toBeNull();
+  });
+  it("puts the poster on every session of the event, and none when the page has none", () => {
+    const withImage = sahil.replace("</head>", `<meta property="og:image" content="https://static.wixstatic.com/media/ab12cd_x~mv2.png/v1/fill/w_10,h_10/ab12cd_x~mv2.png"/></head>`);
+    const e = parseEventPage(withImage, "sahil-dec", NOW);
+    expect(e.sessions.length).toBe(3);
+    expect(new Set(e.sessions.map((s) => s.poster_url))).toEqual(new Set(["https://static.wixstatic.com/media/ab12cd_x~mv2.png/v1/fit/w_1200,h_1200,q_85,enc_auto/ab12cd_x~mv2.png"]));
+    expect(parseEventPage(sahil, "sahil-dec", NOW).sessions.every((s) => s.poster_url === null)).toBe(true);
+  });
+});
+

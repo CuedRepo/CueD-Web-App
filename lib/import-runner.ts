@@ -10,6 +10,8 @@ const STUDIO_SLUG = "vins-dance-co";
 const SOURCE = "vins";
 const UA = "cueD-listings/1.0 (+https://www.getcued.in; admin@getcued.in)";
 const MAX_EVENTS = 30;
+/** Posters the importer set come from here; anything else on a listing was put there by an admin and is kept. */
+const WIX_PREFIX = "https://static.wixstatic.com/";
 const CONCURRENCY = 3;
 /** Stop reading pages after this long, leaving time to save (the route and /admin allow 60 s). */
 const DEADLINE_MS = 35_000;
@@ -74,7 +76,7 @@ export async function importVins(now: number = Date.now()): Promise<ImportResult
     //    admin's correction (e.g. "Rudraxadib" → "Rudra x Adib") sticks. Listings an admin hid stay hidden.
     const { data: existing, error } = await db
       .from("workshops")
-      .select("id, external_key, status, import_hidden, starts_at")
+      .select("id, external_key, status, import_hidden, starts_at, poster_url")
       .eq("external_source", SOURCE);
     if (error) throw new Error(error.message);
     const byKey = new Map((existing ?? []).map((w) => [w.external_key as string, w]));
@@ -84,11 +86,14 @@ export async function importVins(now: number = Date.now()): Promise<ImportResult
       const have = byKey.get(s.key);
       if (have) {
         const back = have.import_hidden ? { status: "approved", import_hidden: false } : {};
-        const { error: e } = await db.from("workshops").update({ ...facts, ...back }).eq("id", have.id);
+        // The poster follows Vins's site, unless an admin has put a different one on the listing (not from Wix).
+        const current = (have.poster_url as string | null) ?? null;
+        const poster = s.poster_url && (!current || current.startsWith(WIX_PREFIX)) ? { poster_url: s.poster_url } : {};
+        const { error: e } = await db.from("workshops").update({ ...facts, ...back, ...poster }).eq("id", have.id);
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
       } else {
         const { error: e } = await db.from("workshops").insert({
-          ...facts, studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist,
+          ...facts, studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: s.poster_url,
           status: "approved", is_sample: false, external_source: SOURCE, external_key: s.key,
         });
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.created++;
