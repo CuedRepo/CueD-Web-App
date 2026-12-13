@@ -8,33 +8,36 @@ import { getAdminSupabase } from "@/lib/admin";
 import { testBookingsAllowed } from "@/lib/bookings";
 import { payStatus } from "@/lib/pay-status";
 import { getMyArtist } from "@/lib/artist-accounts";
+import { KeepForm } from "@/components/KeepForm";
+import { PendingButton } from "@/components/PendingButton";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My profile · cueD" };
 
-async function saveProfile(formData: FormData) {
+/** Problems come back as { error } and show in the form (KeepForm), keeping what was typed. */
+async function saveProfile(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   if (!supabase) redirect("/login");
   // getViewer also creates a missing profile row; without one the update below changes nothing.
   const { user, profile } = await getViewer();
   if (!user) redirect("/login?next=/me");
-  if (!profile) redirect("/me?err=save#profile");
+  if (!profile) return { error: SAVE_ERR.save };
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   // Same rule as the booking form: a 10-digit mobile, optionally with +91.
   const digits = s("phone").replace(/\D/g, "");
   const phone = digits === "" ? null : digits.length === 10 ? digits : digits.length === 12 && digits.startsWith("91") ? `+${digits}` : undefined;
-  if (phone === undefined) redirect("/me?err=phone#profile");
-  if (s("full_name") && !/^\p{L}[\p{L}\p{M} .'-]{0,79}$/u.test(s("full_name"))) redirect("/me?err=name#profile");
+  if (phone === undefined) return { error: SAVE_ERR.phone };
+  if (s("full_name") && !/^\p{L}[\p{L}\p{M} .'-]{0,79}$/u.test(s("full_name"))) return { error: SAVE_ERR.name };
   const ageRaw = s("age"), age = Number(ageRaw);
-  if (ageRaw && !(Number.isInteger(age) && age >= 5 && age <= 100)) redirect("/me?err=age#profile");
+  if (ageRaw && !(Number.isInteger(age) && age >= 5 && age <= 100)) return { error: SAVE_ERR.age };
   const { error } = await supabase.rpc("update_my_profile", {
     p_full_name: s("full_name").slice(0, 80) || null,
     p_phone: phone,
     p_age: ageRaw ? age : null,
     p_favourite_styles: [],
   });
-  if (error) redirect("/me?err=save#profile");
+  if (error) return { error: SAVE_ERR.save };
   revalidatePath("/me");
   redirect("/me?saved=1#profile");
 }
@@ -59,17 +62,17 @@ async function signOutEverywhere() {
 }
 
 /** Deletes the dancer's sign-in and profile. Bookings stay with the studios (user_id is cleared). */
-async function deleteAccount(formData: FormData) {
+async function deleteAccount(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
-  if (String(formData.get("confirm") ?? "").trim() !== "DELETE") redirect("/me?del=confirm#security");
+  if (String(formData.get("confirm") ?? "").trim() !== "DELETE") return { error: DEL_ERR.confirm };
   const supabase = await getSupabase();
   const { user, profile } = await getViewer();
   const admin = getAdminSupabase();
-  if (!supabase || !user || !admin) redirect("/me?del=failed#security");
-  if (profile?.role !== "user") redirect("/me?del=role#security");
+  if (!supabase || !user || !admin) return { error: DEL_ERR.failed };
+  if (profile?.role !== "user") return { error: DEL_ERR.role };
   await admin.from("bookings").update({ user_id: null }).eq("user_id", user.id);
   const { error } = await admin.auth.admin.deleteUser(user.id);
-  if (error) redirect("/me?del=failed#security");
+  if (error) return { error: DEL_ERR.failed };
   await supabase.auth.signOut();
   redirect("/?deleted=1");
 }
@@ -152,13 +155,13 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="profile"><h2>Profile</h2>{sp.saved && !sp.err && <span className="ok">Saved</span>}{sp.err && <span className="err" role="alert">{SAVE_ERR[sp.err] ?? SAVE_ERR.save}</span>}</div>
-        <form action={saveProfile} className="panel grid">
+        <div className="sechead" style={{ marginTop: 28 }} id="profile"><h2>Profile</h2>{sp.saved && <span className="ok">Saved</span>}</div>
+        <KeepForm action={saveProfile} className="panel grid" errorClassName="err w4">
           <label className="field w2">Name<input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} autoComplete="name" /></label>
           <label className="field">Phone<input id="phone" name="phone" type="tel" inputMode="tel" placeholder="10-digit mobile" defaultValue={profile?.phone ?? ""} autoComplete="tel" /></label>
           <label className="field">Age<input id="age" name="age" type="number" min="5" max="100" defaultValue={profile?.age ?? ""} /></label>
-          <div className="row w4"><button className="btn" type="submit">Save profile</button></div>
-        </form>
+          <div className="row w4"><PendingButton>Save profile</PendingButton></div>
+        </KeepForm>
 
         <div className="sechead" style={{ marginTop: 28 }} id="security"><h2>Sign-in and security</h2>{sp.link === "failed" && <span className="err">Couldn&apos;t connect that account</span>}</div>
         <div className="mapwrap" style={{ marginTop: 0 }}>
@@ -177,12 +180,11 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           <div className="panel sheet-form">
             <h2 className="formhead">Account</h2>
             <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
-            <form action={deleteAccount} className="sheet-form">
+            <KeepForm action={deleteAccount} className="sheet-form">
               <p className="fine">Past bookings stay with the studios.</p>
-              {sp.del && <p className="err" role="alert">{DEL_ERR[sp.del] ?? DEL_ERR.failed}</p>}
               <label className="field">Type DELETE to confirm<input name="confirm" autoComplete="off" /></label>
-              <div><button className="btn ghost" type="submit">Delete my account</button></div>
-            </form>
+              <div><PendingButton className="btn ghost" pendingText="Deleting…">Delete my account</PendingButton></div>
+            </KeepForm>
           </div>
         </div>
       </main>

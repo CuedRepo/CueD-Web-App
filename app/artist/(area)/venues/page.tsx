@@ -11,6 +11,7 @@ import { fmtClock, todayIst, windowRange } from "@/lib/venues";
 import { DURATIONS } from "@/lib/requests";
 import { gradient } from "@/lib/styles";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Venues · Artist · cueD" };
@@ -19,7 +20,7 @@ const MAX_WEEK = 3; // this week and up to 3 more (4 weeks ahead)
 const MIN = 60_000;
 const istMinutes = (iso: string) => Math.round(((Date.parse(iso) + 330 * MIN) % 86_400_000) / MIN);
 
-type Params = { q?: string; week?: string; hall?: string; start?: string; end?: string; sent?: string; err?: string; song?: string };
+type Params = { q?: string; week?: string; hall?: string; start?: string; end?: string; sent?: string; song?: string };
 const qs = (p: Params) => {
   const u = new URLSearchParams(Object.entries(p).filter(([, v]) => v != null && v !== "") as [string, string][]);
   const s = u.toString();
@@ -27,15 +28,13 @@ const qs = (p: Params) => {
 };
 
 /** Sends a workshop request for a free window (send_artist_request in the database checks it all again). */
-async function sendRequestAction(formData: FormData) {
+async function sendRequestAction(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const { db } = await requireArtistAction();
   const keep: Params = { q: String(formData.get("q") ?? ""), week: String(formData.get("week") ?? "") };
-  const song = String(formData.get("song") ?? "");
   const r = await sendRequest(db, Object.fromEntries(formData));
-  if ("error" in r) {
-    redirect(`/artist/venues${qs({ ...keep, hall: String(formData.get("hall_id") ?? ""), start: String(formData.get("win_start") ?? ""), end: String(formData.get("win_end") ?? ""), err: r.error, song })}#req-${formData.get("hall_id")}`);
-  }
+  // Shown in the sheet without reloading (KeepForm), so the song, price and note stay as typed.
+  if ("error" in r) return { error: r.error };
   after(() => notifyStudioOfRequest(r.id));
   revalidatePath("/artist", "layout");
   redirect(`/artist/venues${qs({ ...keep, sent: String(formData.get("studio_name") ?? "the studio").slice(0, 80) })}`);
@@ -51,10 +50,9 @@ function RequestForm({ hall, studioName, start, end, sp }: { hall: VenueHall; st
   const lens = DURATIONS.filter((d) => d <= maxLen);
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return (
-    <form action={sendRequestAction} className="panel reqsheet grid" id={`req-${hall.id}`}>
+    <KeepForm action={sendRequestAction} className="panel reqsheet grid" id={`req-${hall.id}`} errorClassName="err w4">
       <h3 className="formhead w4">Request a workshop · {fmtDay(day)}, {windowRange({ start, end })} free</h3>
       <p className="fine w4">Ask {studioName} to run a workshop with you in {hall.name}. Nothing is booked until they accept.</p>
-      {sp.err && sp.hall === hall.id && <p className="err w4" role="alert">{sp.err}</p>}
       <input type="hidden" name="hall_id" value={hall.id} />
       <input type="hidden" name="date" value={day} />
       <input type="hidden" name="studio_name" value={studioName} />
@@ -68,7 +66,7 @@ function RequestForm({ hall, studioName, start, end, sp }: { hall: VenueHall; st
       <label className="field w4">Note to the studio<textarea name="note" maxLength={500} rows={3} placeholder="Anything they should know" /></label>
       <p className="fine w4">Your start and length must fit inside the free time.</p>
       <div className="row w4"><PendingButton pendingText="Sending…">Send request</PendingButton><Link className="btn ghost" href={`/artist/venues${qs({ q: sp.q, week: sp.week, song: sp.song })}#hall-${hall.id}`}>Cancel</Link></div>
-    </form>
+    </KeepForm>
   );
 }
 

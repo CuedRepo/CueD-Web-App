@@ -6,6 +6,7 @@ import { HALL_MAX, hoursSummary, isWholeDays, todayIst, windowRange, type DayWin
 import { gradient } from "@/lib/styles";
 import { MediaUpload } from "@/components/MediaUpload";
 import { PendingButton } from "@/components/PendingButton";
+import { KeepForm } from "@/components/KeepForm";
 import { HoursEditor } from "@/components/HoursEditor";
 import type { HallBlock, StudioHall } from "@/lib/types";
 import { addBlock, removeBlock, removeHall, saveHall, setHallActive } from "./actions";
@@ -112,7 +113,7 @@ export default async function HallsTab({ searchParams }: { searchParams: Promise
                   ))}
                 </ul>
               )}
-              <form action={addBlock} className="grid blockform">
+              <KeepForm action={addBlock} className="grid blockform" errorClassName="err w4">
                 <input type="hidden" name="hall_id" value={h.id} />
                 <label className="field">Date<input id={`bd-${h.id}`} name="date" type="date" required min={todayIst()} /></label>
                 <label className="field">From (optional)<input id={`bf-${h.id}`} name="from" type="time" step={1800} /></label>
@@ -120,13 +121,13 @@ export default async function HallsTab({ searchParams }: { searchParams: Promise
                 <label className="field">Reason (private)<input id={`br-${h.id}`} name="reason" maxLength={120} placeholder="Private event" /></label>
                 <p className="fine w4">Leave the times empty to block the whole day.</p>
                 <div className="row w4"><PendingButton className="btn ghost">Block this time</PendingButton></div>
-              </form>
+              </KeepForm>
 
               <h3 className="formhead">Hall details</h3>
-              <form action={saveHall} className="grid">
+              <KeepForm action={saveHall} className="grid" errorClassName="err w4">
                 <HallFields h={h} prefix={`h-${h.id}`} />
                 <div className="row w4"><PendingButton>Save hall</PendingButton></div>
-              </form>
+              </KeepForm>
               <div className="row" style={{ marginTop: 12 }}>
                 <form action={setHallActive}><input type="hidden" name="id" value={h.id} /><input type="hidden" name="active" value={h.active ? "false" : "true"} />
                   <PendingButton className="btn ghost">{h.active ? "Hide from artists" : "Show to artists"}</PendingButton></form>
@@ -140,10 +141,10 @@ export default async function HallsTab({ searchParams }: { searchParams: Promise
         {halls.length < HALL_MAX ? (
           <details className="panel" open={halls.length === 0}>
             <summary><b>+ Add a hall</b></summary>
-            <form action={saveHall} className="grid" style={{ marginTop: 12 }}>
+            <KeepForm action={saveHall} className="grid" style={{ marginTop: 12 }} errorClassName="err w4">
               <HallFields prefix="new-hall" />
               <div className="row w4"><PendingButton>Add hall</PendingButton></div>
-            </form>
+            </KeepForm>
           </details>
         ) : <p className="fine">You have the most halls a studio can list ({HALL_MAX}).</p>}
       </div>

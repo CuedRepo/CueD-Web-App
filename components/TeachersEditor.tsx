@@ -1,5 +1,7 @@
 import { moveTeacher, removeTeacher, saveTeacher } from "@/app/teacher-actions";
 import type { Teacher } from "@/lib/types";
+import { KeepForm } from "@/components/KeepForm";
+import { PendingButton } from "@/components/PendingButton";
 
 /** Add, edit, remove and reorder the teachers shown on a studio's page. `back` is where to return after saving. */
 export function TeachersEditor({ studioId, teachers, back }: { studioId: string; teachers: Teacher[]; back: "/studio" | "/admin" }) {
@@ -14,13 +16,13 @@ export function TeachersEditor({ studioId, teachers, back }: { studioId: string;
     <div className="teachedit">
       {teachers.map((t, i) => (
         <div key={t.id} className="teachrow">
-          <form action={saveTeacher} className="teachfields">
+          <KeepForm action={saveTeacher} className="teachfields">
             {hidden(t)}
             <label className="field">Name<input id={`tn-${t.id}`} name="name" required maxLength={80} defaultValue={t.name} /></label>
             <label className="field">Instagram<input id={`ti-${t.id}`} name="instagram" defaultValue={t.instagram ?? ""} placeholder="@handle" /></label>
             <label className="field">Photo link<input id={`tp-${t.id}`} name="photo_url" type="url" defaultValue={t.photo_url ?? ""} placeholder="https://…" /></label>
-            <button className="btn ghost" type="submit">Save</button>
-          </form>
+            <PendingButton className="btn ghost">Save</PendingButton>
+          </KeepForm>
           <div className="row">
             <form action={moveTeacher}>{hidden(t)}<input type="hidden" name="dir" value="up" /><button className="btn ghost" type="submit" disabled={i === 0} aria-label={`Move ${t.name} up`}>↑</button></form>
             <form action={moveTeacher}>{hidden(t)}<input type="hidden" name="dir" value="down" /><button className="btn ghost" type="submit" disabled={i === teachers.length - 1} aria-label={`Move ${t.name} down`}>↓</button></form>
@@ -28,13 +30,13 @@ export function TeachersEditor({ studioId, teachers, back }: { studioId: string;
           </div>
         </div>
       ))}
-      <form action={saveTeacher} className="teachrow teachfields add">
+      <KeepForm action={saveTeacher} className="teachrow teachfields add">
         {hidden()}
         <label className="field">Name<input id={`tn-new-${studioId}`} name="name" required maxLength={80} placeholder="Teacher's name" /></label>
         <label className="field">Instagram<input id={`ti-new-${studioId}`} name="instagram" placeholder="@handle" /></label>
         <label className="field">Photo link<input id={`tp-new-${studioId}`} name="photo_url" type="url" placeholder="https://…" /></label>
-        <button className="btn" type="submit">+ Add teacher</button>
-      </form>
+        <PendingButton>+ Add teacher</PendingButton>
+      </KeepForm>
     </div>
   );
 }

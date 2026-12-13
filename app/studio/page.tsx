@@ -21,7 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My studio · cueD" };
 
-async function updateProfile(formData: FormData) {
+async function updateProfile(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   const { profile } = await getViewer();
@@ -44,10 +44,11 @@ async function updateProfile(formData: FormData) {
   revalidatePath("/studio");
   revalidatePath("/studios", "layout");
   revalidatePath("/");
-  redirect(a.error || b.error ? "/studio?saveerr=1" : "/studio?saved=1");
+  if (a.error || b.error) return { error: "Couldn't save every detail. Check the fields and try again." };
+  redirect("/studio?saved=1");
 }
 
-async function savePolicy(formData: FormData) {
+async function savePolicy(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   const { profile } = await getViewer();
@@ -57,7 +58,8 @@ async function savePolicy(formData: FormData) {
   revalidatePath("/studio");
   revalidatePath("/studios", "layout");
   revalidatePath("/");
-  redirect(error ? "/studio?policy=err#policy" : "/studio?policy=1#policy");
+  if (error) return { error: "Couldn't save the policy. Try again." };
+  redirect("/studio?policy=1#policy");
 }
 
 /** UPI / QR / bank details for regular classes (migration 0038). Dancers see them only after tapping Join. */
@@ -75,21 +77,22 @@ async function savePayment(formData: FormData): Promise<{ error: string } | unde
   redirect("/studio?pay=1#payment");
 }
 
-async function changePassword(formData: FormData) {
+async function changePassword(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   const { user, profile } = await getViewer();
   if (!supabase || !user?.email || profile?.role !== "studio") redirect("/login?as=studio");
   const cur = String(formData.get("current") ?? ""), a = String(formData.get("password") ?? ""), b = String(formData.get("confirm") ?? "");
-  if (a !== b) redirect("/studio?pw=match#account");
+  if (a !== b) return { error: PW_ERR.match };
   const { data: st } = await supabase.from("studios").select("name").eq("id", profile.studio_id ?? "").maybeSingle();
   const problem = passwordProblem(a, { studioName: st?.name, current: cur });
-  if (problem) redirect(`/studio?pw=${problem}#account`);
+  if (problem) return { error: PW_ERR[problem] ?? PW_ERR.failed };
   // Check the current password on a throwaway client so the studio's own session isn't replaced.
   const check = await anonClient().auth.signInWithPassword({ email: user.email, password: studioAuthPassword(cur) });
-  if (check.error) redirect("/studio?pw=current#account");
+  if (check.error) return { error: PW_ERR.current };
   const { error } = await supabase.auth.updateUser({ password: studioAuthPassword(a) });
-  redirect(error ? "/studio?pw=failed#account" : "/studio?password=1#account");
+  if (error) return { error: PW_ERR.failed };
+  redirect("/studio?password=1#account");
 }
 
 async function signOutEverywhere() {
@@ -136,21 +139,20 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
           </div>
         </div>
         {sp.saved && <p className="ok">Studio details saved</p>}
-        {sp.saveerr && <p className="err" role="alert">Couldn&apos;t save every detail. Check the fields and try again.</p>}
         {sp.policy === "1" && <p className="ok">Refund policy saved</p>}
         {sp.teacher && <p className={sp.teacher === "err" || sp.teacher === "name" ? "err" : "ok"} role="status">{TEACHER_MSG[sp.teacher] ?? TEACHER_MSG.err}</p>}
         {sp.password && <p className="ok">Password updated</p>}
         {sp.weak && <p className="err" role="alert">Your password is easy to guess. Please change it below. <a href="#account">Change password ↓</a></p>}
         <div className="sechead" style={{ marginTop: 28 }}><h2>Studio details</h2></div>
-        <form action={updateProfile} className="panel grid">
+        <KeepForm action={updateProfile} className="panel grid" errorClassName="err w4">
           <label className="field">Area<input id="area" name="area" defaultValue={studio?.area ?? ""} placeholder="Koramangala" /></label>
           <label className="field w2">Address<input id="address" name="address" defaultValue={studio?.address ?? ""} placeholder="Street, area, Bengaluru" /></label>
           <label className="field">Instagram<input id="instagram" name="instagram" defaultValue={studio?.instagram ?? ""} placeholder="@yourstudio" /></label>
           <label className="field w2">Map pin<input id="location" name="location" defaultValue={studio?.lat != null ? `${studio.lat}, ${studio.lng}` : ""} placeholder="Paste a Google Maps link or 12.93, 77.62" /></label>
           <label className="field w2">Email for new bookings<input id="notify_email" name="notify_email" type="email" defaultValue={extra.notify_email ?? ""} /></label>
           <StudioProfileFields s={studio ?? {}} idPrefix="sp" />
-          <div className="row w4"><button className="btn" type="submit">Save details</button>{studio && <Link className="btn ghost" href={`/studios/${studio.slug}`}>See my page</Link>}</div>
-        </form>
+          <div className="row w4"><PendingButton>Save details</PendingButton>{studio && <Link className="btn ghost" href={`/studios/${studio.slug}`}>See my page</Link>}</div>
+        </KeepForm>
 
         <div className="sechead" style={{ marginTop: 28 }} id="photos"><h2>Photos</h2><span>Up to 12</span></div>
         <GalleryEditor studioId={profile.studio_id} photos={photos} />
@@ -175,24 +177,23 @@ export default async function MyStudio({ searchParams }: { searchParams: Promise
         </KeepForm>
 
         <div className="sechead" style={{ marginTop: 28 }} id="policy"><h2>Refund policy</h2>
-          {sp.policy === "err" && <span className="err" role="alert">Couldn&apos;t save the policy. Try again.</span>}</div>
-        <form action={savePolicy} className="panel grid" style={{ marginTop: 0 }}>
+</div>
+        <KeepForm action={savePolicy} className="panel grid" style={{ marginTop: 0 }} errorClassName="err w4">
           <PolicyEditor idPrefix="policy" preset={studio?.refund_policy_preset} text={studio?.refund_policy} />
           <p className="fine w4">Changes apply to new bookings only.</p>
-          <div className="row w4"><button className="btn" type="submit">Save policy</button></div>
-        </form>
+          <div className="row w4"><PendingButton>Save policy</PendingButton></div>
+        </KeepForm>
 
         <div className="sechead" style={{ marginTop: 28 }} id="account"><h2>Account &amp; security</h2></div>
         <div className="mapwrap" style={{ marginTop: 0 }}>
-          <form action={changePassword} className="panel sheet-form">
+          <KeepForm action={changePassword} className="panel sheet-form">
             <h2 className="formhead">Change password</h2>
-            {sp.pw && <p className="err" role="alert">{PW_ERR[sp.pw] ?? PW_ERR.failed}</p>}
             <label className="field">Current password<input name="current" type="password" autoComplete="current-password" required /></label>
             <label className="field">New password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
             <p className="fine">{PASSWORD_HINT}</p>
             <label className="field">Confirm new password<input name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>
-            <div><button className="btn" type="submit">Update password</button></div>
-          </form>
+            <div><PendingButton pendingText="Updating…">Update password</PendingButton></div>
+          </KeepForm>
           <div className="panel sheet-form">
             <h2 className="formhead">Login</h2>
             <p className="fine">Username: <b>{name}</b>. Password resets go to {user.email}.</p>
