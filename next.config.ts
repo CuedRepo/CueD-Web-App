@@ -11,8 +11,22 @@ const FACE_FILES = [
   "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
 ];
 
+// PostHog (instrumentation-client.ts) sends events to /ingest on our own domain, passed on to PostHog here, so ad
+// blockers don't drop them. NEXT_PUBLIC_POSTHOG_HOST picks the region (default US; EU: https://eu.i.posthog.com).
+const posthogHost = (process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/+$/, "");
+const posthogAssets = posthogHost.replace("://eu.i.", "://eu-assets.i.").replace("://us.i.", "://us-assets.i.");
+
 const nextConfig: NextConfig = {
   env: supabaseUrl ? { NEXT_PUBLIC_SUPABASE_URL: supabaseUrl } : {},
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: `${posthogAssets}/static/:path*` },
+      { source: "/ingest/array/:path*", destination: `${posthogAssets}/array/:path*` },
+      { source: "/ingest/:path*", destination: `${posthogHost}/:path*` },
+    ];
+  },
+  // PostHog's API paths end in "/"; don't redirect them.
+  skipTrailingSlashRedirect: true,
   serverExternalPackages: ["@vladmandic/face-api", "@tensorflow/tfjs", "@tensorflow/tfjs-backend-wasm", "sharp"],
   outputFileTracingIncludes: {
     "/admin": FACE_FILES,

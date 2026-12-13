@@ -9,6 +9,7 @@ import { gradient, initials } from "@/lib/styles";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
+import { track } from "@/lib/track";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
 
 const KEY = "wknd-interested";
@@ -187,6 +188,11 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
   );
 }
 
+/** The site a link goes to ("www.yoactiv.com"), for analytics. */
+function hostOf(url: string | null): string | null {
+  try { return url ? new URL(url).hostname : null; } catch { return null; }
+}
+
 export function WorkshopCard({ w, children }: { w: Workshop; children?: React.ReactNode }) {
   // Sample listings without a video play the bundled placeholder clip; live listings without one have no Watch button.
   const video = parseVideo(w.video_url) ?? (w.is_sample ? SAMPLE_VIDEO : null);
@@ -202,6 +208,19 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   // Built-in sample data (no database) has ids like "sample-3"; those hearts only count on this device.
   const localOnly = !/^[0-9a-f-]{36}$/i.test(w.id);
   const [filled, setFilled] = useState(w.seats_filled);
+  const cardRef = useRef<HTMLElement>(null);
+  // Analytics: the card counts as seen once at least half of it is on screen (once per page). Not for previews
+  // (cards with `children`, in dashboards).
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || children || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { track("workshop_card_viewed", w); io.disconnect(); }
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card; w changing doesn't make it a new view
+  }, [w.id]);
   useEffect(() => {
     const mine = readLiked().includes(w.id);
     setLiked(mine);
@@ -231,7 +250,10 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
 
   function toggleVideo() {
     // Tell the other cards before changing state (never inside a state updater: that updates them mid-render).
-    if (!showVideo) window.dispatchEvent(new CustomEvent("cued:play", { detail: w.id }));
+    if (!showVideo) {
+      window.dispatchEvent(new CustomEvent("cued:play", { detail: w.id }));
+      track("reel_played", w, { video_kind: video?.kind ?? null });
+    }
     setShowVideo(!showVideo);
   }
 
@@ -270,7 +292,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   }
 
   return (
-    <article className="card" data-video={video?.kind ?? "none"}>
+    <article ref={cardRef} className="card" data-video={video?.kind ?? "none"}>
       {showVideo && video ? (
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
@@ -296,11 +318,12 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
                 <span className="book" aria-disabled="true">Full</span>
               ) : w.external_source && w.registration_url ? (
                 // Copied from a studio that hasn't joined cueD: it takes its own bookings, on its own site.
-                <a className="book ext" href={w.registration_url} target="_blank" rel="noopener noreferrer nofollow" title="Booking happens on the studio's own website">Book on studio site ↗</a>
+                <a className="book ext" href={w.registration_url} target="_blank" rel="noopener noreferrer nofollow" title="Booking happens on the studio's own website"
+                  onClick={() => track("studio_site_clicked", w, { destination_host: hostOf(w.registration_url) })}>Book on studio site ↗</a>
               ) : w.booking_open === false ? (
                 <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (
-                <button type="button" className="book" onClick={() => setBooking(true)}>{state === "on_now" ? "Join now" : "Book"}</button>
+                <button type="button" className="book" onClick={() => { setBooking(true); track("booking_started", w); }}>{state === "on_now" ? "Join now" : "Book"}</button>
               )}
             </>
           )}

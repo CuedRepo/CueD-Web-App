@@ -1,4 +1,5 @@
 import "server-only";
+import { trackBookingConfirmed } from "./track-server";
 import { getAdminSupabase } from "./admin";
 import { createOrder, razorpayConfigured, razorpayKeyId, verifyPaymentSignature } from "./razorpay";
 import { cashfreeConfigured, cashfreeMode, cashfreeOrderPaid, createCashfreeOrder } from "./cashfree";
@@ -195,6 +196,6 @@ export async function confirmBooking(
   const { data: settled, error } = await db.rpc("settle_booking", { p_booking: b.id, p_status: status, p_payment: paymentId });
   if (error) return bad(500, "confirm_failed", "Couldn't confirm the booking.");
   // Only the call that actually settled the booking sends emails, so a retry or a webhook never sends twice.
-  if (settled) await Promise.all([notifyStudioOfBooking(b.id), notifyDancerOfBooking(b.id)]);
+  if (settled) await Promise.all([notifyStudioOfBooking(b.id), notifyDancerOfBooking(b.id), trackBookingConfirmed(b.id, "confirm")]);
   return { ok: true, status, ticketCode: b.ticket_code ?? null };
 }
