@@ -1,6 +1,7 @@
 // Reads workshop facts from Vins Dance Co's public website (a Wix site) for the daily import (lib/import-runner.ts).
-// Pure: it only parses HTML it is given, so it's safe to unit test. Only facts are taken (artist, song, date, time,
-// price, the page's own URL): never posters, photos, videos or descriptions.
+// Pure: it only parses HTML it is given, so it's safe to unit test. Taken: the facts (artist, song, date, time, price,
+// the page's own URL) and the event's own image (its og:image, served from Wix, shown on the card). Never videos or
+// descriptions.
 //
 // What Vins's pages look like (checked 2026-12-11):
 //   /workshops lists events as links to /events/<slug>.
@@ -24,9 +25,26 @@ export type VinsSession = {
   price_inr: number | null;
   /** The event page on Vins's site, where dancers book. */
   url: string;
+  /** The event's own image on Vins's site (a card-sized copy from Wix), or null. */
+  poster_url: string | null;
 };
 
 export type VinsEvent = { slug: string; url: string; sessions: VinsSession[]; skipped?: string };
+
+const WIX_MEDIA = /^https:\/\/static\.wixstatic\.com\/media\/([A-Za-z0-9_~.-]{5,120}\.(?:jpe?g|png|webp|gif))(?:[/?#]|$)/i;
+
+/**
+ * The event's image from its og:image. Wix gives the full-size original (often 4000-6000 px wide), so a Wix image is
+ * asked for at card size instead: up to 1200 px, the format the browser prefers (AVIF/WebP). Any other image is kept as
+ * is if it's a plain https link. Null when there is none.
+ */
+export function posterFromPage(html: string): string | null {
+  const raw = metaContent(html, "og:image");
+  if (!raw) return null;
+  const wix = raw.match(WIX_MEDIA);
+  if (wix) return `https://static.wixstatic.com/media/${wix[1]}/v1/fit/w_1200,h_1200,q_85,enc_auto/${wix[1]}`;
+  return /^https:\/\/[^\s"'()<>\\]{3,490}$/i.test(raw) ? raw : null;
+}
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH_WORD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/;
@@ -191,6 +209,7 @@ export function parseEventPage(html: string, slug: string, now: number = Date.no
   const rows = ticketRows(lines);
   if (!rows.length) return { slug, url, sessions: [], skipped: "no tickets on sale" };
   const artist = artistFromTitle(decode(title));
+  const poster = posterFromPage(html);
   const desc = metaContent(html, "og:description") ?? metaContent(html, "description") ?? "";
   const hint = monthHint([...lines.filter((l) => /\b(19|20)\d\d\b/.test(l)), desc, decode(title), slug.replace(/-/g, " ")]);
 
@@ -229,6 +248,7 @@ export function parseEventPage(html: string, slug: string, now: number = Date.no
       duration_minutes: Math.max(45, Math.min(DEFAULT_MINUTES, gap)),
       price_inr: x.row.price,
       url,
+      poster_url: poster,
     };
   });
   return { slug, url, sessions };
