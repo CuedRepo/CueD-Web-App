@@ -248,6 +248,21 @@ A studio can list up to 10 halls it rents out, each with weekly open hours and b
 
 **Free windows** are a hall's open hours minus its blocks, its workshops, and the studio's workshops with no hall (those count as busy for every hall of the studio, since we don't know which one they use). Windows are cut to 30-minute steps, anything already started starts at the next half hour, and windows shorter than an hour are left out.
 
+### Regular classes (studio)
+
+Weekly classes a studio runs, listed under Regulars. Dancers join with a name and a phone number and pay the studio directly (UPI or bank transfer, pilot: no gateway); the studio checks its bank and confirms or rejects each request. Paused classes are hidden from dancers; full ones are shown but can't be joined. Times are Bengaluru time, `weekday` 0 = Monday. Regular class times count as busy on the studio's halls (a class with no hall blocks every hall).
+
+| Method | Path | Body / notes |
+| --- | --- | --- |
+| GET | `/studio/regulars` | `{ data: [{ id, title, style, level, age_group, teacher_id, teacher_name, hall_id, description, capacity, price_monthly_inr, price_dropin_inr, trial_price_inr, pack_classes, pack_price_inr, starts_on, ends_on, status, sort, slots: [{ weekday, starts, duration_minutes }] }], max: 40 }` |
+| POST | `/studio/regulars` | `{ title, style, price_monthly_inr, slots, level?, age_group?, teacher_id?, teacher_name?, hall_id?, description?, capacity?, price_dropin_inr?, trial_price_inr?, pack_classes?, pack_price_inr?, starts_on?, ends_on?, status? }`. `level` Beginner / Intermediate / Advanced / Open level; `age_group` adults / teens / kids / all; `trial_price_inr` null = no trial, 0 = free; a pack needs both `pack_classes` (2+) and `pack_price_inr`; `status` active / full / paused. `slots`: 1–14 of `{ weekday, starts: "19:00", duration_minutes }`, 15-minute steps, 30–240 minutes, not overlapping. `409 regular_limit` at 40 classes. |
+| PATCH | `/studio/regulars/{id}` | Any of those fields; `slots` replaces the whole week. `{ "status": "full" }` stops new joins. |
+| DELETE | `/studio/regulars/{id}` | Only while nobody has asked to join; `409 has_requests` otherwise (pause it instead). |
+| GET | `/studio/regulars/requests` | `{ waiting: [...], decided: [...] }` (decided: last 60 days). Each: `{ id, class_id, class: { title }, name, phone, email, plan, amount_inr, ref_code, utr, proof_url, starts_on, status, studio_note, decided_at, created_at }`. `plan` trial / monthly / dropin / pack. `ref_code` (CUED-XXXX) is the note the dancer was asked to put on the payment. |
+| POST | `/studio/regulars/requests/{id}` | `{ "status": "confirmed" }` once the money is in your account, or `{ "status": "rejected", "note": "Payment not received" }` (note required; the dancer sees it). Waiting requests only: `409 already_decided`. |
+| GET | `/studio/payment-info` | `{ data: { payee_name, upi_id, qr_url, bank_account_name, bank_account_no, bank_ifsc } \| null, can_take_payments }`. Private to the studio and the admin; dancers only see them after tapping Join. |
+| PUT | `/studio/payment-info` | Replaces them all (missing = cleared): `upi_id` like name@bank, `qr_url` from `/studio/uploads` with kind `photo`, `bank_account_no` 6–20 digits (send `bank_account_no_confirm` to double-check), `bank_ifsc` like HDFC0001234 (needed with an account number). Without a UPI ID, QR or account, paid plans can't be joined (free trials still can). |
+
 ### Earnings split (private)
 
 Each studio splits its takings between the artist (or influencer) and itself. The default is **70% artist / 30% studio**. Change the studio default with `PATCH /studio/me { "artist_share_percent": 65 }` (returned by `GET /studio/me`), or one workshop's split with `artist_share_percent` on `POST /studio/workshops` or `PATCH /studio/workshops/{id}`. Earnings are the workshop price after coupons (`amount_inr`), never the convenience fee. While online payment is off, pay-at-studio bookings are included and reported separately (`pay_at_studio_inr`). Spots the studio filled by hand (its `seats_filled` minus cueD bookings, on paid, non-sample workshops) are added as an estimate at the listed price: `outside_cued_estimate_inr` and `outside_cued_spots`. Only the studio and the site admin can see the split; it never appears on public endpoints.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  canTakePayments, cleanPhone, nextSession, parseJoin, parsePaymentInfo, parseRegularClass, parseSlots, planOptions,
-  regularsDbError, slotClashes, slotDays, upiLink, type RegularSlot,
+  canTakePayments, cleanPhone, decisionMessage, nextSession, parseJoin, parsePaymentInfo, parseRegularClass, parseSlots, planOptions,
+  regularsDbError, slotClashes, slotDays, upiLink, whatsappTo, type RegularSlot,
 } from "./regulars";
 
 const STUDIO = "11111111-1111-1111-1111-111111111111";
@@ -135,5 +135,19 @@ describe("schedule helpers", () => {
     expect(regularsDbError('violates foreign key constraint "regular_enrollments_class_id_fkey"')).toMatchObject({ code: "has_requests" });
     expect(regularsDbError('relation "regular_classes" does not exist')).toMatchObject({ status: 503 });
     expect(regularsDbError("boom")).toMatchObject({ status: 500 });
+  });
+});
+
+describe("messages to the dancer", () => {
+  const e = { name: "Ananya Rao", ref_code: "CUED-7F3K", plan: "monthly" as const, amount_inr: 3500, status: "confirmed", studio_note: null };
+  it("confirms a paid plan with the amount and reference", () => {
+    expect(decisionMessage(e, "Hip-hop Foundations", "DNA")).toBe("Hi Ananya, DNA here. We've received your ₹3,500 (CUED-7F3K). You're in for Hip-hop Foundations (Monthly). See you in class!");
+  });
+  it("confirms a free trial and passes on a rejection reason", () => {
+    expect(decisionMessage({ ...e, plan: "trial", amount_inr: 0 }, "Kids Hip-hop", "DNA")).toContain("Your trial for Kids Hip-hop is confirmed");
+    expect(decisionMessage({ ...e, status: "rejected", studio_note: "Payment not received" }, "X", "DNA")).toContain("We couldn't confirm it: Payment not received.");
+  });
+  it("links to WhatsApp with the country code", () => {
+    expect(whatsappTo("9845012345", "Hi there")).toBe("https://wa.me/919845012345?text=Hi%20there");
   });
 });
