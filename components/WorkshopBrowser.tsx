@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
+import { videoFirst } from "@/lib/card-order";
 import { allArtists, artistNames } from "@/lib/collab";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
@@ -105,8 +106,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     weeks.set(k, [...(weeks.get(k) ?? []), w]);
   }
   const thisWeek = weekStart(istDay(new Date()));
-  // Weeks keep their order by start time, so a class that is over stays in its own day until it is removed;
-  // it just leaves the Trending row (which sits at the top) once it has ended.
+  // In each row, workshops with a video come first, then the rest, each soonest first; classes that are over go last
+  // (lib/card-order.ts). A class that is over leaves the Trending row (which sits at the top) once it has ended.
   const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
@@ -192,13 +193,13 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         )}
         {list.length === 0 && <div className="empty">Nothing matches yet. Try another song, artist or studio.</div>}
         {lockStudio && list.length > 0 && (
-          // A studio's own page: every upcoming workshop in one sideways carousel, soonest first.
+          // A studio's own page: every upcoming workshop in one sideways carousel, videos first.
           <section className="week">
             <div className="weekhead">
               <h2>Upcoming workshops</h2>
               <span className="range">{list.length} workshop{list.length === 1 ? "" : "s"}</span>
             </div>
-            <CardRail label="Upcoming">{list.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+            <CardRail label="Upcoming">{videoFirst(list).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
           </section>
         )}
         {!lockStudio && [...weeks.entries()].map(([wk, ws]) => {
@@ -212,7 +213,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 <h2>{label}</h2>
                 {diff <= 1 && <span className="range">{range}</span>}
               </div>
-              <CardRail label={label}>{ws.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+              <CardRail label={label}>{videoFirst(ws).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
             </section>
           );
         })}
