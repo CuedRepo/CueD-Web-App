@@ -21,6 +21,8 @@ import { hallDbError, parseHallId } from "@/lib/hall-input";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+// The same time limit as /admin, so a slow save (database, artist checks) isn't cut off.
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshop · cueD" };
 
@@ -30,7 +32,7 @@ const back = (id: string | null, msg: string) => `/submit?${new URLSearchParams(
 const failWith = (msg: string) => ({ error: msg });
 
 /** Creates a workshop, or saves changes to one (when the form carries an id). */
-async function saveWorkshop(formData: FormData): Promise<{ error: string } | undefined> {
+async function saveWorkshop(formData: FormData): Promise<{ error: string } | { go: string } | undefined> {
   "use server";
   const supabase = await getSupabase();
   const { user, profile } = await getViewer();
@@ -116,7 +118,8 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | und
   }
   if (!id || artistChanged) after(() => notifyArtistOfWorkshop(savedId!));
   revalidatePath("/");
-  redirect(isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1");
+  // Saved: the form opens the list itself (KeepForm "go"), so a slow list page can't make the save look failed.
+  return { go: isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1" };
 }
 
 type Existing = { id: string; studio_id: string; hall_id?: string | null; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
