@@ -47,15 +47,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap nav">
             <LogoLink><Wordmark /> <small>BLR</small></LogoLink>
             <nav className="pills" aria-label="Main">
+              {/* The page links. On phones they get their own full-width row under the logo (globals.css, "Phone nav"). */}
+              <span className="navmain">
               <NavLinks links={profile?.role === "studio" ? [
                 ["/dashboard", "Dashboard"],
                 ...(studioSlug ? [[`/studios/${studioSlug}`, "My page", undefined, "My public page: what dancers see"] as [string, string, undefined, string]] : []),
               ] : [
                 ...(isArtist ? [["/artist", "Artist"] as [string, string]] : []),
-                ["/", "Workshops", "hide-sm"],
+                ["/", "Workshops"],
                 ["/regulars", "Regulars"],
                 ["/studios", "Studios"],
               ]} />
+              </span>
               <ThemeToggle />
               <NavLinks links={[
                 !user ? ["/login", "Sign in", "navcta"] : profile?.role === "admin" ? ["/admin", "Admin", "navcta"] : profile?.role === "studio" ? ["/studio", "My studio", "navcta"]
