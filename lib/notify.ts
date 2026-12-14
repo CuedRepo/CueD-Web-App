@@ -109,7 +109,7 @@ function inviteDeps(): InviteDeps | null {
     site: siteUrl(),
     async load(id) {
       const { data } = await db.from("workshops")
-        .select("id, song, title, starts_at, duration_minutes, price_inr, artist_notified_at, choreographer_id, studio:studios(name), hall:studio_halls(name), artist:choreographers(name, code, status, user_id)")
+        .select("id, song, title, starts_at, duration_minutes, price_inr, artist_notified_at, choreographer_id, studio:studios(name), hall:studio_halls(name), artist:choreographers!choreographer_id(name, code, status, user_id)")
         .eq("id", id).maybeSingle();
       const w = data as unknown as {
         id: string; song: string | null; title: string; starts_at: string; duration_minutes: number; price_inr: number | null; artist_notified_at: string | null;

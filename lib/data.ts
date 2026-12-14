@@ -29,8 +29,12 @@ const BASE_WORKSHOP_FIELDS =
   "id, title, choreographer_name, starts_at, duration_minutes, price_inr, registration_url, song, video_url, capacity, seats_filled, is_sample, status, studio:studios!inner(slug, name, area, refund_policy_preset, refund_policy, phone, whatsapp)";
 /** Columns added by migration 0019. */
 export const MEDIA_FIELDS = "poster_url, artist_instagram";
-/** The linked artist's photo (artist directory, 0023): the card image when a workshop has no poster. Flattened by statsOnly. */
-const ARTIST_PHOTO = "artist:choreographers(photo_url)";
+/**
+ * The linked artist's photo (artist directory, 0023): the card image when a workshop has no poster. Flattened by
+ * statsOnly. `!choreographer_id` names the link: since 0040 workshops also link the collab artist to choreographers,
+ * and an unnamed embed is ambiguous (PostgREST error PGRST201, which broke every workshop list).
+ */
+const ARTIST_PHOTO = "artist:choreographers!choreographer_id(photo_url)";
 /** Set on listings copied from an unclaimed studio's own site (migration 0030). */
 export const IMPORT_FIELDS = "external_source";
 /** Where cards centre the poster, on its faces (migration 0034). */
