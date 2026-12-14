@@ -1433,3 +1433,9 @@ button.regslot:hover { border-color: var(--accent); }
   .pills .navmain a::after { left: 22%; right: 22%; bottom: 4px; }
   .pills a.navcta { margin-left: 0; }
 }
+
+/* Count badges inside the small segmented sub-tabs (Workshops: Over, Regulars: Join requests). A plain count is grey;
+   a waiting count (no .tabcount) is red, as on the dashboard tabs. */
+.seg .tabbadge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.seg .tabbadge.tabcount { background: var(--chip); color: var(--muted); }
+.seg a[aria-selected=true] .tabbadge.tabcount { background: var(--line); color: var(--ink); }
