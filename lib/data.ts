@@ -107,6 +107,21 @@ export async function getStudioWorkshops(studioId: string, sinceDays = 7): Promi
   return withStats(data as unknown as Row[]);
 }
 
+/** One studio's workshops that started before now, newest first (the dashboard's "Over" tab trims them to ended ones). */
+export async function getStudioPastWorkshops(studioId: string, limit = 100): Promise<Workshop[]> {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await selectWorkshops((f) => supabase
+    .from("workshops")
+    .select(f)
+    .eq("studio_id", studioId)
+    .lt("starts_at", new Date().toISOString())
+    .order("starts_at", { ascending: false })
+    .limit(limit));
+  if (error) throw error;
+  return withStats(data as unknown as Row[]);
+}
+
 export async function getStudios(): Promise<Studio[]> {
   const supabase = await getSupabase();
   if (!supabase) return SAMPLE_STUDIOS;
