@@ -1411,9 +1411,12 @@ button.regslot:hover { border-color: var(--accent); }
 .bankbox .paysum { margin-top: 10px; }
 .doneicon { margin: 0 auto; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); font-size: 28px; }
 
-/* Wordmark typing (components/Wordmark.tsx) runs only from 1024px up: on narrower screens the growing word pushed the
-   header past the screen edge and the page resized with every word. Below that the logo is plain "cueD". */
-@media (max-width: 1023px) { .wordmark i, .wordmark .caret { display: none; } }
+/* Wordmark typing (components/Wordmark.tsx): the logo grows into the free space beside it and may never push the
+   header wider (that made phone pages resize with every word). It can shrink, and anything past its box is cut off. */
+.logo { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.nav > .pills { flex: none; }
+/* The smallest phones (320px) have no room for "cueDestination" next to the account button: plain "cueD" there. */
+@media (max-width: 340px) { .wordmark i, .wordmark .caret { display: none; } }
 
 /* Phone nav (up to 720px, where the one-line nav stops fitting once signed in): two rows. Logo, light/dark and the
    account button on top; the page links (Workshops, Regulars, Studios...) as an even row of tabs underneath, so every
