@@ -675,7 +675,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             Workshops at studios that haven&apos;t joined cueD are copied (artist, song, date, time, price, spots and poster) from their own site and
             show &ldquo;Unclaimed&rdquo; with a link to book there. Fix an artist name with Edit; the import keeps your change. To stop
             it for a takedown request, set IMPORTS_DISABLED=true in Vercel and hide the listings below. When the studio joins, untick
-            &ldquo;unclaimed&rdquo; for it in Supabase and the import stops.
+            &ldquo;unclaimed&rdquo; for it in Supabase and the import stops. Its imported workshops stay on its page for it to edit.
+            Each poster is saved to that studio&apos;s own folder on cueD (after migration 0039), so it stays even if their site
+            changes. In Edit, use Replace or &ldquo;Saved posters&rdquo; to swap it; the import never overwrites a poster you changed.
           </p>
           <div className="row">
             <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
