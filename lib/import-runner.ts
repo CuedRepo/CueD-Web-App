@@ -5,6 +5,8 @@ import { DANCEINN_LISTING_URL, matchPrice, parseDanceInnPage, priceItems } from 
 import { RTRIBE_API_URL, parseRtribe } from "./import-rtribe";
 import { DNA_DETAIL_URL, DNA_LIST_URL, isDnaList, parseDnaEvent, parseDnaList } from "./import-dna";
 import { parseVideo } from "./video";
+import { IMPORTED_POSTER, posterChange } from "./import-poster";
+import { postersReady, savePoster, savedCopies } from "./poster-store";
 
 // The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
 // "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio),
@@ -17,8 +19,9 @@ const UA = "cueD-listings/1.0 (+https://www.getcued.in; admin@getcued.in)";
 const CONCURRENCY = 3;
 /** Stop reading pages after this long, leaving time to save (the routes and /admin allow 60 s). */
 const DEADLINE_MS = 35_000;
-/** Posters the importers set come from the studios' own sites; anything else on a listing was put there by an admin. */
-const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in|cdn\.yoactiv\.com)\//;
+/** New posters saved to the studio's folder per run (lib/poster-store.ts), and the time they get; the rest wait a day. */
+const POSTERS_PER_RUN = 15;
+const POSTER_DEADLINE_MS = 12_000;
 
 export type ImportResult = {
   ok: boolean;
@@ -61,8 +64,8 @@ async function post(url: string, form: Record<string, string>): Promise<string> 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Runs `work` over `items`, a few at a time, skipping what's left once the deadline passes. */
-async function pool<T>(items: T[], work: (item: T) => Promise<void>, late: (item: T) => void) {
-  const deadline = Date.now() + DEADLINE_MS;
+async function pool<T>(items: T[], work: (item: T) => Promise<void>, late: (item: T) => void, ms = DEADLINE_MS) {
+  const deadline = Date.now() + ms;
   const queue = [...items];
   const worker = async () => {
     for (let it = queue.shift(); it !== undefined; it = queue.shift()) {
@@ -213,12 +216,36 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
     // 2. Add new sessions and update the ones we have. The artist name is only set when a listing is created, so an
     //    admin's correction sticks; so is the song, except that a "TBA" song is filled in once the studio names it.
     //    Listings an admin hid stay hidden.
+    const track = await postersReady(db); // migration 0039: posters are saved to the studio's folder
     const { data: existing, error } = await db
       .from("workshops")
-      .select("id, external_key, status, import_hidden, starts_at, poster_url, song, seats_filled")
+      .select(`id, external_key, status, import_hidden, starts_at, poster_url, song, seats_filled, choreographer_name, poster_focus_for${track ? ", imported_poster_url" : ""}`)
       .eq("external_source", src.source);
     if (error) throw new Error(error.message);
-    const byKey = new Map((existing ?? []).map((w) => [w.external_key as string, w]));
+    type Have = { id: string; external_key: string; status: string; import_hidden: boolean; starts_at: string; poster_url: string | null; song: string | null; seats_filled: number | null; choreographer_name: string; poster_focus_for: string | null; imported_poster_url?: string | null };
+    const rows = (existing ?? []) as unknown as Have[];
+    const byKey = new Map(rows.map((w) => [w.external_key, w]));
+
+    // 2a. Keep a copy of each poster in the studio's own folder: soonest workshops first, then older listings still
+    //     pointing at the studio's site. A poster already saved isn't downloaded again; one that can't be saved
+    //     stays a link to the studio's site for now and is tried again next run.
+    const copies = new Map<string, string>(); // studio-site URL -> our copy
+    if (track) {
+      const wanted = new Map<string, string>(); // studio-site URL -> label
+      for (const s of [...sessions].sort((a, b) => a.starts_at.localeCompare(b.starts_at))) {
+        if (s.poster_url?.startsWith("https://") && !wanted.has(s.poster_url)) wanted.set(s.poster_url, `${s.artist} · ${s.song}`);
+      }
+      for (const w of rows) if (w.poster_url && IMPORTED_POSTER.test(w.poster_url) && !wanted.has(w.poster_url)) wanted.set(w.poster_url, `${w.choreographer_name} · ${w.song ?? ""}`);
+      for (const [from, to] of await savedCopies(db, studio.id, [...wanted.keys()])) copies.set(from, to);
+      const missing = [...wanted.keys()].filter((u) => !copies.has(u));
+      let saved = 0;
+      await pool(missing.slice(0, POSTERS_PER_RUN), async (u) => {
+        try { copies.set(u, await savePoster(db, studio.id, u, wanted.get(u) ?? null)); saved++; } catch (err) { result.notes.push(`poster: couldn't save ${u} (${(err as Error).message})`); }
+      }, () => undefined, POSTER_DEADLINE_MS);
+      if (saved) result.notes.push(`${saved} poster(s) saved to ${src.name}'s folder`);
+      if (missing.length - saved > 0) result.notes.push(`${missing.length - saved} poster(s) still to save (next run)`);
+    }
+    const posterFor = (u: string | null | undefined) => (u ? copies.get(u) ?? u : null);
     const stamp = new Date(now).toISOString();
     for (const s of sessions) {
       const facts = { starts_at: s.starts_at, duration_minutes: s.duration_minutes, price_inr: s.price_inr, registration_url: s.url, source_url: s.url, imported_at: stamp };
@@ -228,9 +255,8 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
       if (have) {
         const filled = s.seats_filled !== undefined && s.seats_filled > ((have.seats_filled as number | null) ?? 0) ? { seats_filled: s.seats_filled } : {};
         const back = have.import_hidden ? { status: "approved", import_hidden: false } : {};
-        // The poster follows the studio's site, unless an admin has put a different one on the listing.
-        const current = (have.poster_url as string | null) ?? null;
-        const poster = s.poster_url && (!current || IMPORTED_POSTER.test(current)) ? { poster_url: s.poster_url } : {};
+        // The poster follows the studio's site, unless an admin or the studio has put a different one on the listing.
+        const poster = posterChange(have, posterFor(s.poster_url), s.poster_url ?? null, track);
         const named = have.song === "TBA" && s.song !== "TBA" ? { song: s.song, title: s.song } : {};
         const { error: e } = await db.from("workshops").update({ ...facts, ...spots, ...filled, ...back, ...poster, ...named }).eq("id", have.id);
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
@@ -240,7 +266,8 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
           ...facts, ...spots, ...(s.seats_filled ? { seats_filled: s.seats_filled } : {}),
           ...(s.artist_instagram ? { artist_instagram: s.artist_instagram } : {}),
           ...(video ? { video_url: s.video_url, video_kind: video.kind } : {}),
-          studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: s.poster_url,
+          studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: posterFor(s.poster_url),
+          ...(track && s.poster_url ? { imported_poster_url: posterFor(s.poster_url) } : {}),
           status: "approved", is_sample: false, external_source: src.source, external_key: s.key,
         });
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.created++;
@@ -250,8 +277,16 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
     // 3. Hide upcoming listings that are gone from the studio's site (sold out and closed, moved or cancelled).
     //    They come back if they reappear.
     const seen = new Set(sessions.map((s) => s.key));
-    for (const w of existing ?? []) {
-      const key = w.external_key as string;
+    // Listings not on the site any more (past ones too) swap a studio-site poster for its saved copy, so it lasts.
+    let kept = 0;
+    for (const w of rows) {
+      if (seen.has(w.external_key) || !w.poster_url || !copies.has(w.poster_url)) continue;
+      const change = posterChange(w, copies.get(w.poster_url)!, w.poster_url, track);
+      if (Object.keys(change).length && !(await db.from("workshops").update(change).eq("id", w.id)).error) kept++;
+    }
+    if (kept) result.notes.push(`${kept} older listing(s) now use the saved poster`);
+    for (const w of rows) {
+      const key = w.external_key;
       if (seen.has(key) || !read.mayHide(key) || w.status !== "approved" || Date.parse(w.starts_at as string) <= now) continue;
       const { error: e } = await db.from("workshops").update({ status: "rejected", import_hidden: true }).eq("id", w.id);
       if (!e) result.hidden++;
