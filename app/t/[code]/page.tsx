@@ -6,6 +6,7 @@ import { getAdminSupabase } from "@/lib/admin";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { directions } from "@/lib/maps";
 import { gradient } from "@/lib/styles";
+import { artistNames } from "@/lib/collab";
 import { PendingButton } from "@/components/PendingButton";
 import { CHECK_IN_OPENS_HOURS, SAMPLE_TICKET_CODE, checkInClosed, checkInMessage, checkInOpen, checkInOpensAt, isTicketCode, istTime, istWhen, normalizeCode, type CheckInResult } from "@/lib/tickets";
 
@@ -14,7 +15,7 @@ export const metadata = { title: "Ticket · cueD", robots: { index: false, follo
 
 type Ticket = {
   id: string; name: string; status: string; ticket_code: string; checked_in_at: string | null; studio_id: string;
-  workshop: { title: string; choreographer_name: string; song: string | null; starts_at: string; duration_minutes: number };
+  workshop: { title: string; choreographer_name: string; collab_name?: string | null; song: string | null; starts_at: string; duration_minutes: number };
   studio: { name: string; address: string | null; area: string | null; lat: number | null; lng: number | null };
 };
 
@@ -22,12 +23,15 @@ type Ticket = {
 async function getTicket(code: string): Promise<Ticket | null> {
   const db = getAdminSupabase();
   if (!db) return null;
-  const { data } = await db
+  const run = (collab: string) => db
     .from("bookings")
-    .select("id, name, status, ticket_code, checked_in_at, studio_id, workshop:workshops(title, choreographer_name, song, starts_at, duration_minutes), studio:studios(name, address, area, lat, lng)")
+    .select(`id, name, status, ticket_code, checked_in_at, studio_id, workshop:workshops(title, choreographer_name, ${collab}song, starts_at, duration_minutes), studio:studios(name, address, area, lat, lng)`)
     .eq("ticket_code", code)
     .maybeSingle();
-  return data as unknown as Ticket | null;
+  // The collab artist's name (migration 0040); before it's run, the ticket loads without it.
+  let r = await run("collab_name, ");
+  if (r.error?.code === "42703") r = await run("");
+  return r.data as unknown as Ticket | null;
 }
 
 async function checkIn(formData: FormData) {
@@ -63,7 +67,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
         <article className="ticket">
           <div className="ticket-head" style={{ background: gradient(t?.workshop.choreographer_name ?? "Sample") }}>
             <p className="ticket-for">{first}&apos;s ticket</p>
-            <h2>{t?.workshop.choreographer_name ?? "Sample artist"}</h2>
+            <h2>{t ? artistNames(t.workshop) : "Sample artist"}</h2>
             {(t ? t.workshop.song : "Sample song") && <p>♪ {t ? t.workshop.song : "Sample song"}</p>}
           </div>
           <div className="ticket-body">

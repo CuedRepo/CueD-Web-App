@@ -35,17 +35,20 @@ const ARTIST_PHOTO = "artist:choreographers(photo_url)";
 export const IMPORT_FIELDS = "external_source";
 /** Where cards centre the poster, on its faces (migration 0034). */
 const FOCUS_FIELDS = "poster_focus";
+/** The second choreographer on a collab (migration 0040). */
+export const COLLAB_FIELDS = "collab_name, collab_instagram";
 const PRE_IMPORT_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
 const PRE_FOCUS_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
-export const WORKSHOP_FIELDS = `${PRE_FOCUS_FIELDS}, ${FOCUS_FIELDS}`;
+const PRE_COLLAB_FIELDS = `${PRE_FOCUS_FIELDS}, ${FOCUS_FIELDS}`;
+export const WORKSHOP_FIELDS = `${PRE_COLLAB_FIELDS}, ${COLLAB_FIELDS}`;
 
 /**
  * Runs a workshops query with every public column. If the database is missing newer columns (code deployed
- * before migration 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
+ * before migration 0040, 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
  */
 export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
   let r = await run(WORKSHOP_FIELDS);
-  for (const fields of [PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
+  for (const fields of [PRE_COLLAB_FIELDS, PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
     if (r.error?.code !== "42703") break;
     r = await run(fields);
   }

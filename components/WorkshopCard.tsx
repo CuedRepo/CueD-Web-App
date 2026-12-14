@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { instagramProfileUrl } from "@/lib/instagram";
+import { artistNames } from "@/lib/collab";
 import { clipHasSound, parseVideo, type AudioProbe, type ParsedVideo } from "@/lib/video";
 import { gradient, initials } from "@/lib/styles";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
@@ -91,7 +92,7 @@ function FileVideo({ w, src, close }: { w: Workshop; src: string; close: React.R
 
   return (
     <div className={sound === false ? "video file nosound" : "video file"}>
-      <video ref={ref} src={src} poster={poster} loop playsInline controls preload="metadata" aria-label={`${w.choreographer_name} choreography video`}
+      <video ref={ref} src={src} poster={poster} loop playsInline controls preload="metadata" aria-label={`${artistNames(w)} choreography video`}
         onVolumeChange={(e) => setMuted(e.currentTarget.muted)} onLoadedMetadata={probe} onTimeUpdate={probe} />
       {sound === false
         ? <span className="vsound vnote" role="note">No sound in this clip</span>
@@ -110,7 +111,7 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
   if (video.kind === "youtube") {
     return (
       <div className={video.vertical ? "video yt vertical" : "video yt"}>
-        <iframe src={video.embed} title={`${w.choreographer_name} choreography on YouTube`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        <iframe src={video.embed} title={`${artistNames(w)} choreography on YouTube`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         {close}
       </div>
     );
@@ -120,7 +121,7 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
       {/* Fit to frame: Instagram's embed puts the post in a white card (account header above, likes and caption below).
           The frame keeps the video's 4:5 shape and hides that header and footer, so the reel fills the card. */}
       <div className="igframe">
-        <iframe src={video.embed} title={`${w.choreographer_name} choreography on Instagram`} loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+        <iframe src={video.embed} title={`${artistNames(w)} choreography on Instagram`} loading="lazy" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
       </div>
       <a className="vopen" href={video.src} target="_blank" rel="noopener noreferrer">Open in Instagram ↗</a>
       {close}
@@ -130,7 +131,7 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
 
 /** One short line under a full workshop's button: the studio may still let people in at the door. */
 function FullNote({ w }: { w: Workshop }) {
-  const c = fullContact(w.studio, w.choreographer_name);
+  const c = fullContact(w.studio, artistNames(w));
   return (
     <p className="fullnote">Walk-ins? <a href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Ask the studio</a></p>
   );
@@ -183,7 +184,7 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
         <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
       </div>
       {action}
-      {zoom && src && <PosterLightbox src={src} alt={`Poster: ${w.choreographer_name}${w.song ? `, ${w.song}` : ""}`} onClose={() => setZoom(false)} />}
+      {zoom && src && <PosterLightbox src={src} alt={`Poster: ${artistNames(w)}${w.song ? `, ${w.song}` : ""}`} onClose={() => setZoom(false)} />}
     </div>
   );
 }
@@ -296,13 +297,20 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       {showVideo && video ? (
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${w.choreographer_name}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
+        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
       )}
       <div className="cbody">
         {/* A drawn poster already shows the song in large type; only uploaded posters need it here. */}
         {w.song && cardImage(w) && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
-        <p className="artist">{w.choreographer_name}</p>
-        {w.artist_instagram && <a className="handle" href={instagramProfileUrl(w.artist_instagram)} target="_blank" rel="noopener noreferrer">@{w.artist_instagram}</a>}
+        {/* A collab shows both artists: "A × B", and both handles. */}
+        <p className="artist">{w.choreographer_name}{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span>{w.collab_name}</>}</p>
+        {(w.artist_instagram || w.collab_instagram) && (
+          <span className="handles">
+            {[w.artist_instagram, w.collab_instagram].filter((h): h is string => !!h).map((h) => (
+              <a key={h} className="handle" href={instagramProfileUrl(h)} target="_blank" rel="noopener noreferrer">@{h}</a>
+            ))}
+          </span>
+        )}
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
         </div>

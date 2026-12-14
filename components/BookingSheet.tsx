@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workshop } from "@/lib/types";
 import { dayParts, fmtINR, fmtRange } from "@/lib/format";
 import { gradient } from "@/lib/styles";
+import { artistNames } from "@/lib/collab";
 import { track } from "@/lib/track";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
@@ -159,7 +160,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
     >
       <div className={poster ? "sheet-head hasimg" : "sheet-head"} style={poster ? { backgroundImage: `linear-gradient(180deg, rgba(8,7,7,.35), rgba(8,7,7,.88)), url("${poster}")`, backgroundPosition: cardFocus(w) } : { background: gradient(w.choreographer_name) }}>
         <button type="button" className="sheet-x" onClick={() => dialog.current?.close()} aria-label="Close">×</button>
-        <h2 id="sheet-title">{w.choreographer_name}</h2>
+        <h2 id="sheet-title">{artistNames(w)}</h2>
         {w.song && <p>♪ {w.song}</p>}
         <p>{d.date} {d.month} · {d.weekday} · {fmtRange(w.starts_at, w.duration_minutes)} · {w.studio.name}</p>
       </div>
