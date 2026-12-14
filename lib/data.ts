@@ -6,6 +6,7 @@ import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
+import { libraryPhoto } from "./artist-photos";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -54,8 +55,8 @@ export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ 
 
 type Row = Omit<Workshop, "interested" | "trending"> & { artist?: { photo_url: string | null } | null };
 
-/** Flattens the embedded artist row into artist_photo_url. */
-const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.photo_url ?? null });
+/** Flattens the embedded artist row into artist_photo_url; without one, the artist photo library (lib/artist-photos.ts). */
+const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.photo_url ?? libraryPhoto(r.choreographer_name) });
 
 /** Adds interest counts and the trending flag from the workshop_stats view, and the booking state. */
 async function withStats(rows: Row[]): Promise<Workshop[]> {

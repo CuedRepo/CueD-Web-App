@@ -1,0 +1,454 @@
+{
+  "about": "Artist photos used as the card image when a workshop has no poster. See README.md.",
+  "artists": [
+    {
+      "slug": "abhi-badarshahi",
+      "name": "Abhi Badarshahi",
+      "file": "abhi-badarshahi.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/abhi-badarshahi.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/02/Abhi-scaled.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Dance Inn file is just \"Abhi\"; assumed Abhi Badarshahi.",
+      "aliases": []
+    },
+    {
+      "slug": "abhishek-vernekar",
+      "name": "Abhishek Vernekar",
+      "file": "abhishek-vernekar.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/abhishek-vernekar.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/11/AbhishekVernekar.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "adib",
+      "name": "Adib",
+      "file": "adib.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/adib.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/03/Adib-Khan-scaled.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Dance Inn file is \"Adib Khan\".",
+      "aliases": [
+        "Adib Khan"
+      ]
+    },
+    {
+      "slug": "alexander-noel",
+      "name": "Alexander Noel",
+      "file": "alexander-noel.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/alexander-noel.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/09/NoelAlexander.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": [
+        "Noel Alexander"
+      ]
+    },
+    {
+      "slug": "ankit-and-riya",
+      "name": "Ankit & Riya",
+      "file": "ankit-and-riya.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/ankit-and-riya.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/09/AnkitRiya.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Duo photo.",
+      "aliases": [
+        "Ankit + Riya",
+        "Ankit and Riya",
+        "Ankit x Riya"
+      ]
+    },
+    {
+      "slug": "anvi-shetty",
+      "name": "Anvi Shetty",
+      "file": "anvi-shetty.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/anvi-shetty.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/12/Anvi-Shetty.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "ashish-lama",
+      "name": "Ashish Lama",
+      "file": "ashish-lama.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/ashish-lama.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/09/AshishNov.webp",
+      "source": "Dance Inn website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Cropped from a workshop poster; text overlaps.",
+      "aliases": []
+    },
+    {
+      "slug": "bhaskar",
+      "name": "Bhaskar",
+      "file": "bhaskar.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/bhaskar.jpg",
+      "source_url": "https://rtribednw.in/images/1000544828_1797264393497.jpg",
+      "source": "Rtribe website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Rtribe lists him as Bhaskar Suresh.",
+      "aliases": [
+        "Bhaskar Suresh"
+      ]
+    },
+    {
+      "slug": "cherry",
+      "name": "Cherry",
+      "file": "cherry.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/cherry.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/11/cherry.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "From Dance Inn; Vins also lists a \"Cherry\", assumed the same artist.",
+      "aliases": []
+    },
+    {
+      "slug": "enette-dsouza",
+      "name": "Enette D'Souza",
+      "file": "enette-dsouza.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/enette-dsouza.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/02/Enette.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": [
+        "Enette Dsouza",
+        "Enette DSouza"
+      ]
+    },
+    {
+      "slug": "harsh-bhagchandani",
+      "name": "Harsh Bhagchandani",
+      "file": "harsh-bhagchandani.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/harsh-bhagchandani.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/10/HarshBhag.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "harsh-kumar",
+      "name": "Harsh Kumar",
+      "file": "harsh-kumar.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/harsh-kumar.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/11/HarshKumar.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "jordan-yashazvi",
+      "name": "Jordan Yashazvi",
+      "file": "jordan-yashazvi.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/jordan-yashazvi.jpg",
+      "source_url": "https://static.wixstatic.com/media/ce0fe2_759c75c031704d4ab7dcf79bc37ffd40~mv2.jpg",
+      "source": "Vins Dance Co website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "junaid-sharif",
+      "name": "Junaid Sharif",
+      "file": "junaid-sharif.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/junaid-sharif.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/08/JunaidSharif.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "komal-mawani",
+      "name": "Komal Mawani",
+      "file": "komal-mawani.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/komal-mawani.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/11/KomalMawani.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "kunal-pal",
+      "name": "Kunal Pal",
+      "file": "kunal-pal.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/kunal-pal.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/08/KunalPal.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "leonel-sequeira",
+      "name": "Leonel Sequeira",
+      "file": "leonel-sequeira.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/leonel-sequeira.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/11/Leonal.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": [
+        "Leonel Sequeria"
+      ]
+    },
+    {
+      "slug": "noel",
+      "name": "Noel",
+      "file": "noel.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/noel.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/11/Noel-scaled.jpg",
+      "source": "Dance Inn website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Same person as Alexander Noel (poster reads \"Noel Alex...\"). Kept as its own row because studios list him as \"Noel\".",
+      "aliases": []
+    },
+    {
+      "slug": "om-tarphe",
+      "name": "Om Tarphe",
+      "file": "om-tarphe.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/om-tarphe.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/06/Om-Tarphe.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "omkar-dhomase",
+      "name": "Omkar Dhomase",
+      "file": "omkar-dhomase.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/omkar-dhomase.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/10/Omkar.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "pranay-theerdhala",
+      "name": "Pranay Theerdhala",
+      "file": "pranay-theerdhala.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/pranay-theerdhala.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/09/Pranay.png",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "prateek-shettigar",
+      "name": "Prateek Shettigar",
+      "file": "prateek-shettigar.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/prateek-shettigar.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/09/Prateek.webp",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "rudra-barve",
+      "name": "Rudra Barve",
+      "file": "rudra-barve.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/rudra-barve.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/04/Rudra-Barve-scaled.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "sagar-chand",
+      "name": "Sagar Chand",
+      "file": "sagar-chand.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sagar-chand.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/11/Sagar-scaled.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "sahil",
+      "name": "Sahil",
+      "file": "sahil.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sahil.jpg",
+      "source_url": "https://static.wixstatic.com/media/ce0fe2_332175676b1146f6989f9e3a50d139ce~mv2.jpeg",
+      "source": "Vins Dance Co website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "From the Vins \"Sahil-dec\" event; surname unknown.",
+      "aliases": []
+    },
+    {
+      "slug": "sanchali",
+      "name": "Sanchali",
+      "file": "sanchali.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sanchali.jpg",
+      "source_url": "https://rtribednw.in/images/55ccc91b-d491-4682-a6ef-0866e122b8f5_1796899933351.png",
+      "source": "Rtribe website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "sanket-panchal",
+      "name": "Sanket Panchal",
+      "file": "sanket-panchal.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sanket-panchal.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/08/Sanket-Panchal.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "sayture",
+      "name": "Sayture",
+      "file": "sayture.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sayture.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/09/Sayture.png",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "shazeb-sheikh",
+      "name": "Shazeb Sheikh",
+      "file": "shazeb-sheikh.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/shazeb-sheikh.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2025/07/ShazebSheikh.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "shreyas-amin",
+      "name": "Shreyas Amin",
+      "file": "shreyas-amin.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/shreyas-amin.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/12/Shreyas-Amin-scaled.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "simran-jat",
+      "name": "Simran Jat",
+      "file": "simran-jat.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/simran-jat.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/09/SIMRAN-JATT-scaled-1.webp",
+      "source": "Dance Inn website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Cropped from a workshop poster; text overlaps.",
+      "aliases": [
+        "Simran Jatt"
+      ]
+    },
+    {
+      "slug": "sonali-bhadauria",
+      "name": "Sonali Bhadauria",
+      "file": "sonali-bhadauria.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/sonali-bhadauria.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/09/Sonali.webp",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "trishala",
+      "name": "Trishala",
+      "file": "trishala.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/trishala.jpg",
+      "source_url": "https://rtribednw.in/images/img_9304_1796900807251.png",
+      "source": "Rtribe website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "varsha-rajesh",
+      "name": "Varsha Rajesh",
+      "file": "varsha-rajesh.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/varsha-rajesh.jpg",
+      "source_url": "https://rtribednw.in/images/0adced4f-a5a0-4563-ac74-58cd01e6c18b_-_removed_1796826306260.jpg",
+      "source": "Rtribe website (workshop poster)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "Whole workshop poster (text on it).",
+      "aliases": []
+    },
+    {
+      "slug": "vikas-paudel",
+      "name": "Vikas Paudel",
+      "file": "vikas-paudel.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/vikas-paudel.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2024/09/Vikas.jpg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    },
+    {
+      "slug": "vipul-devrani",
+      "name": "Vipul Devrani",
+      "file": "vipul-devrani.jpg",
+      "photo_url": "https://www.getcued.in/artist-photos/vipul-devrani.jpg",
+      "source_url": "https://danceinn.studio/wp-content/uploads/2026/07/VipulDevrani.jpeg",
+      "source": "Dance Inn website (artist photo the studio uses for its workshop listing)",
+      "licence": "Not licensed. Promotional image published by the studio; no permission from the artist or studio yet.",
+      "retrieved": "2026-12-14",
+      "notes": "",
+      "aliases": []
+    }
+  ]
+}
