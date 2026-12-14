@@ -187,13 +187,17 @@ export function parseSlots(raw: unknown): { data: RegularSlot[] } | { error: str
  * clashes with every hall, as in hall_busy(). For the form's warning; the studio may still save.
  */
 export function slotClashes(
-  slots: RegularSlot[], hallId: string | null, others: Pick<RegularClass, "id" | "title" | "hall_id" | "status" | "slots">[], selfId?: string,
+  slots: RegularSlot[], hallId: string | null,
+  others: (Pick<RegularClass, "id" | "title" | "hall_id" | "status" | "slots"> & Partial<Pick<RegularClass, "starts_on" | "ends_on">>)[],
+  selfId?: string, dates?: { starts_on?: string | null; ends_on?: string | null },
 ): { slot: number; title: string }[] {
   const out: { slot: number; title: string }[] = [];
   slots.forEach((s, i) => {
     const s0 = toMinutes(s.starts) ?? 0, s1 = s0 + s.duration_minutes;
     for (const c of others) {
       if (c.id === selfId || c.status === "paused") continue;
+      // Batches that don't run at the same time (e.g. this batch and the next one) never clash.
+      if (dates && !datesOverlap(dates, c)) continue;
       if (hallId && c.hall_id && c.hall_id !== hallId) continue;
       if (c.slots.some((o) => o.weekday === s.weekday && (toMinutes(o.starts) ?? 0) < s1 && (toMinutes(o.starts) ?? 0) + o.duration_minutes > s0)) {
         out.push({ slot: i, title: c.title });
@@ -203,6 +207,37 @@ export function slotClashes(
   });
   return out;
 }
+
+/** Whether two batch date ranges share a day. An empty start or end means open-ended on that side. */
+export function datesOverlap(a: { starts_on?: string | null; ends_on?: string | null }, b: { starts_on?: string | null; ends_on?: string | null }): boolean {
+  return (!a.starts_on || !b.ends_on || a.starts_on <= b.ends_on) && (!b.starts_on || !a.ends_on || b.starts_on <= a.ends_on);
+}
+
+/** A batch without a start date is taken to have run 4 weeks when working out the next one. */
+const DEFAULT_BATCH_DAYS = 28;
+
+/**
+ * Dates for the next batch of a fixed-length class: it starts the day after this one ends (or today, if that has
+ * passed) and runs as many days as this one did. Ongoing classes (no end date) have no next batch: they just continue.
+ */
+export function nextBatchDates(c: Pick<RegularClass, "starts_on" | "ends_on">, today: string): { starts_on: string; ends_on: string } | null {
+  if (!c.ends_on) return null;
+  const days = c.starts_on && c.starts_on <= c.ends_on
+    ? Math.round((Date.parse(c.ends_on) - Date.parse(c.starts_on)) / 86_400_000) + 1
+    : DEFAULT_BATCH_DAYS;
+  const after = addDays(c.ends_on, 1);
+  const start = after > today ? after : today;
+  return { starts_on: start, ends_on: addDays(start, days - 1) };
+}
+
+/** Days until a fixed batch ends (0 = ends today, negative = already ended), or null for an ongoing class. */
+export function batchEndsIn(c: Pick<RegularClass, "ends_on">, today: string): number | null {
+  if (!c.ends_on) return null;
+  return Math.round((Date.parse(c.ends_on) - Date.parse(today)) / 86_400_000);
+}
+
+/** How soon before a batch ends the dashboard suggests running the next one. */
+export const ENDING_SOON_DAYS = 7;
 
 const UPI = /^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9]{1,}$/;
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
