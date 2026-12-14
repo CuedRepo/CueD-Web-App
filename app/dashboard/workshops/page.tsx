@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getStudioWorkshops } from "@/lib/data";
+import { getStudioPastWorkshops, getStudioWorkshops } from "@/lib/data";
 import { requireStudioAction, requireStudioPage } from "@/lib/dashboard";
 import { registrationCounts } from "@/lib/studio-stats";
 import { fmtDay, fmtRange, istDay, workshopLine } from "@/lib/format";
@@ -10,6 +10,23 @@ import { getSplits, parseSharePercent, saveDefaultShare } from "@/lib/earnings";
 import { PendingButton } from "@/components/PendingButton";
 import { KeepForm } from "@/components/KeepForm";
 import { StatusPill } from "@/components/StatusPill";
+import { bookingState } from "@/lib/booking-status";
+import type { Workshop } from "@/lib/types";
+
+/** Ended workshops (dancers see "Class is over", or they've left the site): they go under the Over tab. */
+const isOver = (w: Workshop, now: number) => { const s = bookingState(w, now); return s === "over" || s === "removed"; };
+
+/** Live & upcoming | Over, under the Workshops tab. */
+function WorkshopsSubnav({ on, over }: { on: "live" | "over"; over: number }) {
+  return (
+    <nav className="seg small" aria-label="Workshops" style={{ maxWidth: 360, marginTop: 20 }}>
+      <Link href="/dashboard/workshops" aria-selected={on === "live"} aria-current={on === "live" ? "page" : undefined}>Live &amp; upcoming</Link>
+      <Link href="/dashboard/workshops?view=over" aria-selected={on === "over"} aria-current={on === "over" ? "page" : undefined}>
+        Over{over > 0 && <span className="tabbadge tabcount" aria-label={`, ${over}`}>{over}</span>}
+      </Link>
+    </nav>
+  );
+}
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Workshops · Dashboard · cueD" };
@@ -52,15 +69,23 @@ async function setDefaultSplit(formData: FormData): Promise<{ error: string } | 
   redirect("/dashboard/workshops?split=1#split");
 }
 
-/** Workshops tab: the studio's workshops with spots, visibility, edit and each one's registrations. */
+/**
+ * Workshops tab. "Live & upcoming": the workshops still to happen (or on now), where spots, visibility and details are
+ * changed. "Over": workshops that have ended, newest first, read-only with their registrations.
+ */
 export default async function WorkshopsTab({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { studioId, db } = await requireStudioPage();
-  const workshops = await getStudioWorkshops(studioId);
+  const now = Date.now();
+  const [recent, past] = await Promise.all([getStudioWorkshops(studioId, 2), getStudioPastWorkshops(studioId)]);
+  const workshops = recent.filter((w) => !isOver(w, now));
+  const over = past.filter((w) => isOver(w, now));
+  if (sp.view === "over") return <OverList studioId={studioId} db={db} over={over} />;
   const [counts, splits] = await Promise.all([registrationCounts(db, studioId, workshops.map((w) => w.id)), getSplits(db, studioId)]);
   return (
     <>
-      <div className="sechead" style={{ marginTop: 20 }} id="workshops"><h2>Workshops</h2>
+      <WorkshopsSubnav on="live" over={over.length} />
+      <div className="sechead" style={{ marginTop: 20 }} id="workshops"><h2>Live &amp; upcoming</h2>
         {sp.spots && <span className="ok">Spots saved</span>}{sp.hidden && <span className="ok">Hidden from dancers</span>}{sp.shown && <span className="ok">Live again</span>}
         {sp.err && <span className="err" role="alert">Couldn&apos;t save that. Try again.</span>}</div>
       {sp.added && <p className="ok">Published · it&apos;s live on Workshops</p>}
@@ -99,7 +124,7 @@ export default async function WorkshopsTab({ searchParams }: { searchParams: Pro
                 </td>
               </tr>
             ))}
-            {workshops.length === 0 && <tr><td colSpan={5} className="sub">No workshops yet. <Link href="/submit">Publish your first one</Link>.</td></tr>}
+            {workshops.length === 0 && <tr><td colSpan={5} className="sub">No live or upcoming workshops. <Link href="/submit">Publish one</Link>{over.length > 0 && <> or see the ones that are <Link href="/dashboard/workshops?view=over">over</Link></>}.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -115,6 +140,39 @@ export default async function WorkshopsTab({ searchParams }: { searchParams: Pro
           <PendingButton pendingText="Saving…">Save default</PendingButton>
         </KeepForm>
       </section>
+    </>
+  );
+}
+
+/** The Over tab: ended workshops, newest first, with what they drew and a link to their registrations. Nothing to edit. */
+async function OverList({ studioId, db, over }: { studioId: string; db: Parameters<typeof registrationCounts>[0]; over: Workshop[] }) {
+  const counts = await registrationCounts(db, studioId, over.map((w) => w.id));
+  return (
+    <>
+      <WorkshopsSubnav on="over" over={over.length} />
+      <div className="sechead" style={{ marginTop: 20 }} id="workshops"><h2>Over</h2><span className="sub">Your last {over.length === 100 ? "100 " : ""}workshops that have ended, newest first.</span></div>
+      <div className="tablewrap" style={{ marginTop: 0 }}>
+        <table>
+          <thead><tr><th>When</th><th>Workshop</th><th>Interested</th><th>Filled / capacity</th><th></th></tr></thead>
+          <tbody>
+            {over.map((w) => (
+              <tr key={w.id}>
+                <td>{fmtDay(istDay(w.starts_at))}<span className="sub">{fmtRange(w.starts_at, w.duration_minutes)}</span></td>
+                <td><span className="swatch" style={{ background: gradient(w.choreographer_name) }} /><b>{w.choreographer_name}</b><span className="sub">{workshopLine(w)}</span></td>
+                <td>♥ {w.interested}</td>
+                <td>{w.seats_filled}{w.capacity ? ` / ${w.capacity}` : ""}</td>
+                <td>
+                  <div className="row">
+                    {w.status !== "approved" && <span className="pill off">Was hidden</span>}
+                    <Link className="btn ghost" href={`/dashboard/registrations?w=${w.id}`}>View registrations ({counts.get(w.id) ?? 0})</Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {over.length === 0 && <tr><td colSpan={5} className="sub">Nothing here yet. Workshops move here once they end.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

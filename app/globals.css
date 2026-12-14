@@ -1443,3 +1443,8 @@ button.regslot:hover { border-color: var(--accent); }
 .savedposters li button[aria-pressed="true"], .savedposters li button:hover { border-color: var(--accent); }
 .savedposters li img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; display: block; background: var(--chip); }
 .savedposters li span { font-size: 12px; color: var(--muted); padding: 0 4px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Count badges inside the small segmented sub-tabs (Workshops: Over, Regulars: Join requests). A plain count is grey;
+   a waiting count (no .tabcount) is red, as on the dashboard tabs. */
+.seg .tabbadge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.seg .tabbadge.tabcount { background: var(--chip); color: var(--muted); }
+.seg a[aria-selected=true] .tabbadge.tabcount { background: var(--line); color: var(--ink); }
