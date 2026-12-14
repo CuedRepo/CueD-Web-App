@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canTakePayments, classWhen, cleanPhone, decisionMessage, nextSession, parseJoin, parsePaymentInfo, parseRegularClass, parseSlots, planOptions,
-  regularsDbError, slotClashes, slotDays, upiLink, whatsappTo, type RegularSlot,
+  regularsDbError, slotClashes, nextBatchDates, batchEndsIn, datesOverlap, slotDays, upiLink, whatsappTo, type RegularSlot,
 } from "./regulars";
 
 const STUDIO = "11111111-1111-1111-1111-111111111111";
@@ -66,6 +66,39 @@ describe("parseSlots and slotClashes", () => {
     expect(slotClashes(slots, "B", [{ ...popping, hall_id: null }])).toHaveLength(1);
     expect(slotClashes(slots, "A", [{ ...popping, status: "paused" }])).toEqual([]);
     expect(slotClashes(slots, "A", [popping], "p")).toEqual([]);
+  });
+  it("ignores a class whose batch doesn't run at the same time", () => {
+    const slots: RegularSlot[] = [{ weekday: 5, starts: "17:30", duration_minutes: 60 }];
+    const old = { id: "p", title: "Popping Lab", hall_id: "A", status: "active" as const, slots, starts_on: "2026-11-01", ends_on: "2026-11-28" };
+    expect(slotClashes(slots, "A", [old], undefined, { starts_on: "2026-11-29", ends_on: "2026-12-26" })).toEqual([]);
+    expect(slotClashes(slots, "A", [old], undefined, { starts_on: "2026-11-15", ends_on: null })).toHaveLength(1);
+    expect(slotClashes(slots, "A", [{ ...old, starts_on: null, ends_on: null }], undefined, { starts_on: "2027-01-01" })).toHaveLength(1);
+  });
+});
+
+describe("next batch", () => {
+  const today = "2026-12-14";
+  it("starts the day after the batch ends and runs as long", () => {
+    expect(nextBatchDates({ starts_on: "2026-11-23", ends_on: "2026-12-20" }, today)).toEqual({ starts_on: "2026-12-21", ends_on: "2027-01-17" });
+    expect(nextBatchDates({ starts_on: "2026-12-01", ends_on: "2026-12-31" }, today)).toEqual({ starts_on: "2027-01-01", ends_on: "2027-01-31" });
+  });
+  it("starts today when the batch already ended, and assumes 4 weeks without a start date", () => {
+    expect(nextBatchDates({ starts_on: "2026-10-01", ends_on: "2026-10-07" }, today)).toEqual({ starts_on: today, ends_on: "2026-12-20" });
+    expect(nextBatchDates({ starts_on: null, ends_on: "2026-12-20" }, today)).toEqual({ starts_on: "2026-12-21", ends_on: "2027-01-17" });
+  });
+  it("has nothing for an ongoing class", () => {
+    expect(nextBatchDates({ starts_on: "2026-01-01", ends_on: null }, today)).toBeNull();
+    expect(batchEndsIn({ ends_on: null }, today)).toBeNull();
+  });
+  it("counts days to the end", () => {
+    expect(batchEndsIn({ ends_on: today }, today)).toBe(0);
+    expect(batchEndsIn({ ends_on: "2026-12-20" }, today)).toBe(6);
+    expect(batchEndsIn({ ends_on: "2026-12-10" }, today)).toBe(-4);
+  });
+  it("overlaps open-ended ranges", () => {
+    expect(datesOverlap({}, { starts_on: "2027-01-01" })).toBe(true);
+    expect(datesOverlap({ ends_on: "2026-12-31" }, { starts_on: "2027-01-01" })).toBe(false);
+    expect(datesOverlap({ starts_on: "2026-12-31", ends_on: "2026-12-31" }, { starts_on: "2026-12-01", ends_on: "2026-12-31" })).toBe(true);
   });
 });
 

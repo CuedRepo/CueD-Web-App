@@ -3,6 +3,7 @@ import { getSupabase } from "./supabase";
 import { getAdminSupabase } from "./admin";
 import { getStudios, getTeachers } from "./data";
 import { CLASS_FIELDS } from "./regulars-server";
+import { istDay } from "./format";
 import { canTakePayments, nextSession, parseJoin, regularsDbError, type PaymentInfo, type RegularClass } from "./regulars";
 import type { Studio } from "./types";
 
@@ -48,12 +49,15 @@ export async function getPublicRegulars(slug?: string): Promise<PublicStudioRegu
   const hallName = new Map((halls as { id: string; name: string }[]).map((h) => [h.id, h.name]));
   const canPay = new Set((pays as (PaymentInfo & { studio_id: string })[]).filter(canTakePayments).map((p) => p.studio_id));
   const now = Date.now();
+  const today = istDay(new Date(now));
 
   const byStudio = new Map<string, PublicClass[]>();
   for (const c of classes) {
     const slots = (c.slots ?? []).map((s) => ({ weekday: s.weekday, starts: hm(s.starts), duration_minutes: s.duration_minutes }))
       .sort((a, b) => a.weekday - b.weekday || a.starts.localeCompare(b.starts));
     if (!slots.length) continue;
+    // A batch that has ended is gone for dancers (its next batch, if the studio runs one, is a class of its own).
+    if (c.ends_on && c.ends_on < today) continue;
     const t = teachers.find((x) => x.id === c.teacher_id);
     const n = nextSession({ ...c, slots }, now);
     const pc: PublicClass = {
