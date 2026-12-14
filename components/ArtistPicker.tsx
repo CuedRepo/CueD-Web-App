@@ -30,9 +30,12 @@ function ArtistLine({ a }: { a: PickedArtist }) {
  * artist (with the duplicate guard). Keeps the chosen artist's id in a hidden field called `name`.
  * Combobox pattern: arrow keys move through the list, Enter picks, Escape closes; changes are announced.
  * `studioField` is the id of the admin's studio picker, so an artist the admin adds is credited to that studio.
+ * `optional` (the collab artist): saving without one is fine, and a picked artist can be removed (`onRemove`).
+ * `idPrefix` keeps element ids unique when the form has two pickers (the main artist keeps the plain ids).
  */
-export function ArtistPicker({ name, initial, initialQuery, studioField }: {
+export function ArtistPicker({ name, initial, initialQuery, studioField, label = "Artist", optional = false, idPrefix = "", onRemove }: {
   name: string; initial: PickedArtist | null; initialQuery?: string; studioField?: string;
+  label?: string; optional?: boolean; idPrefix?: string; onRemove?: () => void;
 }) {
   const uid = useId();
   const listId = `${uid}-list`;
@@ -76,7 +79,7 @@ export function ArtistPicker({ name, initial, initialQuery, studioField }: {
   // The workshop can't be saved without an artist: stop the submit here and say so.
   useEffect(() => {
     const form = hidden.current?.form;
-    if (!form) return;
+    if (!form || optional) return;
     const check = (e: SubmitEvent) => {
       if (hidden.current?.value) return;
       e.preventDefault();
@@ -85,7 +88,7 @@ export function ArtistPicker({ name, initial, initialQuery, studioField }: {
     };
     form.addEventListener("submit", check);
     return () => form.removeEventListener("submit", check);
-  }, []);
+  }, [optional]);
 
   // Close the list when focus or a tap goes elsewhere.
   useEffect(() => {
@@ -163,18 +166,20 @@ export function ArtistPicker({ name, initial, initialQuery, studioField }: {
   return (
     <div className="apick" ref={box}>
       <input ref={hidden} type="hidden" name={name} value={picked?.id ?? ""} />
-      <span className="apick-label" id={`${uid}-label`}>Artist</span>
+      <span className="apick-label" id={`${uid}-label`}>{label}</span>
       {picked ? (
         <div className="apick-sel">
           <Avatar a={picked} />
           <ArtistLine a={picked} />
           <button type="button" className="btn ghost" onClick={() => { setPicked(null); setQ(""); setMsg(""); setOpen(true); setTimeout(() => input.current?.focus(), 0); }}
-            aria-label={`Change artist (now ${picked.name})`}>Change</button>
+            aria-label={`Change ${label.toLowerCase()} (now ${picked.name})`}>Change</button>
+          {optional && <button type="button" className="btn ghost" onClick={() => { setPicked(null); setQ(""); setMsg(""); onRemove?.(); }}
+            aria-label={`Remove ${picked.name}`}>Remove</button>}
         </div>
       ) : mode === "search" ? (
         <div className="apick-search">
           <input
-            ref={input} id="artist_search" type="text" role="combobox" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            ref={input} id={`${idPrefix}artist_search`} type="text" role="combobox" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             aria-labelledby={`${uid}-label`} aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
             aria-activedescendant={open && active >= 0 ? `${uid}-opt-${active}` : undefined}
             placeholder="Search name, @handle or cueD ID" value={q} maxLength={80}
@@ -202,10 +207,10 @@ export function ArtistPicker({ name, initial, initialQuery, studioField }: {
       ) : mode === "add" ? (
         <div className="apick-new" role="group" aria-label="Add a new artist">
           <p className="fine">New to cueD? Add them once and every studio can pick them. Needs their Instagram or phone.</p>
-          <label className="field">Name<input id="new_artist_name" value={draft.name} onChange={set("name")} onKeyDown={addOnEnter} maxLength={80} autoFocus /></label>
-          <label className="field">Instagram<input id="new_artist_instagram" value={draft.instagram} onChange={set("instagram")} onKeyDown={addOnEnter} placeholder="@artist" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} /></label>
-          <label className="field">Phone<input id="new_artist_phone" type="tel" inputMode="tel" value={draft.phone} onChange={set("phone")} onKeyDown={addOnEnter} placeholder="98765 43210" maxLength={20} /></label>
-          <label className="field">Email (optional)<input id="new_artist_email" type="email" value={draft.email} onChange={set("email")} onKeyDown={addOnEnter} autoCapitalize="none" maxLength={200} /></label>
+          <label className="field">Name<input id={`${idPrefix}new_artist_name`} value={draft.name} onChange={set("name")} onKeyDown={addOnEnter} maxLength={80} autoFocus /></label>
+          <label className="field">Instagram<input id={`${idPrefix}new_artist_instagram`} value={draft.instagram} onChange={set("instagram")} onKeyDown={addOnEnter} placeholder="@artist" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} /></label>
+          <label className="field">Phone<input id={`${idPrefix}new_artist_phone`} type="tel" inputMode="tel" value={draft.phone} onChange={set("phone")} onKeyDown={addOnEnter} placeholder="98765 43210" maxLength={20} /></label>
+          <label className="field">Email (optional)<input id={`${idPrefix}new_artist_email`} type="email" value={draft.email} onChange={set("email")} onKeyDown={addOnEnter} autoCapitalize="none" maxLength={200} /></label>
           <p className="fine">Add their email so we can send them their cueD ID.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => add()} disabled={busy}>{busy ? "Adding…" : "Add artist"}</button>

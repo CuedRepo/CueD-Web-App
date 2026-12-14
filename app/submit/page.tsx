@@ -14,6 +14,7 @@ import { KeepForm } from "@/components/KeepForm";
 import { PendingButton } from "@/components/PendingButton";
 import { VideoField } from "@/components/VideoField";
 import { ArtistPicker } from "@/components/ArtistPicker";
+import { CollabField } from "@/components/CollabField";
 import { artistDisplay, artistJson, getArtist, getArtistByCode, resolveWorkshopArtist } from "@/lib/artists";
 import { listHalls } from "@/lib/halls";
 import { hallDbError, parseHallId } from "@/lib/hall-input";
@@ -63,6 +64,22 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | und
     const req = await getStudioRequest(supabase as unknown as SupabaseClient, studioId, requestId);
     if (!req || req.status !== "pending") return failWith("That request isn't waiting for an answer any more. Save it as a normal workshop, or go back to Requests.");
   }
+  // The collab artist (a second choreographer, migration 0040), only when the form had the field: empty clears it.
+  let collab: { collab_choreographer_id: string | null; collab_name: string | null; collab_instagram: string | null } | Record<string, never> = {};
+  if (formData.has("collab_choreographer_id")) {
+    const cid = String(formData.get("collab_choreographer_id") ?? "").trim();
+    if (!cid) collab = { collab_choreographer_id: null, collab_name: null, collab_instagram: null };
+    else {
+      if (cid === who.artist.id) return failWith("The collab artist is the same as the main artist. Pick someone else, or remove the collab.");
+      const c = await getArtist(cid, supabase as unknown as SupabaseClient);
+      if (!c) return failWith("That collab artist isn't on cueD. Pick them again.");
+      if (c.status === "suspended") {
+        const was = id ? (await db.from("workshops").select("collab_choreographer_id").eq("id", id).maybeSingle()).data?.collab_choreographer_id : null;
+        if (was !== c.id) return failWith("That collab artist isn't available on cueD right now. Pick someone else.");
+      }
+      collab = { collab_choreographer_id: c.id, collab_name: c.name, collab_instagram: c.instagram };
+    }
+  }
   // A different artist on an existing workshop gets their own "you're on cueD" email.
   const artistChanged = !!id && current?.choreographer_id !== who.artist.id;
   if ("error" in parsed) return failWith(parsed.error);
@@ -73,12 +90,12 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | und
   if (share === false) return failWith("Artist share must be a whole number from 0 to 100.");
   let savedId = id;
   if (id) {
-    let q = db.from("workshops").update({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, ...(artistChanged ? { artist_notified_at: null } : {}) }).eq("id", id);
+    let q = db.from("workshops").update({ ...parsed.data, ...hall, ...collab, choreographer_id: who.artist.id, studio_id: studioId, ...(artistChanged ? { artist_notified_at: null } : {}) }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
     if (error || !data?.length) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
   } else {
-    const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id,
+    const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, ...collab, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id,
       // From a request the artist gets the "accepted" email instead of the "you're listed" one.
       ...(requestId ? { artist_notified_at: new Date().toISOString() } : {}) }).select("id").single();
     if (error || !data) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
@@ -144,6 +161,16 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const fromCode = !w && !fromReq && sp.artist ? await getArtistByCode(sp.artist, (await getSupabase()) as unknown as SupabaseClient) : null;
   const pickedId = v(w?.choreographer_id ?? fromReq?.choreographer_id ?? fromCode?.id);
   const picked = canSubmit && pickedId ? await getArtist(pickedId, (await getSupabase()) as unknown as SupabaseClient) : null;
+  // The collab artist (migration 0040). The field only shows once the columns exist, so saving never fails before it.
+  let collabReady = false;
+  let collabId: string | null = null;
+  if (canSubmit) {
+    const q = await (await getSupabase())!.from("workshops").select("collab_choreographer_id")
+      .eq("id", w?.id ?? "00000000-0000-0000-0000-000000000000").maybeSingle();
+    collabReady = !q.error;
+    collabId = ((q.data as { collab_choreographer_id?: string | null } | null)?.collab_choreographer_id) ?? null;
+  }
+  const collabArtist = collabId ? await getArtist(collabId, (await getSupabase()) as unknown as SupabaseClient) : null;
   // Halls of the workshop's studio (active ones, plus the workshop's own hall if it was since hidden). The admin only
   // gets the list when editing, as a new workshop's studio isn't picked yet. One hall: preselected on a new workshop.
   const hallStudio = w?.studio_id ?? (isAdmin ? null : profile?.studio_id ?? null);
@@ -181,6 +208,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             )}
             <div className="w4"><ArtistPicker name="choreographer_id" initial={picked ? artistJson(picked) : null}
               initialQuery={w && !w.choreographer_id ? w.choreographer_name : undefined} studioField={isAdmin ? "studio_id" : undefined} /></div>
+            {collabReady && <div className="w4"><CollabField initial={collabArtist ? artistJson(collabArtist) : null} studioField={isAdmin ? "studio_id" : undefined} /></div>}
             <label className="field w4">Song<input id="song" name="song" required placeholder="Track for the choreo" defaultValue={v(w?.song ?? fromReq?.song)} /></label>
             {halls.length > 0 && (
               <label className="field w4">Hall

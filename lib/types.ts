@@ -110,6 +110,9 @@ export type Workshop = {
   video_embed_url?: string | null;
   /** The artist's Instagram handle, without @. */
   artist_instagram?: string | null;
+  /** A second choreographer teaching with the main artist (a collab, migration 0040): their name and handle. */
+  collab_name?: string | null;
+  collab_instagram?: string | null;
   capacity: number | null;
   seats_filled: number;
   interested: number;

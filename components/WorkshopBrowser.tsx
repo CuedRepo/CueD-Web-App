@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
+import { allArtists, artistNames } from "@/lib/collab";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
@@ -90,9 +91,9 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     if (f.when === "week" && d > 7) return false;
     if (f.when === "month" && d > 30) return false;
     if (f.studio && w.studio.slug !== f.studio) return false;
-    if (f.choreo && w.choreographer_name !== f.choreo) return false;
+    if (f.choreo && !allArtists(w).includes(f.choreo)) return false;
     if (f.q) {
-      const hay = `${w.title} ${w.choreographer_name} ${w.studio.name} ${w.studio.area ?? ""} ${w.song ?? ""}`.toLowerCase();
+      const hay = `${w.title} ${allArtists(w).join(" ")} ${w.studio.name} ${w.studio.area ?? ""} ${w.song ?? ""}`.toLowerCase();
       if (!f.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
     }
     return true;
@@ -109,7 +110,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
-  const artists = [...new Set(shown.map((w) => w.choreographer_name))];
+  const artists = [...new Set(shown.flatMap(allArtists))];
   const studioCount = new Set(shown.map((w) => w.studio.slug)).size;
 
   return (
@@ -173,7 +174,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                   {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />}
                   <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
                   <span className="rank">{i + 1}</span>
-                  <span><b>{w.choreographer_name}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
+                  <span><b>{artistNames(w)}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
                 </button>
                 );
               })}
