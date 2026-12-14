@@ -390,7 +390,7 @@ details summary { list-style: none; }
 .navname { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .pills a.navme { padding: 4px; } .navname { display: none; } }
 .themebtn { width: 36px; height: 36px; margin-left: 0; opacity: .8; }
-@media (max-width: 560px) { .pills a.hide-sm { display: none; } .logo { font-size: 21px; } .logo small { display: none; } .nav { padding-block: 14px; } }
+@media (max-width: 560px) { .logo { font-size: 21px; } .logo small { display: none; } }
 .pills a, .logo { white-space: nowrap; }
 
 /* Short filter bar: a When switch and one Filters button that opens styles and artist. */
@@ -1130,6 +1130,8 @@ html[data-intro="seen"] .intro { display: none; }
    wordmark, measured on its font: x-height top --xt, cap top --ct, letter centres --xc/--xu/--xe, the seat on the D --xd.
    Standing, the feet (94% down the dancer's box) are on --xt; sitting, the seat (65%) is on --ct. */
 .intro-mark > span { position: relative; display: inline-block; }
+/* Zero-size probe on the baseline: IntroSplash measures the letters from it and sets the --x* stops in px. */
+.intro-mark .iw-base { display: inline-block; width: 0; height: 0; }
 .intro-walker { --dw: .38em; --xt: .28em; --ct: .09em; --xc: .33em; --xu: .93em; --xe: 1.52em; --xd: 2.08em;
   --wy: calc(var(--xt) - .943 * var(--dw)); --sy: calc(var(--ct) - .655 * var(--dw));
   position: absolute; left: 0; top: 0; width: var(--dw); height: var(--dw); margin-left: calc(var(--dw) / -2); color: #F2ECE4;
@@ -1207,7 +1209,7 @@ html[data-intro="seen"] .intro { display: none; }
 .ha-b { width: 36%; aspect-ratio: 9 / 16; right: 4%; top: 24%; rotate: 7deg; }
 .ha-sticker { filter: drop-shadow(0 10px 20px rgba(0,0,0,.45)); }
 .ha-star { width: 20%; right: 8%; top: -4%; rotate: 14deg; }
-.hero.withart { padding-right: 0; }
+/* Under 980px the hero keeps the page's normal side margins (it used to drop the right one, so the search box touched the screen edge). */
 @media (min-width: 980px) {
   .hero.withart { padding-right: min(32vw, 400px); }
   .hero.withart h1 { font-size: clamp(46px, 6.4vw, 96px); }
@@ -1408,3 +1410,23 @@ button.regslot:hover { border-color: var(--accent); }
 .bankbox summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .bankbox .paysum { margin-top: 10px; }
 .doneicon { margin: 0 auto; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); font-size: 28px; }
+
+/* Wordmark typing (components/Wordmark.tsx) runs only from 1024px up: on narrower screens the growing word pushed the
+   header past the screen edge and the page resized with every word. Below that the logo is plain "cueD". */
+@media (max-width: 1023px) { .wordmark i, .wordmark .caret { display: none; } }
+
+/* Phone nav (up to 720px, where the one-line nav stops fitting once signed in): two rows. Logo, light/dark and the
+   account button on top; the page links (Workshops, Regulars, Studios...) as an even row of tabs underneath, so every
+   section is one tap away. The nav sits above the dark band instead of floating over the headline. */
+.navmain { display: contents; }
+@media (max-width: 720px) {
+  .topnav { position: relative; background: var(--stage); }
+  .stage { padding-top: 0; }
+  .nav { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 6px; row-gap: 2px; padding-block: 10px 0; }
+  .nav > .pills { display: contents; }
+  .navmain { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; scrollbar-width: none; border-top: 1px solid rgba(255,255,255,.1); margin-inline: -4px; }
+  .navmain::-webkit-scrollbar { display: none; }
+  .navmain a { flex: 1 0 auto; display: flex; justify-content: center; align-items: center; min-height: 46px; padding: 6px 10px; }
+  .pills .navmain a::after { left: 22%; right: 22%; bottom: 4px; }
+  .pills a.navcta { margin-left: 0; }
+}
