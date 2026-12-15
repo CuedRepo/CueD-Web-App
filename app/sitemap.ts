@@ -1,0 +1,35 @@
+import type { MetadataRoute } from "next";
+import { getStudios } from "@/lib/data";
+import { getPublicRegulars } from "@/lib/regulars-public";
+
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcued.in";
+
+// Rebuilt at most once an hour, so new studios show up without a deploy.
+export const revalidate = 3600;
+
+/** Public pages only: home (this week's workshops), studios, regular classes and about. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
+  const pages: MetadataRoute.Sitemap = [
+    { url: `${SITE}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: `${SITE}/studios`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE}/regulars`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE}/about`, changeFrequency: "monthly", priority: 0.4 },
+  ];
+  // If the database can't be reached, still serve the fixed pages rather than an error.
+  const [studios, regulars] = await Promise.all([
+    getStudios().catch(() => []),
+    getPublicRegulars().catch(() => []),
+  ]);
+  // The internal test studio is not a real listing.
+  const isTest = (name: string) => /^test\b/i.test(name.trim());
+  for (const s of studios) {
+    if (!s.slug || isTest(s.name)) continue;
+    pages.push({ url: `${SITE}/studios/${s.slug}`, lastModified: now, changeFrequency: "daily", priority: 0.7 });
+  }
+  for (const r of regulars) {
+    if (!r.studio.slug || isTest(r.studio.name)) continue;
+    pages.push({ url: `${SITE}/regulars/${r.studio.slug}`, lastModified: now, changeFrequency: "weekly", priority: 0.5 });
+  }
+  return pages;
+}
