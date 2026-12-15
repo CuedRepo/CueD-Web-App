@@ -10,6 +10,7 @@ import { gradient, initials } from "@/lib/styles";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { HeartIcon, NoteIcon, PinIcon, PlayIcon } from "./Icons";
 import { BookingSheet } from "./BookingSheet";
+import { ShareButton } from "./ShareButton";
 import { track } from "@/lib/track";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
 
@@ -152,9 +153,9 @@ function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClo
 
 /**
  * The top of a card: the studio's uploaded poster, or one drawn from the artist and song. Both are 4:3 so the grid
- * stays even. The date, tags and `action` (the Watch button) sit on top.
+ * stays even. The date, tags, `action` (the Watch button) and `share` sit on top.
  */
-export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode }) {
+export function Poster({ w, action, share }: { w: Workshop; action?: React.ReactNode; share?: React.ReactNode }) {
   const [zoom, setZoom] = useState(false);
   const src = cardImage(w);
   const d = dayParts(w.starts_at);
@@ -184,6 +185,7 @@ export function Poster({ w, action }: { w: Workshop; action?: React.ReactNode })
         <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
       </div>
       {action}
+      {share}
       {zoom && src && <PosterLightbox src={src} alt={`Poster: ${artistNames(w)}${w.song ? `, ${w.song}` : ""}`} onClose={() => setZoom(false)} />}
     </div>
   );
@@ -297,7 +299,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
       {showVideo && video ? (
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
+        <Poster w={w} share={children ? null : <ShareButton w={w} />} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
       )}
       <div className="cbody">
         {/* Every card keeps the same rows, so cards line up at one height; a missing detail gets a muted stand-in. */}

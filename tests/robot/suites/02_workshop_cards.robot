@@ -235,3 +235,15 @@ C-17 A class that has ended says so until midnight
     Get Attribute    ${card} >> .book    aria-disabled    ==    true
     Get Element Count    ${card} >> button.book    ==    0
     Get Element Count    ${card} >> .fullnote    ==    0
+
+C-06 Share opens a link to the workshop's own page
+    [Documentation]    Reads only: opens the share window, then the shared page and its preview picture.
+    Open Guest Page    /
+    Click    article.card >> nth=0 >> button.sharebtn
+    ${link}=    Get Property    dialog.sharesheet input    value
+    Should Contain    ${link}    /w/
+    ${path}=    Evaluate    "/w/" + $link.split("/w/")[1]
+    Open Guest Page    ${path}
+    Get Element Count    article.card    ==    1
+    ${image}=    Get Attribute    meta[property="og:image"]    content
+    Should Contain    ${image}    ${path}/card.jpg

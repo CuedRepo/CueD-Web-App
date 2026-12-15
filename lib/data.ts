@@ -212,6 +212,12 @@ export async function getWorkshop(id: string): Promise<Workshop | null> {
   return (await withStats([data as unknown as Row]))[0];
 }
 
+/** One approved workshop as its card needs it (with whether it can be booked now), for its shared page (/w/{id}). */
+export async function getWorkshopCard(id: string): Promise<Workshop | null> {
+  const w = await getWorkshop(id);
+  return w ? (await withBookingOpen([w]))[0] : null;
+}
+
 /** The public page slug of a studio login's own studio (for its "My page" link). */
 export async function getStudioSlug(studioId: string): Promise<string | null> {
   const supabase = await getSupabase();
