@@ -13,7 +13,7 @@ A-00 Sign-in page shows every option
     Get Element States    button:has-text("Continue with Google")    contains    visible
     Get Element States    [role="tab"]:has-text("Dancer")    contains    visible
     Get Element States    [role="tab"]:has-text("Studio")    contains    visible
-    Get Element States    [role="tab"]:has-text("Email")    contains    visible
+    Get Element States    input[name="to"][type="email"]    contains    visible
     Get Element States    a[href="/login?as=admin"]    contains    visible
 
 A-03 Apple sign-in
@@ -26,16 +26,23 @@ A-04 Email code
 
 A-05 Phone code
     [Tags]    pending    sms
-    Pending    Needs an SMS provider (Twilio, MSG91...) in Supabase.
+    Pending    Needs an SMS provider (MSG91, Twilio...) in Supabase and DLT registration; then turn it on in Admin → Sign-in options.
 
-A-05b Phone number that's too short is rejected
-    [Documentation]    Safe: a 5-digit number is refused before any SMS is sent.
+A-05b Phone sign-in follows the admin switch
+    [Documentation]    Off: even a direct link to the phone form shows the email form, with no Phone tab.
+    ...                On: a 5-digit number is refused before any SMS is sent.
     [Tags]    guest
     Open Guest Page    /login?kind=phone
-    Fill Text    input[name="to"]    12345
-    Click    button:has-text("Send code")
-    Wait For Page
-    Get Text    p.err[role="alert"]    ==    Enter a 10-digit Indian mobile number.
+    ${phone_on}=    Get Element Count    [role="tab"]:has-text("Phone")
+    IF    ${phone_on} == 0
+        Get Element Count    input[name="to"][type="tel"]    ==    0
+        Get Element States    input[name="to"][type="email"]    contains    visible
+    ELSE
+        Fill Text    input[name="to"]    12345
+        Click    button:has-text("Send code")
+        Wait For Page
+        Get Text    p.err[role="alert"]    ==    Enter a 10-digit Indian mobile number.
+    END
 
 A-06 Studio login with a wrong password
     [Tags]    guest    studio
