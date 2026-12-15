@@ -1,4 +1,4 @@
-import { addDays, istDay } from "@/lib/format";
+import { addDays, istDay } from "./format";
 
 /** Title for one day's row in "This week": Today, Tomorrow, or the weekday's full name (e.g. Saturday). */
 export function dayTitle(day: string, today: string): string {
