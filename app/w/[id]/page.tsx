@@ -33,14 +33,18 @@ export default async function SharedWorkshopPage({ params }: { params: Promise<{
   if (!w) notFound();
   const over = w.booking_state === "over" || w.booking_state === "removed";
   return (
-    <main className="wrap sharedw">
-      <h1 className="sr-only">{`${artistNames(w)} at ${w.studio.name}`}</h1>
-      {over && <p className="fine" role="status">This class is over. See what&apos;s coming up below.</p>}
-      <WorkshopCard w={w} />
-      <div className="sharedw-more">
-        <Link className="btn big" href="/">See all workshops</Link>
-        <Link className="btn ghost big" href={`/studios/${w.studio.slug}`}>More at {w.studio.name}</Link>
-      </div>
-    </main>
+    <>
+      {/* The site's header sits over this dark band, as on every page. */}
+      <section className="stage"><div className="wrap hero small"><h1>Dance <span>workshop</span></h1></div></section>
+      <main className="wrap sharedw">
+        <h2 className="sr-only">{`${artistNames(w)} at ${w.studio.name}`}</h2>
+        {over && <p className="fine" role="status">This class is over. See what&apos;s coming up below.</p>}
+        <WorkshopCard w={w} />
+        <div className="sharedw-more">
+          <Link className="btn big" href="/">See all workshops</Link>
+          <Link className="btn ghost big" href={`/studios/${w.studio.slug}`}>More at {w.studio.name}</Link>
+        </div>
+      </main>
+    </>
   );
 }

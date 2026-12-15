@@ -245,5 +245,8 @@ C-06 Share opens a link to the workshop's own page
     ${path}=    Evaluate    "/w/" + $link.split("/w/")[1]
     Open Guest Page    ${path}
     Get Element Count    article.card    ==    1
+    # The header must not cover the card: its Share button has to be clickable here too.
+    Click    article.card >> button.sharebtn
+    Get Element Count    dialog.sharesheet    ==    1
     ${image}=    Get Attribute    meta[property="og:image"]    content
     Should Contain    ${image}    ${path}/card.jpg
