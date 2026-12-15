@@ -1473,3 +1473,9 @@ button.regslot:hover { border-color: var(--accent); }
 .card .where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .card .cfoot .book { white-space: nowrap; }
 .card .fullnote { min-height: 1.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* This week on home: one row per day under the week's title. */
+.dayrail + .dayrail { margin-top: 22px; }
+.dayhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.dayhead h3 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: clamp(18px, 2.2vw, 22px); letter-spacing: -.01em; }
+.dayhead .range { font-family: var(--f-mono); font-size: 11px; color: var(--muted); letter-spacing: 0; }
