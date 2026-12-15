@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 // Fonts are bundled from npm (self-hosted), so builds never depend on reaching Google Fonts.
 import "@fontsource-variable/inter";
@@ -72,7 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap">
             <div className="footrow"><span>[Bengaluru]</span><p>Every dance workshop in the city, week by week. Find your main character moment.</p></div>
             <p className="footmark" aria-hidden="true">cue<b>D<DancerOnD /></b></p>
-            <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><span>Made for dancers, by dancers</span></div>
+            <div className="footbase"><span>© {new Date().getFullYear()} <span className="brandname">cueD</span></span><Link href="/about">About us · Made for dancers, by dancers</Link></div>
           </div>
         </footer>
         {/* Vercel Web Analytics: page views, no cookies. Only reports on the Vercel deployment. */}
