@@ -30,7 +30,7 @@ export function ShareButton({ w }: { w: Workshop }) {
 
   return (
     <>
-      <button type="button" className="sharebtn" onClick={share} aria-label={`Share ${artistNames(w)}'s workshop`}><ShareIcon /></button>
+      <button type="button" className="sharebtn" onClick={share} aria-label={`Share ${artistNames(w)}'s workshop`}><ShareIcon /><span className="tip" aria-hidden="true">Share</span></button>
       {url && <ShareWindow w={w} url={url} onClose={() => setUrl(null)} />}
     </>
   );
