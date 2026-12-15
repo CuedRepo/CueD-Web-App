@@ -19,6 +19,7 @@ drop policy if exists site_settings_read on public.site_settings;
 create policy site_settings_read on public.site_settings for select to anon, authenticated using (true);
 revoke insert, update, delete on public.site_settings from anon, authenticated;
 grant select on public.site_settings to anon, authenticated;
+grant all on public.site_settings to service_role;
 
 insert into public.site_settings (key, value) values ('phone_signin', 'false'::jsonb)
 on conflict (key) do nothing;
