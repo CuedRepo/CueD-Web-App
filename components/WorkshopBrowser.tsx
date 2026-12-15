@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { videoFirst } from "@/lib/card-order";
+import { weekRows } from "@/lib/day-rails";
 import { allArtists, artistNames } from "@/lib/collab";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
@@ -105,7 +106,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     const k = weekStart(istDay(w.starts_at));
     weeks.set(k, [...(weeks.get(k) ?? []), w]);
   }
-  const thisWeek = weekStart(istDay(new Date()));
+  const today = istDay(new Date());
+  const thisWeek = weekStart(today);
   // In each row, workshops with a video come first, then the rest, each soonest first; classes that are over go last
   // (lib/card-order.ts). A class that is over leaves the Trending row (which sits at the top) once it has ended.
   const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
@@ -213,7 +215,24 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 <h2>{label}</h2>
                 {diff <= 1 && <span className="range">{range}</span>}
               </div>
-              <CardRail label={label}>{videoFirst(ws).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+              {diff === 0 ? (
+                // This week: Mon – Fri together, then Saturday, then Sunday, so the weekend's busy days get their own rows.
+                weekRows(ws, today).map((row) => {
+                  const dates = row.first === row.last ? fmtShort(row.first) : `${fmtShort(row.first)} – ${fmtShort(row.last)}`;
+                  const n = row.items.length;
+                  return (
+                    <div className="dayrail" key={row.part}>
+                      <div className="dayhead">
+                        <h3>{row.title}</h3>
+                        <span className="range">{row.today && row.part !== "weekdays" ? "Today · " : ""}{dates} · {n} workshop{n === 1 ? "" : "s"}</span>
+                      </div>
+                      <CardRail label={`${row.title}, ${dates}`}>{videoFirst(row.items).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+                    </div>
+                  );
+                })
+              ) : (
+                <CardRail label={label}>{videoFirst(ws).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+              )}
             </section>
           );
         })}
