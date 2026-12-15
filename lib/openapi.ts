@@ -198,7 +198,7 @@ export const openapi = {
       patch: { summary: "Update profile", security: auth, requestBody: json({ type: "object", properties: { full_name: { type: "string" }, phone: { type: "string" }, age: { type: "integer" }, favourite_styles: { type: "array", items: { type: "string" } } } }), responses: { 200: { description: "Saved" }, 401: err } },
     },
     "/me/bookings": { get: { summary: "Signed-in dancer's bookings, each with ticket_code, ticket_url and checked_in_at", security: auth, responses: { 200: { description: "OK" }, 401: err } } },
-    "/auth/otp": { post: { summary: "Send a 6-digit sign-in code by email or SMS (new users get a dancer account)", requestBody: json({ type: "object", properties: { email: { type: "string" }, phone: { type: "string" }, name: { type: "string" } } }), responses: { 200: { description: "Sent" }, 403: err } } },
+    "/auth/otp": { post: { summary: "Send a 6-digit sign-in code by email, or by SMS when phone sign-in is on (new users get a dancer account)", requestBody: json({ type: "object", properties: { email: { type: "string" }, phone: { type: "string" }, name: { type: "string" } } }), responses: { 200: { description: "Sent" }, 403: err } } },
     "/auth/verify": {
       post: {
         summary: "Exchange the code for tokens",

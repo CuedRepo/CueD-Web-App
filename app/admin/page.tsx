@@ -32,6 +32,7 @@ import { KeepForm } from "@/components/KeepForm";
 import { importDanceInn, importDna, importRtribe, importVins, recentImportRuns, type ImportResult } from "@/lib/import-runner";
 import { focusPosters } from "@/lib/poster-focus-run";
 import { alertStats, sendDigest } from "@/lib/alerts-server";
+import { phoneSignInOn, setPhoneSignIn, siteSettingsReady } from "@/lib/site-settings";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -67,6 +68,18 @@ async function finishImport(r: ImportResult, studioPath: string, started: number
   revalidatePath("/admin");
   const faces = f && !f.error ? `&faces=${f.looked}.${f.faces}.${f.left}` : "";
   redirect(r.ok ? `/admin?imp=${r.created}.${r.updated}.${r.hidden}${faces}#imports` : `/admin?imp_err=${encodeURIComponent(r.error ?? "failed")}#imports`);
+}
+
+/** Admin → Sign-in options: turns SMS sign-in on the login page on or off. */
+async function togglePhoneSignIn(formData: FormData) {
+  "use server";
+  const { user, profile } = await getViewer();
+  if (!user || profile?.role !== "admin") redirect("/login?as=admin");
+  const on = formData.get("on") === "1";
+  const saved = await setPhoneSignIn(on, user.id);
+  revalidatePath("/admin");
+  revalidatePath("/login");
+  redirect(saved ? `/admin?phone=${on ? "on" : "off"}#signin` : "/admin?phone=failed#signin");
 }
 
 /** "Send today's alert digest now": the same run as the 8 am cron. Only workshops added since the last digest go out. */
@@ -285,6 +298,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const importRuns = await recentImportRuns();
   const alerts = await alertStats();
+  const [phoneOn, settingsReady] = await Promise.all([phoneSignInOn(), siteSettingsReady()]);
   const digestDone = (sp.digest ?? "").split(".").map(Number);
   const impDone = (sp.imp ?? "").split(".").map(Number);
   const facesDone = (sp.faces ?? "").split(".").map(Number);
@@ -560,6 +574,29 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
+
+        <div className="sechead" style={{ marginTop: 28 }} id="signin"><h2>Sign-in options</h2><span>Google and email codes are always on</span></div>
+        {sp.phone === "on" && <p className="ok" role="status">Phone sign-in is on. The login page now shows the Phone tab.</p>}
+        {sp.phone === "off" && <p className="ok" role="status">Phone sign-in is off. The login page shows email codes only.</p>}
+        {sp.phone === "failed" && <p className="err" role="alert">Couldn&apos;t save that. Try again.</p>}
+        {!settingsReady ? <p className="fine">Run migration 0041 in Supabase to get the phone sign-in switch. Until then phone sign-in stays off.</p> : (
+          <section className="panel">
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <b>Phone (SMS) sign-in</b> <span className={phoneOn ? "pill live" : "pill off"}>{phoneOn ? "On" : "Off"}</span>
+                <p className="fine" style={{ margin: "6px 0 0" }}>
+                  Dancers and artists get a 6-digit code by text. Turn it on only once an SMS provider (MSG91, Twilio…) is set up in
+                  Supabase and the DLT sender ID and template are approved; otherwise sign-in shows &ldquo;Couldn&apos;t send the text&rdquo;.
+                  Every text costs money, so keep Supabase&apos;s SMS rate limit low.
+                </p>
+              </div>
+              <form action={togglePhoneSignIn}>
+                <input type="hidden" name="on" value={phoneOn ? "0" : "1"} />
+                <PendingButton className={phoneOn ? "btn ghost" : "btn"} pendingText="Saving…">{phoneOn ? "Turn phone sign-in off" : "Turn phone sign-in on"}</PendingButton>
+              </form>
+            </div>
+          </section>
+        )}
 
         <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>

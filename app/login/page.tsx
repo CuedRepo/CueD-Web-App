@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
 import { KeepForm } from "@/components/KeepForm";
 import { PendingButton } from "@/components/PendingButton";
+import { phoneSignInOn } from "@/lib/site-settings";
 import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_ONLY_PASSWORD, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -37,12 +38,12 @@ async function withProvider(formData: FormData) {
   redirect(error || !data.url ? back(as, { error: "provider" }) : data.url);
 }
 
-/** Sends a one-time code (email or SMS). Email also carries a sign-in link. */
+/** Sends a one-time code (email, or SMS when an admin has turned phone sign-in on). Email also carries a sign-in link. */
 /** Sign-in problems come back as { error } and show in the form (KeepForm), keeping what was typed. */
 async function sendCode(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
   const as = personTab(formData.get("as"));
-  const kind = formData.get("kind") === "phone" ? "phone" : "email";
+  const kind = formData.get("kind") === "phone" && (await phoneSignInOn()) ? "phone" : "email";
   const raw = String(formData.get("to") ?? "").trim();
   const next = safeNext(formData.get("next"));
   const supabase = await getSupabase();
@@ -66,7 +67,7 @@ async function sendCode(formData: FormData): Promise<{ error: string } | undefin
 
 async function verifyCode(formData: FormData): Promise<{ error: string } | undefined> {
   "use server";
-  const kind = formData.get("kind") === "phone" ? "phone" : "email";
+  const kind = formData.get("kind") === "phone" && (await phoneSignInOn()) ? "phone" : "email";
   const to = String(formData.get("to") ?? "");
   const token = String(formData.get("code") ?? "").replace(/\D/g, "");
   const next = safeNext(formData.get("next"));
@@ -171,7 +172,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (user && !sp.step) redirect(profile?.role === "studio" ? "/dashboard" : profile?.role === "admin" ? "/admin" : as === "artist" ? safeNext(sp.next, "/artist") : "/me");
   // Artists land on /artist, which sends anyone not approved yet to the application.
   const next = safeNext(sp.next, as === "admin" ? "/admin" : as === "artist" ? "/artist" : "/me");
-  const kind = sp.kind === "phone" ? "phone" : "email";
+  const phoneSignIn = await phoneSignInOn();
+  const kind = phoneSignIn && sp.kind === "phone" ? "phone" : "email";
   const err = sp.error ? ERR[sp.error] ?? ERR["1"] : null;
 
   const otp = sp.step === "code" ? (
@@ -189,11 +191,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <button className="btn big google" type="submit"><GoogleIcon /> Continue with Google</button></form>
       {appleSignIn && <form action={withProvider}><input type="hidden" name="as" value={as} /><input type="hidden" name="next" value={next} /><input type="hidden" name="provider" value="apple" />
         <button className="btn big google" type="submit"><AppleIcon /> Continue with Apple</button></form>}
-      <div className="or"><span>or use a one-time code</span></div>
-      <div className="seg small" role="tablist">
-        <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
-        <Link role="tab" aria-selected={kind === "phone"} href={back(as, { kind: "phone" })}>Phone</Link>
-      </div>
+      <div className="or"><span>{phoneSignIn ? "or use a one-time code" : "or get a one-time code by email"}</span></div>
+      {phoneSignIn && (
+        <div className="seg small" role="tablist">
+          <Link role="tab" aria-selected={kind === "email"} href={back(as, { kind: "email" })}>Email</Link>
+          <Link role="tab" aria-selected={kind === "phone"} href={back(as, { kind: "phone" })}>Phone</Link>
+        </div>
+      )}
       <KeepForm action={sendCode} className="sheet-form">
         <input type="hidden" name="as" value={as} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="next" value={next} />
         {(as === "dancer" || as === "artist") && <label className="field">Your name (new accounts)<input name="name" autoComplete="name" /></label>}
