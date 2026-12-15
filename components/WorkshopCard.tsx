@@ -300,17 +300,15 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         <Poster w={w} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
       )}
       <div className="cbody">
-        {/* A drawn poster already shows the song in large type; only uploaded posters need it here. */}
-        {w.song && cardImage(w) && <div className="song"><NoteIcon /><span>{w.song}</span></div>}
+        {/* Every card keeps the same rows, so cards line up at one height; a missing detail gets a muted stand-in. */}
+        <div className={w.song ? "song" : "song none"}><NoteIcon /><span>{w.song || "Song to be announced"}</span></div>
         {/* A collab shows both artists: "A × B", and both handles. */}
         <p className="artist">{w.choreographer_name}{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span>{w.collab_name}</>}</p>
-        {(w.artist_instagram || w.collab_instagram) && (
-          <span className="handles">
-            {[w.artist_instagram, w.collab_instagram].filter((h): h is string => !!h).map((h) => (
-              <a key={h} className="handle" href={instagramProfileUrl(h)} target="_blank" rel="noopener noreferrer">@{h}</a>
-            ))}
-          </span>
-        )}
+        <span className="handles" aria-hidden={w.artist_instagram || w.collab_instagram ? undefined : true}>
+          {[w.artist_instagram, w.collab_instagram].filter((h): h is string => !!h).map((h) => (
+            <a key={h} className="handle" href={instagramProfileUrl(h)} target="_blank" rel="noopener noreferrer">@{h}</a>
+          ))}
+        </span>
         <div className="where">
           <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
         </div>
@@ -336,7 +334,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
             </>
           )}
         </div>
-        {!children && state === "full" && <FullNote w={w} />}
+        {!children && (state === "full" ? <FullNote w={w} /> : <p className="fullnote" aria-hidden="true" />)}
       </div>
       {booking && <BookingSheet w={w} onClose={() => setBooking(false)} onBooked={() => setFilled((n) => n + 1)} />}
     </article>
