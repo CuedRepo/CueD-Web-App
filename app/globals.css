@@ -1454,3 +1454,9 @@ button.regslot:hover { border-color: var(--accent); }
 .card .handles { display: flex; flex-wrap: wrap; gap: 2px 10px; align-self: flex-start; margin-top: -6px; }
 .card .handles .handle { margin-top: 0; }
 .collabadd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+
+/* Card rows scroll sideways and must clip everything in them. An absolute element whose nearest positioned ancestor
+   is outside the row (the collab card's screen-reader "and") escaped the clipping and made phone pages ~4x too wide,
+   so the full-screen intro stretched off screen. The rows (and the artist line) are now the box such elements use. */
+.cards.carousel, .trend { position: relative; }
+.card .artist { position: relative; }
