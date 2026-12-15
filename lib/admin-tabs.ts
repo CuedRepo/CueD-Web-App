@@ -9,6 +9,7 @@ export const ADMIN_TABS = [
   ["imports", "Imports"],
   ["alerts", "Alerts"],
   ["users", "Users"],
+  ["about", "About page"],
   ["settings", "Settings"],
 ] as const;
 
@@ -24,6 +25,7 @@ const FLAG_TAB: [string, AdminTab][] = [
   ["artist", "artists"], ["aq", "artists"], ["ast", "artists"],
   ["rqs", "requests"], ["rqstudio", "requests"],
   ["phone", "settings"],
+  ["about", "about"],
   ["coupon", "coupons"],
   ["digest", "alerts"], ["digest_err", "alerts"],
   ["imp", "imports"], ["imp_err", "imports"], ["faces", "imports"],

@@ -25,6 +25,7 @@ describe("adminTab", () => {
     expect(adminTab({ studio: "added", login: "Vins" })).toBe("studios");
     expect(adminTab({ teacher: "saved" })).toBe("studios");
     expect(adminTab({ phone: "on" })).toBe("settings");
+    expect(adminTab({ about: "saved" })).toBe("about");
     expect(adminTab({ rqs: "pending" })).toBe("requests");
     expect(adminTab({ aq: "" })).toBe("artists");
   });

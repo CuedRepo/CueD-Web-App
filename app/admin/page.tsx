@@ -35,6 +35,8 @@ import { alertStats, sendDigest } from "@/lib/alerts-server";
 import { phoneSignInOn, setPhoneSignIn, siteSettingsReady } from "@/lib/site-settings";
 import { ADMIN_TABS, adminTab, type AdminTab } from "@/lib/admin-tabs";
 import { AdminTabs } from "@/components/AdminTabs";
+import { AboutEditor } from "@/components/AboutEditor";
+import { getAbout } from "@/lib/about-server";
 
 /** A tab that isn't open skips its query: same type, empty value. */
 const skip = <T,>(v: T): Promise<T> => Promise.resolve(v);
@@ -315,7 +317,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const importRuns = on("imports") ? await recentImportRuns() : [];
   const alerts = on("alerts") ? await alertStats() : null;
-  const [phoneOn, settingsReady] = on("settings") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
+  const [phoneOn, settingsReady] = on("settings") || on("about") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
+  const about = on("about") ? await getAbout() : null;
   const tabLabel = ADMIN_TABS.find(([id]) => id === tab)![1];
   const digestDone = (sp.digest ?? "").split(".").map(Number);
   const impDone = (sp.imp ?? "").split(".").map(Number);
@@ -608,6 +611,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         </>)}
 
+        {on("about") && about && (<>
+        <div className="sechead" style={{ marginTop: 20 }}><h2>About page</h2><span><a href="/about" target="_blank" rel="noopener">getcued.in/about</a></span></div>
+        {sp.about === "saved" && <p className="ok" role="status">Saved. The About page shows the changes now.</p>}
+        {!settingsReady
+          ? <p className="fine">Run migrations 0041 and 0042 in Supabase to edit the About page here. Until then it shows the built-in text.</p>
+          : <section className="panel"><AboutEditor key={sp.v ?? ""} content={about} /></section>}
+        </>)}
         {on("settings") && (<>
         <div className="sechead" style={{ marginTop: 20 }} id="signin"><h2>Sign-in options</h2><span>Google and email codes are always on</span></div>
         {sp.phone === "on" && <p className="ok" role="status">Phone sign-in is on. The login page now shows the Phone tab.</p>}

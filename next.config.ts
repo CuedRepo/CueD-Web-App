@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
   },
   // PostHog's API paths end in "/"; don't redirect them.
   skipTrailingSlashRedirect: true,
+  // Admin → About page sends founder photos with the form (shrunk in the browser first). Vercel caps a request at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   serverExternalPackages: ["@vladmandic/face-api", "@tensorflow/tfjs", "@tensorflow/tfjs-backend-wasm", "sharp"],
   outputFileTracingIncludes: {
     "/admin": FACE_FILES,
