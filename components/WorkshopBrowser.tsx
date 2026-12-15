@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
 import { videoFirst } from "@/lib/card-order";
-import { byDay, dayTitle } from "@/lib/day-rails";
+import { weekRows } from "@/lib/day-rails";
 import { allArtists, artistNames } from "@/lib/collab";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
@@ -216,16 +216,17 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 {diff <= 1 && <span className="range">{range}</span>}
               </div>
               {diff === 0 ? (
-                // This week: one row per day (Today, Tomorrow, Saturday…), so a busy weekend isn't one long row.
-                byDay(ws).map(([day, items]) => {
-                  const title = dayTitle(day, today);
+                // This week: Mon – Fri together, then Saturday, then Sunday, so the weekend's busy days get their own rows.
+                weekRows(ws, today).map((row) => {
+                  const dates = row.first === row.last ? fmtShort(row.first) : `${fmtShort(row.first)} – ${fmtShort(row.last)}`;
+                  const n = row.items.length;
                   return (
-                    <div className="dayrail" key={day}>
+                    <div className="dayrail" key={row.part}>
                       <div className="dayhead">
-                        <h3>{title}</h3>
-                        <span className="range">{title === "Today" || title === "Tomorrow" ? `${fmtDay(day)} · ` : `${fmtShort(day)} · `}{items.length} workshop{items.length === 1 ? "" : "s"}</span>
+                        <h3>{row.title}</h3>
+                        <span className="range">{row.today && row.part !== "weekdays" ? "Today · " : ""}{dates} · {n} workshop{n === 1 ? "" : "s"}</span>
                       </div>
-                      <CardRail label={`${title}, ${fmtShort(day)}`}>{videoFirst(items).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+                      <CardRail label={`${row.title}, ${dates}`}>{videoFirst(row.items).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
                     </div>
                   );
                 })

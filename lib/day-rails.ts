@@ -1,18 +1,26 @@
-import { addDays, istDay } from "./format";
+import { addDays, istDay, weekStart } from "./format";
 
-/** Title for one day's row in "This week": Today, Tomorrow, or the weekday's full name (e.g. Saturday). */
-export function dayTitle(day: string, today: string): string {
-  if (day === today) return "Today";
-  if (day === addDays(today, 1)) return "Tomorrow";
-  return new Date(day + "T12:00:00Z").toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "long" });
-}
+/** The three rows of "This week" on home: the weekdays together, then Saturday, then Sunday. */
+export type WeekPart = "weekdays" | "sat" | "sun";
 
-/** Splits workshops into one group per day (IST), earliest day first. */
-export function byDay<T extends { starts_at: string }>(list: T[]): [string, T[]][] {
-  const days = new Map<string, T[]>();
-  for (const w of list) {
-    const d = istDay(w.starts_at);
-    days.set(d, [...(days.get(d) ?? []), w]);
-  }
-  return [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
+const PARTS: { part: WeekPart; title: string; from: number; to: number }[] = [
+  { part: "weekdays", title: "Mon – Fri", from: 0, to: 4 }, // days after the week's Monday
+  { part: "sat", title: "Saturday", from: 5, to: 5 },
+  { part: "sun", title: "Sunday", from: 6, to: 6 },
+];
+
+export type WeekRow<T> = { part: WeekPart; title: string; first: string; last: string; today: boolean; items: T[] };
+
+/**
+ * Splits one week's workshops into Mon – Fri, Saturday and Sunday (by the day in India), leaving out empty rows.
+ * `first`/`last` are the row's dates; `today` is true when today falls in it.
+ */
+export function weekRows<T extends { starts_at: string }>(list: T[], today: string): WeekRow<T>[] {
+  if (!list.length) return [];
+  const monday = weekStart(istDay(list[0].starts_at));
+  return PARTS.map(({ part, title, from, to }) => {
+    const first = addDays(monday, from), last = addDays(monday, to);
+    const items = list.filter((w) => { const d = istDay(w.starts_at); return d >= first && d <= last; });
+    return { part, title, first, last, today: today >= first && today <= last, items };
+  }).filter((r) => r.items.length > 0);
 }
