@@ -159,7 +159,7 @@ export async function notifyAdminsOfApplication(appId: string) {
   const subject = `New artist application: ${a.name} @${a.instagram}`;
   await sendEmail({
     to, subject,
-    html: wrap(`<p><b>${esc(a.name)}</b> (@${esc(a.instagram)}, ${esc(a.phone)}) applied for an artist account${a.claim_choreographer_id ? ", saying they're already on cueD" : ""}.</p>${button(`${siteUrl()}/admin#artists`, "Review in admin")}`),
+    html: wrap(`<p><b>${esc(a.name)}</b> (@${esc(a.instagram)}, ${esc(a.phone)}) applied for an artist account${a.claim_choreographer_id ? ", saying they're already on cueD" : ""}.</p>${button(`${siteUrl()}/admin?tab=artists`, "Review in admin")}`),
   });
 }
 

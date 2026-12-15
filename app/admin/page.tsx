@@ -33,7 +33,11 @@ import { importDanceInn, importDna, importRtribe, importVins, recentImportRuns, 
 import { focusPosters } from "@/lib/poster-focus-run";
 import { alertStats, sendDigest } from "@/lib/alerts-server";
 import { phoneSignInOn, setPhoneSignIn, siteSettingsReady } from "@/lib/site-settings";
+import { ADMIN_TABS, adminTab, type AdminTab } from "@/lib/admin-tabs";
+import { AdminTabs } from "@/components/AdminTabs";
 
+/** A tab that isn't open skips its query: same type, empty value. */
+const skip = <T,>(v: T): Promise<T> => Promise.resolve(v);
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const SRC: Record<string, string> = { web: "Website", android: "Android app", ios: "iOS app" };
@@ -79,7 +83,7 @@ async function togglePhoneSignIn(formData: FormData) {
   const saved = await setPhoneSignIn(on, user.id);
   revalidatePath("/admin");
   revalidatePath("/login");
-  redirect(saved ? `/admin?phone=${on ? "on" : "off"}#signin` : "/admin?phone=failed#signin");
+  redirect(saved ? `/admin?tab=settings&phone=${on ? "on" : "off"}` : "/admin?tab=settings&phone=failed");
 }
 
 /** "Send today's alert digest now": the same run as the 8 am cron. Only workshops added since the last digest go out. */
@@ -256,12 +260,25 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { profile } = await getViewer();
   if (profile?.role !== "admin") redirect("/login?as=admin");
-  const [all, o, dancers, studioRows] = await Promise.all([getAllWorkshopsForAdmin(), getOverview(), getDancerAccounts(), getStudiosForAdmin()]);
+  // One tab at a time (/admin?tab=…), and each tab loads only its own data.
+  const tab = adminTab(sp);
+  const on = (t: AdminTab) => tab === t;
+  const [all, o, dancers, studioRows] = await Promise.all([
+    on("listings") ? getAllWorkshopsForAdmin() : skip([] as Awaited<ReturnType<typeof getAllWorkshopsForAdmin>>),
+    on("overview") ? getOverview() : skip(null),
+    on("users") ? getDancerAccounts() : skip(null),
+    getStudiosForAdmin(),
+  ]);
   // Workshop requests (read-only), filtered by status and studio.
   const rqs = (["pending", "accepted", "declined", "withdrawn", "expired"] as const).includes(sp.rqs as RequestStatus) ? (sp.rqs as RequestStatus) : "";
   const rqStudio = /^[0-9a-f-]{36}$/i.test(sp.rqstudio ?? "") ? sp.rqstudio! : "";
   const [allTeachers, allPhotos, allArtists, apps, requests, phase1] = await Promise.all([
-    getTeachers(), getStudioPhotos(), getArtistsForAdmin(), getApplicationsForAdmin(), listRequestsForAdmin({ status: rqs, studioId: rqStudio }), getArtistVenueCounts(),
+    on("studios") ? getTeachers() : skip([] as Awaited<ReturnType<typeof getTeachers>>),
+    on("studios") ? getStudioPhotos() : skip([] as Awaited<ReturnType<typeof getStudioPhotos>>),
+    on("artists") ? getArtistsForAdmin() : skip([] as Awaited<ReturnType<typeof getArtistsForAdmin>>),
+    getApplicationsForAdmin(), // the Artists tab's badge
+    on("requests") ? listRequestsForAdmin({ status: rqs, studioId: rqStudio }) : skip([] as Awaited<ReturnType<typeof listRequestsForAdmin>>),
+    getArtistVenueCounts(), // Overview tiles and the Requests tab's badge
   ]);
   // Artists: search (name, @handle or cueD ID) and a status filter; most workshops first when not searching.
   const aq = (sp.aq ?? "").trim();
@@ -277,7 +294,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .map((g) => [...g].sort((a, b) => (b.user_id ? 1 : 0) - (a.user_id ? 1 : 0) || b.workshops - a.workshops));
   // Every coupon across studios, with confirmed uses and total discount given.
   const adminDb = getAdminSupabase();
-  const [{ data: couponData }, { data: redemptionData }] = adminDb
+  const [{ data: couponData }, { data: redemptionData }] = adminDb && on("coupons")
     ? await Promise.all([
         adminDb.from("coupons").select("id, studio_id, code, kind, value, max_discount_inr, min_order_inr, valid_from, valid_until, max_uses, active, created_at").order("created_at", { ascending: false }),
         adminDb.from("coupon_redemptions").select("coupon_id, discount_inr"),
@@ -296,9 +313,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const { data: ci } = (await getAdminSupabase()?.from("bookings").select("workshop_id").not("checked_in_at", "is", null).in("workshop_id", all.map((w) => w.id))) ?? { data: null };
     for (const r of ci ?? []) checkins.set(r.workshop_id as string, (checkins.get(r.workshop_id as string) ?? 0) + 1);
   }
-  const importRuns = await recentImportRuns();
-  const alerts = await alertStats();
-  const [phoneOn, settingsReady] = await Promise.all([phoneSignInOn(), siteSettingsReady()]);
+  const importRuns = on("imports") ? await recentImportRuns() : [];
+  const alerts = on("alerts") ? await alertStats() : null;
+  const [phoneOn, settingsReady] = on("settings") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
+  const tabLabel = ADMIN_TABS.find(([id]) => id === tab)![1];
   const digestDone = (sp.digest ?? "").split(".").map(Number);
   const impDone = (sp.imp ?? "").split(".").map(Number);
   const facesDone = (sp.faces ?? "").split(".").map(Number);
@@ -306,13 +324,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const maxStudio = Math.max(1, ...(o?.studios ?? []).map((r) => r.revenue_inr));
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>Platform <span>overview</span></h1>
-        {apps.length > 0 && <a className="adminbadge" href="#artists">{apps.length} artist application{apps.length > 1 ? "s" : ""} waiting</a>}</div></section>
+      <section className="stage"><div className="wrap hero small"><h1>{tab === "overview" ? <>Platform <span>overview</span></> : <>Admin · <span>{tabLabel}</span></>}</h1>
+        {apps.length > 0 && <a className="adminbadge" href="/admin?tab=artists">{apps.length} artist application{apps.length > 1 ? "s" : ""} waiting</a>}</div></section>
       <main className="wrap">
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
           <form action={signOutEverywhere}><button className="btn ghost" type="submit">Sign out of all devices</button></form>
           <form action="/auth/signout" method="post"><button className="btn ghost" type="submit">Sign out</button></form>
         </div>
+        <AdminTabs on={tab} badges={{ artists: apps.length, requests: phase1?.requests.pending ?? 0 }} />
+        {on("overview") && (<>
         {!o ? <p className="err" style={{ marginTop: 20 }}>Add SUPABASE_SERVICE_ROLE_KEY to see platform numbers.</p> : (
           <>
             <div className="tiles">
@@ -373,7 +393,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         )}
 
-        <div className="sechead" style={{ marginTop: 28 }} id="studios"><h2>Studio setup</h2></div>
+        </>)}
+
+        {on("studios") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="studios"><h2>Studio setup</h2></div>
         {sp.studio && <p className={["saved", "added"].includes(sp.studio) ? "ok" : "err"} role="status">{STUDIO_MSG[sp.studio] ?? STUDIO_MSG.failed}</p>}
         {sp.teacher && <p className={sp.teacher === "err" || sp.teacher === "name" ? "err" : "ok"} role="status">{{ saved: "Teacher saved.", removed: "Teacher removed.", moved: "Order updated.", name: "Add the teacher's name." }[sp.teacher] ?? "Couldn't save that teacher. Try again."}</p>}
         {sp.login && <p className="ok" role="status">Login ready. Username: <b>{sp.login}</b> · Password: <b>{sp.login}</b>. Ask the studio to change it under My studio → Account &amp; security.</p>}
@@ -430,7 +453,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </details>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="artists"><h2>Artists</h2><span>{allArtists.filter((a) => a.status === "approved").length} on cueD · {allArtists.filter((a) => a.status === "listed").length} listed · {allArtists.length} total</span></div>
+        </>)}
+
+        {on("artists") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="artists"><h2>Artists</h2><span>{allArtists.filter((a) => a.status === "approved").length} on cueD · {allArtists.filter((a) => a.status === "listed").length} listed · {allArtists.length} total</span></div>
         {sp.artist && <p className={["saved", "suspended", "restored", "merged", "approved", "rejected"].includes(sp.artist) ? "ok" : "err"} role="status">{ARTIST_MSG[sp.artist] ?? ARTIST_MSG.failed}{sp.artist === "merged" && sp.code ? ` Kept ${sp.code}.` : ""}{sp.why ? ` ${sp.why}` : ""}</p>}
         <div className="artistadmin">
           {apps.length > 0 && (
@@ -477,7 +503,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               ))}
             </section>
           )}
-          <form method="get" action="/admin#artists" className="row" role="search" style={{ marginBottom: 12 }}>
+          <form method="get" action="/admin" className="row" role="search" style={{ marginBottom: 12 }}>
+            <input type="hidden" name="tab" value="artists" />
             <label className="field" style={{ flex: "1 1 220px" }}>Search artists<input id="aq" name="aq" defaultValue={aq} placeholder="Name, @handle or cueD ID" autoCapitalize="none" /></label>
             <label className="field">Status<select id="ast" name="ast" defaultValue={ast}><option value="">All</option><option value="approved">On cueD</option><option value="listed">Listed</option><option value="suspended">Suspended</option></select></label>
             <button className="btn ghost" type="submit">Search</button>
@@ -550,8 +577,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="requests"><h2>Workshop requests</h2><span>{requests.length} shown</span></div>
-        <form method="get" action="/admin#requests" className="row" style={{ marginBottom: 12 }}>
+        </>)}
+
+        {on("requests") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="requests"><h2>Workshop requests</h2><span>{requests.length} shown</span></div>
+        <form method="get" action="/admin" className="row" style={{ marginBottom: 12 }}>
+          <input type="hidden" name="tab" value="requests" />
           <label className="field">Status<select id="rqs" name="rqs" defaultValue={rqs}><option value="">All</option>{Object.entries(STATUS_LABEL).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="field">Studio<select id="rqstudio" name="rqstudio" defaultValue={rqStudio}><option value="">All studios</option>{studioRows.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></label>
           <button className="btn ghost" type="submit">Filter</button>
@@ -575,7 +606,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="signin"><h2>Sign-in options</h2><span>Google and email codes are always on</span></div>
+        </>)}
+
+        {on("settings") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="signin"><h2>Sign-in options</h2><span>Google and email codes are always on</span></div>
         {sp.phone === "on" && <p className="ok" role="status">Phone sign-in is on. The login page now shows the Phone tab.</p>}
         {sp.phone === "off" && <p className="ok" role="status">Phone sign-in is off. The login page shows email codes only.</p>}
         {sp.phone === "failed" && <p className="err" role="alert">Couldn&apos;t save that. Try again.</p>}
@@ -598,7 +632,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </section>
         )}
 
-        <div className="sechead" style={{ marginTop: 28 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
+        </>)}
+
+        {on("users") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="dancers"><h2>User accounts</h2><span>{dancers ? `${dancers.length} newest` : "run migration 0010 to see emails"}</span></div>
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
             <thead><tr><th>Dancer</th><th>Email</th><th>Phone</th><th>Signed in with</th><th>Joined</th></tr></thead>
@@ -618,7 +655,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="coupons"><h2>Coupons</h2></div>
+        </>)}
+
+        {on("coupons") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="coupons"><h2>Coupons</h2></div>
         {sp.coupon && <p className="ok" role="status">{sp.coupon === "added" ? "Code created." : sp.coupon === "paused" ? "Code paused." : "Code is live again."}</p>}
         <div className="tablewrap" style={{ marginTop: 0 }}>
           <table>
@@ -667,7 +707,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </KeepForm>
         </details>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="alerts"><h2>Workshop alerts</h2><span>Daily digest about 8 am, only when something new drops</span></div>
+        </>)}
+
+        {on("alerts") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="alerts"><h2>Workshop alerts</h2><span>Daily digest about 8 am, only when something new drops</span></div>
         {sp.digest && <p className="ok" role="status">{digestDone[0] ? `Digest sent: ${digestDone[0]} new workshop${digestDone[0] === 1 ? "" : "s"} to ${digestDone[1] || 0} subscriber${digestDone[1] === 1 ? "" : "s"}.` : "Nothing new since the last digest, so no email went out."}</p>}
         {sp.digest_err && <p className="err" role="alert">Digest didn&apos;t send: {sp.digest_err}</p>}
         {!alerts ? <p className="fine">Run migration 0036 in Supabase to turn on workshop alerts.</p> : (
@@ -703,7 +746,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </section>
         )}
 
-        <div className="sechead" style={{ marginTop: 28 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
+        </>)}
+
+        {on("imports") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
         {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
         {sp.faces && <p className="ok" role="status">Posters looked at: {facesDone[0] || 0}, faces found on {facesDone[1] || 0}{facesDone[2] ? `; ${facesDone[2]} left for the next run` : ""}.</p>}
         {sp.imp_err && <p className="err" role="alert">Import didn&apos;t run: {sp.imp_err}</p>}
@@ -749,7 +795,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {importRuns[0] && importRuns[0].ok === null && <p className="fine">The last run never finished (it ran out of time). Press the button again.</p>}
         </section>
 
-        <div className="sechead" style={{ marginTop: 28 }} id="listings"><h2>All listings</h2><span><Link href="/submit">+ New workshop</Link></span></div>
+        </>)}
+
+        {on("listings") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="listings"><h2>All listings</h2><span><Link href="/submit">+ New workshop</Link></span></div>
         {sp.listing === "failed" && <p className="err" role="alert">Couldn&apos;t change that listing. Please try again.</p>}
         {sp.listing === "added" && <p className="ok" role="status">Workshop published. It&apos;s live on the site.</p>}
         {sp.listing === "saved" && <p className="ok" role="status">Workshop updated.</p>}
@@ -783,6 +832,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
+        </>)}
       </main>
     </>
   );

@@ -82,7 +82,7 @@ R-05 Claiming a listed artist links the same cueD ID (no second artist)
 *** Keywords ***
 Approve In Admin
     [Arguments]    ${handle}    ${button}
-    Open Signed In Page    ${ADMIN_STATE}    /admin#artists
+    Open Signed In Page    ${ADMIN_STATE}    /admin?tab=artists
     ${card}=    Set Variable    details.appcard:has(summary:has-text("${handle}"))
     Wait For Elements State    ${card}    attached
     ${open}=    Get Element Count    ${card}[open]

@@ -119,7 +119,7 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | { g
   if (!id || artistChanged) after(() => notifyArtistOfWorkshop(savedId!));
   revalidatePath("/");
   // Saved: the form opens the list itself (KeepForm "go"), so a slow list page can't make the save look failed.
-  return { go: isAdmin ? `/admin?listing=${id ? "saved" : "added"}#listings` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1" };
+  return { go: isAdmin ? `/admin?tab=listings&listing=${id ? "saved" : "added"}` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1" };
 }
 
 type Existing = { id: string; studio_id: string; hall_id?: string | null; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
@@ -156,7 +156,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
   const splits = canSubmit && splitStudio ? await getSplits((isAdmin ? getAdminSupabase() ?? (await getSupabase())! : (await getSupabase())!) as unknown as SupabaseClient, splitStudio) : null;
   const ownShare = w && splits ? splits.overrides.get(w.id) ?? null : null;
   const defaultShare = splits?.defaultShare ?? 70;
-  const cancel = isAdmin ? "/admin#listings" : "/dashboard/workshops";
+  const cancel = isAdmin ? "/admin?tab=listings" : "/dashboard/workshops";
   const v = (stored: string | number | null | undefined) => (stored == null ? "" : String(stored));
   // The picked artist. Older workshops not linked yet start with
   // their artist's name in the search box.

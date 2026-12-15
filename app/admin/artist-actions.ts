@@ -11,7 +11,7 @@ import { approveApplication, rejectApplication } from "@/lib/artist-accounts";
 import { notifyArtistOfDecision } from "@/lib/notify";
 
 /** Site-admin actions for the shared artist directory (/admin → Artists). Every one checks the admin role first. */
-const back = (q: string) => `/admin?${q}#artists`;
+const back = (q: string) => `/admin?tab=artists&${q}`;
 
 async function adminDb() {
   const { profile } = await getViewer();
