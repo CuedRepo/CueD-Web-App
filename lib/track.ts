@@ -3,13 +3,14 @@
 // Events (all carry the workshop's properties below):
 //   workshop_card_viewed  a card was at least half on screen (once per card per page)
 //   reel_played           Watch tapped on a card
+//   workshop_shared       Share tapped on a card (method: the phone's share menu, or our window with the link)
 //   studio_site_clicked   "Book on studio site ↗" tapped (an imported listing): the "we sent you X dancers" number
 //   booking_started       the booking sheet opened
 //   booking_completed     the booking sheet reached "done" (the server also sends booking_confirmed, lib/track-server.ts)
 import posthog from "posthog-js";
 import type { Workshop } from "./types";
 
-export type TrackEvent = "workshop_card_viewed" | "reel_played" | "studio_site_clicked" | "booking_started" | "booking_completed";
+export type TrackEvent = "workshop_card_viewed" | "reel_played" | "workshop_shared" | "studio_site_clicked" | "booking_started" | "booking_completed";
 
 /** What every workshop event says about the workshop. No personal data. */
 export function workshopProps(w: Workshop): Record<string, string | number | boolean | null> {
