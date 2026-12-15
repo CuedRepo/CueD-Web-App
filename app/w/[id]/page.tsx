@@ -7,7 +7,9 @@ import { artistNames } from "@/lib/collab";
 import { getWorkshopCard } from "@/lib/data";
 import { shareDetails, shareImagePath, sharePath, shareTitle } from "@/lib/share";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcued.in";
+// The live setting is https://getcued.in, which redirects to www. Some chat apps don't follow a redirect for the preview
+// picture, so its address goes straight to www.
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcued.in").replace("://getcued.in", "://www.getcued.in");
 const load = cache(getWorkshopCard);
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
