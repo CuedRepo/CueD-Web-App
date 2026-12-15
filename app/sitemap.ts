@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 import { getStudios } from "@/lib/data";
 import { getPublicRegulars } from "@/lib/regulars-public";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcued.in";
+// Always the canonical www host: the bare domain redirects to it, and sitemap URLs must not redirect.
+const SITE = "https://www.getcued.in";
 
 // Rebuilt at most once an hour, so new studios show up without a deploy.
 export const revalidate = 3600;
