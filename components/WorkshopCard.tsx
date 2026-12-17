@@ -152,13 +152,13 @@ function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClo
 }
 
 /**
- * The top of a card: the studio's uploaded poster, or one drawn from the artist and song. Both are 4:3 so the grid
- * stays even. The date, tags, `action` (the Watch button) and `share` sit on top.
+ * The top of a card: the studio's uploaded poster, or one drawn from the artist's initials. Both are 4:3 so the grid
+ * stays even. The tags (top left), `share` (the share and Interested buttons, top right), the song and artist
+ * (bottom left) and `action` (the Watch button, bottom right) sit on top.
  */
 export function Poster({ w, action, share }: { w: Workshop; action?: React.ReactNode; share?: React.ReactNode }) {
   const [zoom, setZoom] = useState(false);
   const src = cardImage(w);
-  const d = dayParts(w.starts_at);
   return (
     <div className={src ? "poster hasimg" : "poster drawn"} style={src ? undefined : { background: gradient(w.choreographer_name) }}>
       {src ? (
@@ -170,25 +170,78 @@ export function Poster({ w, action, share }: { w: Workshop; action?: React.React
       ) : (
         <div className="pdraw" aria-hidden="true">
           <span className="pinit">{initials(w.choreographer_name)}</span>
-          {w.song && <span className="psong">{w.song}</span>}
         </div>
       )}
       <div className="ptop">
         <span className="tags">
           {w.trending && <span className="tag hot">Trending</span>}
           {w.is_sample && <span className="tag">Sample</span>}
-          {w.external_source && <span className="tag" title="This studio isn't on cueD yet. Details are from its own website.">Unclaimed</span>}
+          {w.external_source && (
+            <span className="tag unclaimed" role="img" title="This studio isn't on cueD yet. Details are from its own website."
+              aria-label="Unclaimed: this studio isn't on cueD yet. Details are from its own website.">
+              <span aria-hidden="true">★</span><span className="ulbl" aria-hidden="true">Unclaimed</span>
+            </span>
+          )}
         </span>
       </div>
-      <div className="date">
-        <b>{d.date}</b>
-        <span>{d.month} · {d.weekday}<br />{fmtRange(w.starts_at, w.duration_minutes)}</span>
+      {/* Song and artist over the poster's dark lower edge. A missing song keeps its row with a muted stand-in. */}
+      <div className="ptitle">
+        <div className={w.song ? "song" : "song none"}><NoteIcon /><span>{w.song || "Song to be announced"}</span></div>
+        {/* A collab shows both artists: "A × B". */}
+        <p className="artist">{w.choreographer_name}{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span>{w.collab_name}</>}</p>
       </div>
       {action}
-      {share}
+      {share && <div className="pacts">{share}</div>}
       {zoom && src && <PosterLightbox src={src} alt={`Poster: ${artistNames(w)}${w.song ? `, ${w.song}` : ""}`} onClose={() => setZoom(false)} />}
     </div>
   );
+}
+
+/** "SAT" → "Sat", for the card's date line. */
+const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
+/**
+ * The "Watch choreo" hint: the first time cards with a video come into view on this device, the first one or two
+ * of them show a pill beside the play button for about 2.5 s. After that it's remembered and never shown again.
+ * It waits for the intro screen to finish, since cards under it count as "in view".
+ */
+const HINT_KEY = "cued:watch-hint";
+const HINT_MS = 2500;
+const HINT_MAX = 2;
+let hintsStarted = 0;
+function hintSeen() {
+  try { return localStorage.getItem(HINT_KEY) === "1"; } catch { return true; }
+}
+const introShowing = () => !!document.querySelector(".intro") && document.documentElement.dataset.intro !== "seen";
+
+function useWatchHint(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el || typeof IntersectionObserver === "undefined" || hintSeen()) return;
+    let visible = false, timer = 0;
+    const start = () => {
+      if (!visible || timer || introShowing() || hintSeen() || hintsStarted >= HINT_MAX) return;
+      hintsStarted++;
+      io.disconnect();
+      mo.disconnect();
+      setOn(true);
+      timer = window.setTimeout(() => {
+        setOn(false);
+        try { localStorage.setItem(HINT_KEY, "1"); } catch { /* private mode: it may show again, that's fine */ }
+      }, HINT_MS);
+    };
+    const io = new IntersectionObserver((entries) => {
+      visible = entries.some((e) => e.isIntersecting);
+      start();
+    }, { threshold: 0.6 });
+    // The intro marks itself seen on <html> when it's gone: check again then.
+    const mo = new MutationObserver(start);
+    io.observe(el);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] });
+    return () => { io.disconnect(); mo.disconnect(); window.clearTimeout(timer); };
+  }, [ref, enabled]);
+  return on;
 }
 
 /** The site a link goes to ("www.yoactiv.com"), for analytics. */
@@ -249,6 +302,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     window.addEventListener("cued:play", onPlay);
     return () => window.removeEventListener("cued:play", onPlay);
   }, [w.id]);
+  const hint = useWatchHint(cardRef, Boolean(video) && !children);
   const state: BookingState = now === null ? (w.booking_state ?? bookingState(w)) : bookingState({ ...w, seats_filled: filled }, now);
 
   function toggleVideo() {
@@ -294,32 +348,47 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     if (typeof server === "boolean" && server !== next) apply(server, server ? 2 : -2);
   }
 
+  const d = dayParts(w.starts_at);
+  const watch = video ? (
+    <>
+      <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button>
+      {/* One-time hint (see useWatchHint): a second way to start the same video, so it's hidden from screen readers. */}
+      {hint && <button type="button" className="watchhint" tabIndex={-1} aria-hidden="true" onClick={toggleVideo}>Watch choreo</button>}
+    </>
+  ) : null;
+  // Previews (cards with `children`, in dashboards) have neither share nor Interested.
+  const topButtons = children ? null : (
+    <>
+      <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
+      <ShareButton w={w} />
+    </>
+  );
+
   return (
     <article ref={cardRef} className="card" data-video={video?.kind ?? "none"}>
       {showVideo && video ? (
+        // The poster (with the share and Interested buttons) comes back when the video is closed.
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} share={children ? null : <ShareButton w={w} />} action={video ? <button type="button" className="watch" onClick={toggleVideo} aria-label={`Watch ${artistNames(w)}'s choreo`}><PlayIcon /><span className="lbl">Watch</span></button> : null} />
+        <Poster w={w} share={topButtons} action={watch} />
       )}
       <div className="cbody">
         {/* Every card keeps the same rows, so cards line up at one height; a missing detail gets a muted stand-in. */}
-        <div className={w.song ? "song" : "song none"}><NoteIcon /><span>{w.song || "Song to be announced"}</span></div>
-        {/* A collab shows both artists: "A × B", and both handles. */}
-        <p className="artist">{w.choreographer_name}{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span>{w.collab_name}</>}</p>
+        <p className="when">{cap(d.weekday)} {d.date} {cap(d.month)} · {fmtRange(w.starts_at, w.duration_minutes)}</p>
+        <div className="where">
+          <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
+        </div>
+        {/* A collab shows both handles. */}
         <span className="handles" aria-hidden={w.artist_instagram || w.collab_instagram ? undefined : true}>
           {[w.artist_instagram, w.collab_instagram].filter((h): h is string => !!h).map((h) => (
             <a key={h} className="handle" href={instagramProfileUrl(h)} target="_blank" rel="noopener noreferrer">@{h}</a>
           ))}
         </span>
-        <div className="where">
-          <span><PinIcon /> {w.studio.name}{w.studio.area ? `, ${w.studio.area}` : ""}</span>
-        </div>
         <FillBar filled={filled} capacity={w.capacity} />
         <div className="cfoot">
           <span className="price">{fmtINR(w.price_inr)}</span>
           {children ?? (
             <>
-              <button type="button" className="ibtn" aria-pressed={liked} aria-label="Interested" onClick={toggleInterest}><HeartIcon />{count}</button>
               {state === "over" || state === "removed" ? (
                 <span className="book over" aria-disabled="true">Ended</span>
               ) : state === "full" ? (

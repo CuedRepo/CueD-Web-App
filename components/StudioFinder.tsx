@@ -14,14 +14,14 @@ import { ChatIcon, SearchIcon } from "./Icons";
 
 export type FinderStudio = Studio & { upcoming: number };
 
-/** Compact "Studio" picker: choosing one goes straight to that studio's page, where its workshops can be booked. */
+/** Compact "All studios" picker: choosing one goes straight to that studio's page, where its workshops can be booked. */
 export function StudioSelect({ studios, id, dark }: { studios: Pick<Studio, "slug" | "name">[]; id: string; dark?: boolean }) {
   const router = useRouter();
   return (
     <label className={dark ? "studiopick dark" : "studiopick"}>
       <span className="sr-only">Go to a studio</span>
       <select id={id} defaultValue="" onChange={(e) => { if (e.target.value) router.push(`/studios/${e.target.value}`); }}>
-        <option value="" disabled>Studio</option>
+        <option value="" disabled>All studios</option>
         {[...studios].sort(byName).map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
       </select>
     </label>

@@ -126,16 +126,18 @@ P-09 All studios are A to Z, then the map, then near you
     ${order}=    Evaluate JavaScript    ${None}    () => { const all = document.getElementById("all-studios"), near = document.getElementById("near-you"), map = document.querySelector(".map"); return !!(all.compareDocumentPosition(near) & 4) && (!map || (!!(all.compareDocumentPosition(map) & 4) && !!(map.compareDocumentPosition(near) & 4))); }
     Should Be True    ${order}    Expected All studios, then the map, then Studios near you
 
-P-10 Studio dropdowns open the studio's page
+P-10 The studio dropdown opens the studio's page
     [Tags]    finder
-    FOR    ${path}    ${pick}    IN    /studios    studio-pick    /    ws-studio-pick
-        Open Guest Page    ${path}
-        ${slug}=    Get Attribute    select#${pick} option >> nth=1    value
-        Select Options By    select#${pick}    value    ${slug}
-        Wait For Condition    Url    contains    /studios/${slug}
-        Wait For Page
-        Get Element Count    article.card, .empty    >    0
-    END
+    # Only on /studios: home lists studios as chips instead ("All studios →"), so it has no dropdown.
+    Open Guest Page    /
+    Get Element Count    select#ws-studio-pick    ==    0
+    Open Guest Page    /studios
+    Get Text    select#studio-pick option >> nth=0    ==    All studios
+    ${slug}=    Get Attribute    select#studio-pick option >> nth=1    value
+    Select Options By    select#studio-pick    value    ${slug}
+    Wait For Condition    Url    contains    /studios/${slug}
+    Wait For Page
+    Get Element Count    article.card, .empty    >    0
 
 P-11 Near you never asks on load, and explains when location is off
     [Tags]    finder

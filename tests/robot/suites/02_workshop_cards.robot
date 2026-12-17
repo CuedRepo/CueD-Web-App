@@ -11,11 +11,16 @@ Test Tags           guest    cards
 C-01 Card shows only the agreed details
     Open Guest Page    /
     ${card}=    Set Variable    article.card >> nth=0
-    Get Element States    ${card} >> .artist    contains    visible
-    Get Element States    ${card} >> .where    contains    visible
-    Get Element States    ${card} >> .date    contains    visible
+    # On the poster: song and artist bottom left, Interested and Share together top right.
+    Get Element States    ${card} >> .poster .ptitle .song    contains    visible
+    Get Element States    ${card} >> .poster .ptitle .artist    contains    visible
+    Get Element States    ${card} >> .poster .pacts button[aria-label="Interested"]    contains    visible
+    Get Element States    ${card} >> .poster .pacts button.sharebtn    contains    visible
+    # In the body: date and time, then the studio and area.
+    Get Text    ${card} >> .cbody .when    matches    ^[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2} · .+[AP]M$
+    Get Element States    ${card} >> .cbody .where    contains    visible
     Get Element States    ${card} >> .price    contains    visible
-    Get Element States    ${card} >> button[aria-label="Interested"]    contains    visible
+    Get Element Count    ${card} >> .cfoot button[aria-label="Interested"]    ==    0
     ${kind}=    Get Attribute    ${card}    data-video
     IF    '${kind}' != 'none'    Get Element States    ${card} >> button.watch    contains    visible
     Get Element Count    ${card} >> .book    ==    1
@@ -94,7 +99,7 @@ C-06 Every card has a 4:3 poster, uploaded or drawn
     ${heights}=    Evaluate JavaScript    ${None}    () => new Set([...document.querySelectorAll(".cards")].slice(0, 1).flatMap((c) => [...c.querySelectorAll(".card .poster")].map((p) => Math.round(p.getBoundingClientRect().height)))).size
     Should Be Equal As Integers    ${heights}    1    Posters in one row of cards should all be the same height
 
-C-07 Default poster shows the artist's initials and the song (once, on the poster)
+C-07 Default poster shows the artist's initials, and the song only once
     [Tags]    poster
     Open Guest Page    /
     ${n}=    Get Element Count    article.card .poster.drawn
@@ -103,8 +108,10 @@ C-07 Default poster shows the artist's initials and the song (once, on the poste
     ${init}=    Get Text    ${card} >> .pinit
     Should Match Regexp    ${init}    ^[A-Z0-9]{1,2}$
     Get Element Count    ${card} >> .pmark    ==    0
-    # The song is shown big on a drawn poster, so the card body does not repeat it.
-    Get Element Count    ${card} >> .song    ==    0
+    # The song is in the poster's bottom-left title, not printed again across the drawing.
+    Get Element Count    ${card} >> .psong    ==    0
+    Get Element Count    ${card} >> .song    ==    1
+    Get Element Count    ${card} >> .cbody .song    ==    0
 
 C-08 Uploaded poster opens full size
     [Tags]    poster

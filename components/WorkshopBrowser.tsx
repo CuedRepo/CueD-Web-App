@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Studio, Workshop } from "@/lib/types";
 import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/lib/format";
@@ -10,7 +10,6 @@ import { allArtists, artistNames } from "@/lib/collab";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
-import { StudioSelect } from "./StudioFinder";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 
 const WHEN = [
@@ -109,12 +108,37 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   const today = istDay(new Date());
   const thisWeek = weekStart(today);
   // In each row, workshops with a video come first, then the rest, each soonest first; classes that are over go last
-  // (lib/card-order.ts). A class that is over leaves the Trending row (which sits at the top) once it has ended.
+  // (lib/card-order.ts). A class that is over leaves the Trending row once it has ended.
   const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
   const artists = [...new Set(shown.flatMap(allArtists))];
   const studioCount = new Set(shown.map((w) => w.studio.slug)).size;
+  const hasThisWeek = !lockStudio && weeks.has(thisWeek);
+
+  const trendingRow = !filtersOn && trending.length > 0 && (
+    <section className="sect" aria-label="Trending">
+      <div className="sechead"><h2>Trending now</h2></div>
+      <div className="trend">
+        {trending.map((w, i) => {
+          const hearts = liveCounts[w.id] ?? w.interested;
+          const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
+          // The studio's poster when there is one (same as on the workshop card), else the drawn gradient.
+          const poster = cardImage(w);
+          return (
+          <button key={w.id} type="button" className={poster ? "tcard hasimg" : "tcard"} style={poster ? undefined : { background: gradient(w.choreographer_name) }}
+            onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster, same as the workshop card */}
+            {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />}
+            <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
+            <span className="rank">{i + 1}</span>
+            <span><b>{artistNames(w)}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
+          </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -127,19 +151,13 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               <span className="hr-line">One platform. <span>Every studio, every workshop.</span></span>
             </h1>
           )}
-          <div className="searchrow">
-            <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
-              <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
-              {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
-              <button type="submit" className="go" aria-label="Search"><SearchIcon /></button>
-            </form>
-            {!lockStudio && studios.length > 0 && <StudioSelect studios={studios} id="ws-studio-pick" dark />}
+          <div className="statsrow">
+            <div className="stats" aria-live="polite">
+              <div><b>{shown.length}</b>workshop{shown.length === 1 ? "" : "s"}{filtersOn ? " found" : ""}</div>
+              <div><b>{artists.length}</b>artist{artists.length === 1 ? "" : "s"}</div>
+              {!lockStudio && <div><b>{filtersOn ? studioCount : studios.length}</b>studio{(filtersOn ? studioCount : studios.length) === 1 ? "" : "s"}</div>}
+            </div>
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
-          </div>
-          <div className="stats" aria-live="polite">
-            <div><b>{shown.length}</b>workshop{shown.length === 1 ? "" : "s"}{filtersOn ? " found" : ""}</div>
-            <div><b>{artists.length}</b>artist{artists.length === 1 ? "" : "s"}</div>
-            {!lockStudio && <div><b>{filtersOn ? studioCount : studios.length}</b>studio{(filtersOn ? studioCount : studios.length) === 1 ? "" : "s"}</div>}
           </div>
           {!lockStudio && studios.length > 0 && (
             <nav className="studiorow" aria-label="Studios">
@@ -161,29 +179,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
 
       <main className="wrap" id="results">
         {top}
-        {!filtersOn && trending.length > 0 && (
-          <section className="sect" aria-label="Trending">
-            <div className="sechead"><h2>Trending now</h2></div>
-            <div className="trend">
-              {trending.map((w, i) => {
-                const hearts = liveCounts[w.id] ?? w.interested;
-                const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
-                // The studio's poster when there is one (same as on the workshop card), else the drawn gradient.
-                const poster = cardImage(w);
-                return (
-                <button key={w.id} type="button" className={poster ? "tcard hasimg" : "tcard"} style={poster ? undefined : { background: gradient(w.choreographer_name) }}
-                  onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster, same as the workshop card */}
-                  {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />}
-                  <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
-                  <span className="rank">{i + 1}</span>
-                  <span><b>{artistNames(w)}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
-                </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        {/* A studio's page keeps Trending at the top; home shows it under This week (or first, if nothing is on this week). */}
+        {(lockStudio || !hasThisWeek) && trendingRow}
         {filtersOn && (
           <div className="filterbar" role="status">
             <span className="filterchip">
@@ -210,21 +207,23 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
           // Later weeks are titled by their dates, so the range isn't repeated beside them.
           const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : range;
           return (
-            <section className="week" key={wk}>
+            <Fragment key={wk}>
+            <section className="week">
               <div className="weekhead">
                 <h2>{label}</h2>
                 {diff <= 1 && <span className="range">{range}</span>}
               </div>
               {diff === 0 ? (
                 // This week: Mon – Fri together, then Saturday, then Sunday, so the weekend's busy days get their own rows.
+                // The dates are the row's title; the day names go in the small line beside them.
                 weekRows(ws, today).map((row) => {
-                  const dates = row.first === row.last ? fmtShort(row.first) : `${fmtShort(row.first)} – ${fmtShort(row.last)}`;
+                  const dates = dateSpan(row.first, row.last);
                   const n = row.items.length;
                   return (
                     <div className="dayrail" key={row.part}>
                       <div className="dayhead">
-                        <h3>{row.title}</h3>
-                        <span className="range">{row.today && row.part !== "weekdays" ? "Today · " : ""}{dates} · {n} workshop{n === 1 ? "" : "s"}</span>
+                        <h3>{dates}</h3>
+                        <span className="range">{row.today && row.part !== "weekdays" ? "Today · " : ""}{row.title} · {n} workshop{n === 1 ? "" : "s"}</span>
                       </div>
                       <CardRail label={`${row.title}, ${dates}`}>{videoFirst(row.items).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
                     </div>
@@ -234,11 +233,28 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
                 <CardRail label={label}>{videoFirst(ws).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
               )}
             </section>
+            {diff === 0 && trendingRow}
+            </Fragment>
           );
         })}
       </main>
+
+      {/* Search floats at the bottom of the screen (globals.css, "Search dock"). */}
+      <div className="searchdock">
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); showResults(); }}>
+          <input id="q" type="search" enterKeyHint="search" aria-label="Search songs, artists, studios" placeholder="Search songs, artists, studios" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setVia(null); }} />
+          {filtersOn && <button type="button" className="clear" aria-label="Clear search" onClick={clearAll}>×</button>}
+          <button type="submit" className="go" aria-label="Search"><SearchIcon /></button>
+        </form>
+      </div>
     </>
   );
+}
+
+/** A This week row's dates: "20 Dec", "14 – 18 Dec", or "29 Dec – 2 Jan" across a month end. */
+function dateSpan(first: string, last: string) {
+  if (first === last) return fmtShort(first);
+  return first.slice(0, 7) === last.slice(0, 7) ? `${Number(first.slice(8))} – ${fmtShort(last)}` : `${fmtShort(first)} – ${fmtShort(last)}`;
 }
 
 /** A row of workshop cards as a sideways carousel (each week on home, all upcoming on a studio's page): swipe on phones, arrows on bigger screens. */

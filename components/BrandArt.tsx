@@ -7,9 +7,9 @@ import { Stunt, type StuntPose } from "./Stunt";
 export function HeroArt() {
   return (
     <div className="heroart" aria-hidden="true">
-      <img className="ha-poster ha-a" src="/brand/dance-up.webp" alt="" />
-      <img className="ha-poster ha-b" src="/brand/red-dancer.webp" alt="" />
-      <img className="ha-sticker ha-star" src="/brand/star-halftone.webp" alt="" />
+      <img className="ha-poster ha-a" src="/brand/dance-up.webp" alt="" loading="lazy" />
+      <img className="ha-poster ha-b" src="/brand/red-dancer.webp" alt="" loading="lazy" />
+      <img className="ha-sticker ha-star" src="/brand/star-halftone.webp" alt="" loading="lazy" />
     </div>
   );
 }
