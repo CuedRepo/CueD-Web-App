@@ -116,9 +116,10 @@ C-07 Default poster shows the artist's initials, and the song only once
 C-08 Uploaded poster opens full size
     [Tags]    poster
     Open Guest Page    /
-    ${n}=    Get Element Count    article.card .poster.hasimg
-    Skip If    ${n} == 0    No workshop has an uploaded poster yet.
-    ${card}=    Set Variable    article.card:has(.poster.hasimg) >> nth=0
+    # Live listings only: sample listings use the bundled pictures in /sample-artists.
+    ${n}=    Get Element Count    ${REAL_CARD}:has(.poster.hasimg)
+    Skip If    ${n} == 0    No live workshop has an uploaded poster yet.
+    ${card}=    Set Variable    ${REAL_CARD}:has(.poster.hasimg) >> nth=0
     Get Attribute    ${card} >> img.pimg    src    contains    /storage/v1/object/public/workshop-media/
     Click    ${card} >> button.pzoom
     Wait For Elements State    dialog.lightbox    visible
@@ -142,9 +143,9 @@ C-09 Artist's Instagram handle links to their profile
 C-10 No Watch button on a live workshop without a video
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${REAL_CARD}[data-video="none"]
+    ${n}=    Get Element Count    ${REAL_CARD}\[data-video="none"]
     Skip If    ${n} == 0    Every live workshop has a video.
-    Get Element Count    ${REAL_CARD}[data-video="none"] >> button.watch    ==    0
+    Get Element Count    ${REAL_CARD}\[data-video="none"] >> button.watch    ==    0
 
 C-11 YouTube plays inside the card
     [Tags]    video
@@ -166,9 +167,11 @@ C-12 Uploaded video plays inside the card, with sound or a working sound button
     ...                "Tap for sound" turns the sound on and then disappears.
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${REAL_CARD}[data-video="file"]
+    ${n}=    Get Element Count    ${REAL_CARD}\[data-video="file"]
     Skip If    ${n} == 0    No workshop has an uploaded video yet.
-    ${card}=    Set Variable    ${REAL_CARD}[data-video="file"] >> nth=0
+    # Held by its id: the "Sample" tag is on the poster, which the video replaces once it opens.
+    ${id}=    Get Attribute    ${REAL_CARD}\[data-video="file"] >> nth=0    data-id
+    ${card}=    Set Variable    article.card[data-id="${id}"]
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video.file video    visible
     Get Attribute    ${card} >> .video video    playsinline    ==    ${EMPTY}
@@ -211,9 +214,11 @@ C-15 Sample clip says it has no sound
     ...                nothing, the card says so.
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${SAMPLE_CARD}[data-video="file"]
+    ${n}=    Get Element Count    ${SAMPLE_CARD}\[data-video="file"]
     Skip If    ${n} == 0    No sample listing with the bundled clip is up.
-    ${card}=    Set Variable    ${SAMPLE_CARD}[data-video="file"] >> nth=0
+    # Held by its id: the "Sample" tag is on the poster, which the video replaces once it opens.
+    ${id}=    Get Attribute    ${SAMPLE_CARD}\[data-video="file"] >> nth=0    data-id
+    ${card}=    Set Variable    article.card[data-id="${id}"]
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .vnote    visible    timeout=10s
     Get Text    ${card} >> .vnote    ==    No sound in this clip
@@ -241,7 +246,8 @@ C-17 A class that has ended says so until midnight
     ${card}=    Set Variable    article.card:has(.book:text-is("Ended")) >> nth=0
     Get Attribute    ${card} >> .book    aria-disabled    ==    true
     Get Element Count    ${card} >> button.book    ==    0
-    Get Element Count    ${card} >> .fullnote    ==    0
+    # The note row stays (it keeps every card the same height) but is empty: no "Walk-ins?" link.
+    Get Text    ${card} >> .fullnote    ==    ${EMPTY}
 
 C-06 Share opens a link to the workshop's own page
     [Documentation]    Reads only: opens the share window, then the shared page and its preview picture.

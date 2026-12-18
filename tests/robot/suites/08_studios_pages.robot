@@ -43,7 +43,7 @@ P-03 Unknown studio shows not found
     Open Guest Page    /
     ${status}=    Go To    ${BASE_URL}/studios/does-not-exist
     Should Be Equal As Integers    ${status}    404
-    Get Text    body    contains    could not be found
+    Get Text    body    contains    This page has left the stage
 
 P-04 Studio page shows its refund policy
     [Tags]    policy
@@ -106,16 +106,16 @@ P-08 Search filters studios by name, area or address
     [Tags]    finder
     Open Guest Page    /studios
     Get Text    .hero h1    ==    Find your studio
-    ${all}=    Get Element Count    #all-studios .scard
-    ${area}=    Get Text    #all-studios .scard >> nth=0 >> span >> nth=1
+    ${all}=    Get Element Count    \#all-studios .scard
+    ${area}=    Get Text    \#all-studios .scard >> nth=0 >> span >> nth=1
     Fill Text    id=sq    zzzz-no-such-studio
-    Get Element Count    #all-studios .scard    ==    0
-    Get Text    #all-studios .empty    contains    No studio matches
+    Get Element Count    \#all-studios .scard    ==    0
+    Get Text    \#all-studios .empty    contains    No studio matches
     Fill Text    id=sq    ${EMPTY}
-    Get Element Count    #all-studios .scard    ==    ${all}
-    ${name}=    Get Text    #all-studios .scard >> nth=0 >> b
+    Get Element Count    \#all-studios .scard    ==    ${all}
+    ${name}=    Get Text    \#all-studios .scard >> nth=0 >> b
     Fill Text    id=sq    ${name}
-    Get Text    #all-studios .scard >> nth=0 >> b    ==    ${name}
+    Get Text    \#all-studios .scard >> nth=0 >> b    ==    ${name}
 
 P-09 All studios are A to Z, then the map, then near you
     [Tags]    finder
@@ -142,17 +142,17 @@ P-10 The studio dropdown opens the studio's page
 P-11 Near you never asks on load, and explains when location is off
     [Tags]    finder
     Open Guest Page    /studios
-    Get Element Count    #near-you .scard    ==    0
+    Get Element Count    \#near-you .scard    ==    0
     # Location refused: stubbed in the page so no real permission prompt appears.
     Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok, err) => err({ code: 1 }) } })
-    Click    #near-you button:has-text("Show studios near me")
-    Get Text    #near-you .err    ==    Location is off.
+    Click    \#near-you button:has-text("Show studios near me")
+    Get Text    \#near-you .err    ==    Location is off.
     # Location allowed: Koramangala.
     Evaluate JavaScript    ${None}    () => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 12.9352, longitude: 77.6245 } }) } })
-    Click    #near-you button:has-text("Show studios near me")
-    ${n}=    Get Element Count    #near-you .scard
+    Click    \#near-you button:has-text("Show studios near me")
+    ${n}=    Get Element Count    \#near-you .scard
     Skip If    ${n} == 0    No studio has a map pin yet.
-    Get Text    #near-you .scard >> nth=0 >> .dist    matches    ^[0-9.]+ (m|km) away$
+    Get Text    \#near-you .scard >> nth=0 >> .dist    matches    ^[0-9.]+ (m|km) away$
 
 P-12 Studio gallery opens, steps through and closes
     [Documentation]    Reads only. Opens the first studio page that has a Gallery.

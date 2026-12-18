@@ -365,7 +365,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   );
 
   return (
-    <article ref={cardRef} className="card" data-video={video?.kind ?? "none"}>
+    <article ref={cardRef} className="card" data-id={w.id} data-video={video?.kind ?? "none"}>
       {showVideo && video ? (
         // The poster (with the share and Interested buttons) comes back when the video is closed.
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
