@@ -156,6 +156,28 @@ function PosterLightbox({ src, alt, onClose }: { src: string; alt: string; onClo
  * stays even. The tags (top left), `share` (the share and Interested buttons, top right), the song and artist
  * (bottom left) and `action` (the Watch button, bottom right) sit on top.
  */
+/** A small star on posters from studios not on cueD yet. Tapping it shows "Unclaimed"; tapping again, Escape or a tap elsewhere hides it. */
+function UnclaimedTag() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <button ref={ref} type="button" className={open ? "tag unclaimed open" : "tag unclaimed"}
+      aria-expanded={open} title="This studio isn't on cueD yet. Details are from its own website."
+      aria-label="Unclaimed: this studio isn't on cueD yet. Details are from its own website."
+      onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+      <span aria-hidden="true">★</span>{open && <span className="ulbl" aria-hidden="true">Unclaimed</span>}
+    </button>
+  );
+}
+
 export function Poster({ w, action, share }: { w: Workshop; action?: React.ReactNode; share?: React.ReactNode }) {
   const [zoom, setZoom] = useState(false);
   const src = cardImage(w);
@@ -176,12 +198,7 @@ export function Poster({ w, action, share }: { w: Workshop; action?: React.React
         <span className="tags">
           {w.trending && <span className="tag hot">Trending</span>}
           {w.is_sample && <span className="tag">Sample</span>}
-          {w.external_source && (
-            <span className="tag unclaimed" role="img" title="This studio isn't on cueD yet. Details are from its own website."
-              aria-label="Unclaimed: this studio isn't on cueD yet. Details are from its own website.">
-              <span aria-hidden="true">★</span><span className="ulbl" aria-hidden="true">Unclaimed</span>
-            </span>
-          )}
+          {w.external_source && <UnclaimedTag />}
         </span>
       </div>
       {/* Song and artist over the poster's dark lower edge. A missing song keeps its row with a muted stand-in. */}
