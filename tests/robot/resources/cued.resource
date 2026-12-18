@@ -101,7 +101,15 @@ Keep Session Fresh
 
 Wait For Interest Saved
     [Documentation]    Taps the heart and waits for the server to answer, so a reload can't cut the request off.
+    ...                Built-in sample listings (ids like "sample-3", when the site runs without a database) only
+    ...                count on the device and send nothing, so for those it just taps.
     [Arguments]    ${heart}
+    ${id}=    Evaluate JavaScript    ${heart}    (el) => el.closest("article.card").dataset.id
+    ${saved}=    Evaluate    re.fullmatch(r"[0-9a-fA-F-]{36}", $id) is not None    modules=re
+    IF    not ${saved}
+        Click    ${heart}
+        RETURN
+    END
     ${resp}=    Promise To    Wait For Response    matcher=**/interest    timeout=10s
     Click    ${heart}
     Wait For    ${resp}

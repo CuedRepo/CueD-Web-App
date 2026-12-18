@@ -6,8 +6,9 @@ import { Stunt } from "./Stunt";
 import { FOOTER_VIEW_EVENT } from "./DancerOnD";
 
 /**
- * The home page dancer's route: sits on the DANCE UP poster, jumps onto the search bar and grooves, jumps down
- * beside "Trending now" and walks along that line, jumps onto the first workshop card, grooves and vanishes. If the
+ * The home page dancer's route: sits on the DANCE UP poster, jumps onto the first workshop card and grooves, jumps
+ * down beside "Trending now" (under This week) and walks along that line, then vanishes. On phones the poster is
+ * hidden, so the dancer only shows on the footer's D. If the
  * footer is on screen it then appears on the big D there (which sits for a while, then plays its own routine);
  * otherwise it starts again from the poster. Scrolling down to the footer also sends it straight to the D, and it
  * keeps dancing there while the footer is in view; once the footer is scrolled away it goes back to the poster.
@@ -97,8 +98,13 @@ export function DancerJourney() {
       let at = seat, rot = deg;
       const hop = (to: Pt) => { segs.push(jump(at, to, w, rot), hold(to, "crouch", 260)); at = to; rot = 0; };
 
-      const search = document.querySelector(".search");
+      // The hero's search box, where a page has one (home's search floats at the bottom of the screen, so it's skipped).
+      const search = document.querySelector(".stage .search");
       if (search) { hop(topAt(search, 0.78)); segs.push(groove(at, 4)); }
+
+      // Then the first card, and then Trending, which sits under This week's cards.
+      const card = document.querySelector("#results .cards > *");
+      if (card) { hop(topAt(card, 0.5)); segs.push(groove(at, 6)); }
 
       const trend = document.querySelector("#results .trend");
       const head = document.querySelector("#results .sechead h2");
@@ -112,8 +118,6 @@ export function DancerJourney() {
         if (x1 > x0 + 40) { segs.push(walk(at, { x: x1, y })); at = { x: x1, y }; }
       }
 
-      const card = document.querySelector("#results .cards > *");
-      if (card) { hop(topAt(card, 0.5)); segs.push(groove(at, 6)); }
       segs.push(vanish(at));
 
       const t0 = performance.now();

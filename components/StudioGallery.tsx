@@ -6,8 +6,8 @@ type Photo = { id: string; url: string };
 
 /**
  * Gallery on a studio's page: square thumbnails; tapping one opens a full-screen viewer (the poster lightbox's
- * dialog) with previous/next, swipe, arrow keys, Esc or tap outside to close, and "3 / 8". Focus goes back to
- * the thumbnail on close.
+ * dialog) with previous/next, swipe, arrow keys, Esc or tap outside to close, and "3 / 8". On close, focus goes back
+ * to the thumbnail that opened it (as for any dialog), whichever photo was showing last.
  */
 export function StudioGallery({ photos, studio }: { photos: Photo[]; studio: string }) {
   const [at, setAt] = useState<number | null>(null);
@@ -26,20 +26,18 @@ export function StudioGallery({ photos, studio }: { photos: Photo[]; studio: str
         ))}
       </ul>
       {at !== null && (
-        <Viewer photos={photos} start={at} studio={studio} onClose={(last) => { setAt(null); thumbs.current[last]?.focus(); }} />
+        <Viewer photos={photos} start={at} studio={studio} onClose={() => { thumbs.current[at]?.focus(); setAt(null); }} />
       )}
     </>
   );
 }
 
-function Viewer({ photos, start, studio, onClose }: { photos: Photo[]; start: number; studio: string; onClose: (last: number) => void }) {
+function Viewer({ photos, start, studio, onClose }: { photos: Photo[]; start: number; studio: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [i, setI] = useState(start);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const n = photos.length;
   const go = (d: number) => setI((x) => (x + d + n) % n);
-  const last = useRef(start);
-  last.current = i;
 
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => {
@@ -57,7 +55,7 @@ function Viewer({ photos, start, studio, onClose }: { photos: Photo[]; start: nu
       ref={ref}
       className="lightbox gallerybox"
       aria-label={`${studio} photos`}
-      onClose={() => onClose(last.current)}
+      onClose={onClose}
       onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}
       onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; }}
       onTouchEnd={(e) => {

@@ -11,11 +11,16 @@ Test Tags           guest    cards
 C-01 Card shows only the agreed details
     Open Guest Page    /
     ${card}=    Set Variable    article.card >> nth=0
-    Get Element States    ${card} >> .artist    contains    visible
-    Get Element States    ${card} >> .where    contains    visible
-    Get Element States    ${card} >> .date    contains    visible
+    # On the poster: song and artist bottom left, Interested and Share together top right.
+    Get Element States    ${card} >> .poster .ptitle .song    contains    visible
+    Get Element States    ${card} >> .poster .ptitle .artist    contains    visible
+    Get Element States    ${card} >> .poster .pacts button[aria-label="Interested"]    contains    visible
+    Get Element States    ${card} >> .poster .pacts button.sharebtn    contains    visible
+    # In the body: date and time, then the studio and area.
+    Get Text    ${card} >> .cbody .when    matches    ^[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2} · .+[AP]M$
+    Get Element States    ${card} >> .cbody .where    contains    visible
     Get Element States    ${card} >> .price    contains    visible
-    Get Element States    ${card} >> button[aria-label="Interested"]    contains    visible
+    Get Element Count    ${card} >> .cfoot button[aria-label="Interested"]    ==    0
     ${kind}=    Get Attribute    ${card}    data-video
     IF    '${kind}' != 'none'    Get Element States    ${card} >> button.watch    contains    visible
     Get Element Count    ${card} >> .book    ==    1
@@ -94,7 +99,7 @@ C-06 Every card has a 4:3 poster, uploaded or drawn
     ${heights}=    Evaluate JavaScript    ${None}    () => new Set([...document.querySelectorAll(".cards")].slice(0, 1).flatMap((c) => [...c.querySelectorAll(".card .poster")].map((p) => Math.round(p.getBoundingClientRect().height)))).size
     Should Be Equal As Integers    ${heights}    1    Posters in one row of cards should all be the same height
 
-C-07 Default poster shows the artist's initials and the song (once, on the poster)
+C-07 Default poster shows the artist's initials, and the song only once
     [Tags]    poster
     Open Guest Page    /
     ${n}=    Get Element Count    article.card .poster.drawn
@@ -103,15 +108,18 @@ C-07 Default poster shows the artist's initials and the song (once, on the poste
     ${init}=    Get Text    ${card} >> .pinit
     Should Match Regexp    ${init}    ^[A-Z0-9]{1,2}$
     Get Element Count    ${card} >> .pmark    ==    0
-    # The song is shown big on a drawn poster, so the card body does not repeat it.
-    Get Element Count    ${card} >> .song    ==    0
+    # The song is in the poster's bottom-left title, not printed again across the drawing.
+    Get Element Count    ${card} >> .psong    ==    0
+    Get Element Count    ${card} >> .song    ==    1
+    Get Element Count    ${card} >> .cbody .song    ==    0
 
 C-08 Uploaded poster opens full size
     [Tags]    poster
     Open Guest Page    /
-    ${n}=    Get Element Count    article.card .poster.hasimg
-    Skip If    ${n} == 0    No workshop has an uploaded poster yet.
-    ${card}=    Set Variable    article.card:has(.poster.hasimg) >> nth=0
+    # Live listings only: sample listings use the bundled pictures in /sample-artists.
+    ${n}=    Get Element Count    ${REAL_CARD}:has(.poster.hasimg)
+    Skip If    ${n} == 0    No live workshop has an uploaded poster yet.
+    ${card}=    Set Variable    ${REAL_CARD}:has(.poster.hasimg) >> nth=0
     Get Attribute    ${card} >> img.pimg    src    contains    /storage/v1/object/public/workshop-media/
     Click    ${card} >> button.pzoom
     Wait For Elements State    dialog.lightbox    visible
@@ -135,9 +143,9 @@ C-09 Artist's Instagram handle links to their profile
 C-10 No Watch button on a live workshop without a video
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${REAL_CARD}[data-video="none"]
+    ${n}=    Get Element Count    ${REAL_CARD}\[data-video="none"]
     Skip If    ${n} == 0    Every live workshop has a video.
-    Get Element Count    ${REAL_CARD}[data-video="none"] >> button.watch    ==    0
+    Get Element Count    ${REAL_CARD}\[data-video="none"] >> button.watch    ==    0
 
 C-11 YouTube plays inside the card
     [Tags]    video
@@ -159,9 +167,11 @@ C-12 Uploaded video plays inside the card, with sound or a working sound button
     ...                "Tap for sound" turns the sound on and then disappears.
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${REAL_CARD}[data-video="file"]
+    ${n}=    Get Element Count    ${REAL_CARD}\[data-video="file"]
     Skip If    ${n} == 0    No workshop has an uploaded video yet.
-    ${card}=    Set Variable    ${REAL_CARD}[data-video="file"] >> nth=0
+    # Held by its id: the "Sample" tag is on the poster, which the video replaces once it opens.
+    ${id}=    Get Attribute    ${REAL_CARD}\[data-video="file"] >> nth=0    data-id
+    ${card}=    Set Variable    article.card[data-id="${id}"]
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .video.file video    visible
     Get Attribute    ${card} >> .video video    playsinline    ==    ${EMPTY}
@@ -204,9 +214,11 @@ C-15 Sample clip says it has no sound
     ...                nothing, the card says so.
     [Tags]    video
     Open Guest Page    /
-    ${n}=    Get Element Count    ${SAMPLE_CARD}[data-video="file"]
+    ${n}=    Get Element Count    ${SAMPLE_CARD}\[data-video="file"]
     Skip If    ${n} == 0    No sample listing with the bundled clip is up.
-    ${card}=    Set Variable    ${SAMPLE_CARD}[data-video="file"] >> nth=0
+    # Held by its id: the "Sample" tag is on the poster, which the video replaces once it opens.
+    ${id}=    Get Attribute    ${SAMPLE_CARD}\[data-video="file"] >> nth=0    data-id
+    ${card}=    Set Variable    article.card[data-id="${id}"]
     Click    ${card} >> button.watch
     Wait For Elements State    ${card} >> .vnote    visible    timeout=10s
     Get Text    ${card} >> .vnote    ==    No sound in this clip
@@ -234,7 +246,8 @@ C-17 A class that has ended says so until midnight
     ${card}=    Set Variable    article.card:has(.book:text-is("Ended")) >> nth=0
     Get Attribute    ${card} >> .book    aria-disabled    ==    true
     Get Element Count    ${card} >> button.book    ==    0
-    Get Element Count    ${card} >> .fullnote    ==    0
+    # The note row stays (it keeps every card the same height) but is empty: no "Walk-ins?" link.
+    Get Text    ${card} >> .fullnote    ==    ${EMPTY}
 
 C-06 Share opens a link to the workshop's own page
     [Documentation]    Reads only: opens the share window, then the shared page and its preview picture.
