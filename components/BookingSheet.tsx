@@ -205,7 +205,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
             <PolicyText studio={w.studio.name} text={policyText(w.studio)} />
             <label className="agree">
               <input type="checkbox" name="accept_policy" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s terms.</span>
+              <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s <a href="/terms" target="_blank" rel="noopener">terms</a>.</span>
             </label>
             <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
             <p className="fine">{price > 0 ? "UPI, cards, netbanking. " : ""}Your details go only to {w.studio.name}.{" "}
