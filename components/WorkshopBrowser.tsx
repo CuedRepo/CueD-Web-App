@@ -11,6 +11,8 @@ import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
+import { NEAR_KM, liveNow, nearYou, topTrending } from "@/lib/home-rows";
+import { distanceLabel } from "@/lib/studio-search";
 
 const WHEN = [
   ["all", "Any day"],
@@ -83,6 +85,26 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     return () => window.removeEventListener("cued:interest", on);
   }, []);
 
+  // The clock for Live now and Trending: null until mounted (so the server's HTML and the first render match), then
+  // ticks every minute so a class joins Live now when it starts and leaves when it ends.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  // Near you: the dancer's location, asked for only when they tap the button.
+  const [near, setNear] = useState<{ state: "idle" | "asking" | "off" } | { state: "on"; lat: number; lng: number }>({ state: "idle" });
+  const findMe = () => {
+    if (!("geolocation" in navigator)) { setNear({ state: "off" }); return; }
+    setNear({ state: "asking" });
+    navigator.geolocation.getCurrentPosition(
+      (p) => setNear({ state: "on", lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => setNear({ state: "off" }),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+    );
+  };
+
   const filtersOn = Boolean(f.q || f.when !== "all" || f.studio || f.choreo);
 
   const list = workshops.filter((w) => {
@@ -109,7 +131,12 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   const thisWeek = weekStart(today);
   // In each row, workshops with a video come first, then the rest, each soonest first; classes that are over go last
   // (lib/card-order.ts). A class that is over leaves the Trending row once it has ended.
-  const trending = workshops.filter((w) => w.trending && w.booking_state !== "over").sort((a, b) => b.interested - a.interested).slice(0, 5);
+  // Trending: the top 5 by bookings, then hearts (lib/home-rows.ts). Before mount, the server's clock via booking_state.
+  const clock = now ?? Date.now();
+  const notOver = now === null ? workshops.filter((w) => w.booking_state !== "over" && w.booking_state !== "removed") : workshops;
+  const trending = topTrending(notOver.map((w) => ({ ...w, interested: liveCounts[w.id] ?? w.interested })), clock);
+  const live = now === null ? workshops.filter((w) => w.booking_state === "on_now") : liveNow(workshops, now);
+  const nearby = near.state === "on" ? nearYou(workshops, studios, near, clock) : null;
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
   const artists = [...new Set(shown.flatMap(allArtists))];
@@ -121,8 +148,9 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
       <div className="sechead"><h2>Trending now</h2></div>
       <div className="trend">
         {trending.map((w, i) => {
-          const hearts = liveCounts[w.id] ?? w.interested;
+          const hearts = w.interested;
           const fill = w.capacity ? Math.round((w.seats_filled / w.capacity) * 100) : 0;
+          const heat = w.seats_filled > 0 ? `${w.seats_filled} booked` : hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`;
           // The studio's poster when there is one (same as on the workshop card), else the drawn gradient.
           const poster = cardImage(w);
           return (
@@ -130,13 +158,46 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
             onClick={() => { setF({ ...EMPTY, q: w.choreographer_name }); setVia("trending"); showResults(); }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- studio-uploaded poster, same as the workshop card */}
             {poster && <img className="timg" src={poster} alt="" loading="lazy" decoding="async" style={{ objectPosition: cardFocus(w) }} />}
-            <span className="heat">{hearts > 0 || !fill ? `♥ ${hearts}` : `${fill}% full`}</span>
+            <span className="heat">{heat}</span>
             <span className="rank">{i + 1}</span>
             <span><b>{artistNames(w)}</b><small>{w.studio.name} · {fmtDay(istDay(w.starts_at))}</small></span>
           </button>
           );
         })}
       </div>
+    </section>
+  );
+
+  const liveRow = !lockStudio && !filtersOn && live.length > 0 && (
+    <section className="week liverow" aria-label="Live now">
+      <div className="weekhead">
+        <h2><span className="livedot" aria-hidden="true" />Live now</h2>
+        <span className="range">{live.length} workshop{live.length === 1 ? "" : "s"} happening right now</span>
+      </div>
+      <CardRail label="Live now">{live.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+    </section>
+  );
+
+  const nearRow = !lockStudio && !filtersOn && (
+    <section className="week nearrow" id="near-you" aria-labelledby="near-h">
+      <div className="weekhead">
+        <h2 id="near-h">Near you</h2>
+        {nearby && nearby.items.length > 0 && (
+          <span className="range">{nearby.within ? `Within ${NEAR_KM} km, nearest first` : `Nearest is ${distanceLabel(nearby.items[0].km)}`}</span>
+        )}
+      </div>
+      {nearby && nearby.items.length > 0 ? (
+        <CardRail label="Near you">{nearby.items.map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
+      ) : (
+        <div className="nearask">
+          {near.state === "off" ? <p className="fine">Couldn&apos;t get your location. Allow location for this site in your browser, then try again.</p>
+            : near.state === "on" ? <p className="fine">No upcoming workshops at studios on the map yet.</p>
+            : <p className="fine">See the workshops closest to you. Your location stays on your phone.</p>}
+          {near.state !== "on" && (
+            <button type="button" className="btn" onClick={findMe} disabled={near.state === "asking"}>{near.state === "asking" ? "Finding you…" : "Show workshops near me"}</button>
+          )}
+        </div>
+      )}
     </section>
   );
 
@@ -179,8 +240,10 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
 
       <main className="wrap" id="results">
         {top}
+        {liveRow}
         {/* A studio's page keeps Trending at the top; home shows it under This week (or first, if nothing is on this week). */}
         {(lockStudio || !hasThisWeek) && trendingRow}
+        {!hasThisWeek && nearRow}
         {filtersOn && (
           <div className="filterbar" role="status">
             <span className="filterchip">
@@ -234,6 +297,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               )}
             </section>
             {diff === 0 && trendingRow}
+            {diff === 0 && nearRow}
             </Fragment>
           );
         })}

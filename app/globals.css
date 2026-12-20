@@ -1626,3 +1626,12 @@ html:not([data-intro="seen"]):has(.intro) .searchdock { opacity: 0; visibility: 
 .legal-links { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
 .footlinks { margin-top: 22px; }
 .legal-links a, .footlinks a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Home rows: Live now, Near you (lib/home-rows.ts) and the Live badge on cards */
+.livedot { display: inline-block; width: .5em; height: .5em; margin-right: .4em; border-radius: 50%; background: var(--accent); vertical-align: .12em; animation: livepulse 1.6s ease-in-out infinite; }
+.tag.live { background: var(--accent-fill, #D7231A); color: #fff; }
+.tag.live .livedot { background: #fff; }
+@keyframes livepulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .livedot { animation: none; } }
+.nearask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px; border: 1px dashed var(--line); border-radius: 6px; }
+.nearask p { margin: 0; max-width: 46ch; }

@@ -5,6 +5,7 @@ import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } 
 import { KeepForm } from "@/components/KeepForm";
 import { PendingButton } from "@/components/PendingButton";
 import { phoneSignInOn } from "@/lib/site-settings";
+import { safeNextPath } from "@/lib/safe-next";
 import { isSiteAdminEmail, isStudioEmail, isStudioUser, passwordProblem, STUDIO_ONLY_PASSWORD, studioAuthPassword, studioLoginEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +15,7 @@ type Tab = "dancer" | "artist" | "studio" | "admin";
 /** Google, Apple and one-time codes are for people (dancers and artists); artists sign in exactly like dancers. */
 const personTab = (v: FormDataEntryValue | null): Tab => (v === "artist" ? "artist" : "dancer");
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const safeNext = (n: FormDataEntryValue | string | null | undefined, fallback = "/me") => {
-  const s = String(n ?? fallback);
-  return s.startsWith("/") && !s.startsWith("//") ? s : fallback;
-};
+const safeNext = (n: FormDataEntryValue | string | null | undefined, fallback = "/me") => safeNextPath(n ?? fallback, fallback);
 const back = (as: Tab, q: Record<string, string>) => `/login?${new URLSearchParams({ as, ...q })}`;
 const normPhone = (p: string) => {
   const d = p.replace(/\D/g, "");

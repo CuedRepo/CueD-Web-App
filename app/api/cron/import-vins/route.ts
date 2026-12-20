@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * GET /api/cron/import-vins — the daily import of Vins Dance Co's workshops (vercel.json runs it at 6:00 am IST).
+ * GET /api/cron/import-vins — the daily import of Vins Dance Co's workshops (vercel.json runs it at 6:00 am IST, plus
+ * about 12:30 pm and 6:30 pm IST on Saturdays and Sundays, when studios post the most).
  * Vercel sends "Authorization: Bearer $CRON_SECRET"; anything else is refused. Set CRON_SECRET in Vercel.
  */
 export async function GET(req: NextRequest) {
