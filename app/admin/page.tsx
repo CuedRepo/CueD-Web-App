@@ -37,6 +37,7 @@ import { ADMIN_TABS, adminTab, type AdminTab } from "@/lib/admin-tabs";
 import { AdminTabs } from "@/components/AdminTabs";
 import { AboutEditor } from "@/components/AboutEditor";
 import { getAbout } from "@/lib/about-server";
+import { YouTubeFinder } from "@/components/YouTubeFinder";
 
 /** A tab that isn't open skips its query: same type, empty value. */
 const skip = <T,>(v: T): Promise<T> => Promise.resolve(v);
@@ -266,7 +267,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tab = adminTab(sp);
   const on = (t: AdminTab) => tab === t;
   const [all, o, dancers, studioRows] = await Promise.all([
-    on("listings") ? getAllWorkshopsForAdmin() : skip([] as Awaited<ReturnType<typeof getAllWorkshopsForAdmin>>),
+    on("listings") || on("videos") ? getAllWorkshopsForAdmin() : skip([] as Awaited<ReturnType<typeof getAllWorkshopsForAdmin>>),
     on("overview") ? getOverview() : skip(null),
     on("users") ? getDancerAccounts() : skip(null),
     getStudiosForAdmin(),
@@ -757,6 +758,33 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         )}
 
         </>)}
+
+        {on("videos") && (() => {
+          // Upcoming, visible workshops with no video yet, soonest first.
+          const noVideo = all.filter((w) => !w.video_url && w.status === "approved" && w.booking_state !== "over" && w.booking_state !== "removed");
+          return (
+            <>
+              <div className="sechead" style={{ marginTop: 20 }}><h2>Workshops without a video</h2><span>[{noVideo.length}]</span></div>
+              <section className="panel">
+                <p className="fine" style={{ marginTop: 0 }}>
+                  Find the choreo on YouTube by artist and song. Watch a match first (tap its picture), then Use this: it plays on the card
+                  right away. Only pick a video of this artist dancing this song; the workshop&apos;s own choreo is often not on YouTube, so
+                  leave it empty rather than pick a wrong one. Needs YOUTUBE_API_KEY in Vercel; about 100 searches a day are free.
+                </p>
+                {noVideo.length === 0 && <p className="fine">Every upcoming workshop has a video.</p>}
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 18 }}>
+                  {noVideo.map((w) => (
+                    <li key={w.id} style={{ display: "block" }}>
+                      <b>{w.song || "Song to be announced"}</b> · {w.choreographer_name}{w.collab_name ? ` × ${w.collab_name}` : ""}
+                      <span className="sub"> · {w.studio.name} · {fmtDay(istDay(w.starts_at))}</span>
+                      <YouTubeFinder workshopId={w.id} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          );
+        })()}
 
         {on("imports") && (<>
         <div className="sechead" style={{ marginTop: 20 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
