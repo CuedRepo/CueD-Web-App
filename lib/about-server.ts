@@ -32,6 +32,11 @@ const MAX_BYTES = 8 * 1024 * 1024;
  * 800×1000 WebP, in the public workshop-media bucket under about/. Returns its URL. Throws with a message to show.
  */
 export async function uploadFounderPhoto(file: File): Promise<string> {
+  return uploadPortrait(file, PHOTO_DIR);
+}
+
+/** Same crop and size as a founder photo, saved under `dir` in the workshop-media bucket (also artist photos). */
+export async function uploadPortrait(file: File, dir: string): Promise<string> {
   const db = getAdminSupabase();
   if (!db) throw new Error("Add SUPABASE_SERVICE_ROLE_KEY in Vercel to upload photos.");
   if (!file.type.startsWith("image/")) throw new Error(`${file.name} isn't a photo.`);
@@ -47,7 +52,7 @@ export async function uploadFounderPhoto(file: File): Promise<string> {
   } catch {
     throw new Error(`Couldn't read ${file.name}. Try a JPG or PNG.`);
   }
-  const path = `${PHOTO_DIR}/${crypto.randomUUID()}.webp`;
+  const path = `${dir}/${crypto.randomUUID()}.webp`;
   const bucket = db.storage.from(MEDIA_BUCKET);
   const { error } = await bucket.upload(path, webp, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
   if (error) throw new Error(`Couldn't save the photo: ${error.message}`);

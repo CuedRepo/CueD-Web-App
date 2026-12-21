@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
-import { getAllWorkshopsForAdmin, getStudioPhotos, getTeachers } from "@/lib/data";
+import { getAllWorkshopsForAdmin, getStudioPhotos, getTeachers, getUpcomingWorkshops } from "@/lib/data";
+import { removeArtistPhoto, saveArtistPhoto } from "./artist-photo-actions";
+import { cardImage } from "@/lib/studio-profile";
+import { nameKey } from "@/lib/artist-photos";
 import { GalleryEditor } from "@/components/GalleryEditor";
 import { normalizeProfile } from "@/lib/studio-profile";
 import { StudioProfileFields } from "@/components/StudioProfileFields";
@@ -317,6 +320,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     for (const r of ci ?? []) checkins.set(r.workshop_id as string, (checkins.get(r.workshop_id as string) ?? 0) + 1);
   }
   const importRuns = on("imports") ? await recentImportRuns() : [];
+  // Artists → Artist photos: names on upcoming cards that show no face (no poster, no photo anywhere), and every saved photo.
+  const [upcomingForPhotos, { data: savedPhotos }] = on("artists")
+    ? await Promise.all([getUpcomingWorkshops().catch(() => []), (adminDb?.from("artist_photos").select("name_key, name, photo_url, source").order("name")) ?? Promise.resolve({ data: null })])
+    : [[], { data: null }];
+  const faceless = [...new Map(upcomingForPhotos.filter((w) => !cardImage(w)).map((w) => [nameKey(w.choreographer_name), w.choreographer_name])).values()];
+  const photoRows = (savedPhotos ?? []) as { name_key: string; name: string; photo_url: string; source: string }[];
   const alerts = on("alerts") ? await alertStats() : null;
   const [phoneOn, settingsReady] = on("settings") || on("about") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
   const about = on("about") ? await getAbout() : null;
@@ -462,6 +471,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {on("artists") && (<>
         <div className="sechead" style={{ marginTop: 20 }} id="artists"><h2>Artists</h2><span>{allArtists.filter((a) => a.status === "approved").length} on cueD · {allArtists.filter((a) => a.status === "listed").length} listed · {allArtists.length} total</span></div>
         {sp.artist && <p className={["saved", "suspended", "restored", "merged", "approved", "rejected"].includes(sp.artist) ? "ok" : "err"} role="status">{ARTIST_MSG[sp.artist] ?? ARTIST_MSG.failed}{sp.artist === "merged" && sp.code ? ` Kept ${sp.code}.` : ""}{sp.why ? ` ${sp.why}` : ""}</p>}
+        <section className="panel" id="artist-photos" style={{ marginBottom: 12 }} aria-labelledby="aphotos-h">
+          <div className="sechead" style={{ margin: 0 }}><h2 id="aphotos-h" style={{ fontSize: 18 }}>Artist photos</h2><span>{photoRows.length} saved · {faceless.length} missing</span></div>
+          {sp.aphoto && <p className="ok" role="status">Saved a photo for {sp.aphoto}. Cards without a poster show it now.</p>}
+          <p className="fine">A face for workshops with no poster, matched by the artist&apos;s name. One photo per name; uploading again replaces it. Portrait photos work best (cropped to 4:5), under 4 MB.</p>
+          {faceless.length > 0 && (
+            <p className="fine"><b>Missing on upcoming cards:</b> {faceless.join(", ")}</p>
+          )}
+          <KeepForm action={saveArtistPhoto} className="row" encType="multipart/form-data">
+            <input name="name" aria-label="Artist name" placeholder="Artist name, as on the workshop" list="faceless-names" required style={{ minWidth: 240 }} />
+            <datalist id="faceless-names">{faceless.map((n) => <option key={n} value={n} />)}</datalist>
+            <input name="photo" type="file" accept="image/*" aria-label="Photo" required />
+            <PendingButton className="btn" pendingText="Saving…">Save photo</PendingButton>
+          </KeepForm>
+          {photoRows.length > 0 && (
+            <details style={{ marginTop: 10 }}>
+              <summary>All saved photos ({photoRows.length})</summary>
+              <ul className="aphotos">
+                {photoRows.map((p) => (
+                  <li key={p.name_key}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- admin-only thumbnail */}
+                    <img src={p.photo_url} alt="" width={80} height={100} loading="lazy" />
+                    <span>{p.name}</span>
+                    <form action={removeArtistPhoto}><input type="hidden" name="key" value={p.name_key} /><button className="linkbtn" type="submit">Remove</button></form>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
         <div className="artistadmin">
           {apps.length > 0 && (
             <section className="panel" style={{ marginBottom: 12 }} aria-labelledby="pending-apps">

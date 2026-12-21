@@ -6,7 +6,7 @@ import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
-import { libraryPhoto } from "./artist-photos";
+import { libraryPhoto, nameKey } from "./artist-photos";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -62,8 +62,22 @@ export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ 
 
 type Row = Omit<Workshop, "interested" | "trending"> & { artist?: { photo_url: string | null } | null };
 
-/** Flattens the embedded artist row into artist_photo_url; without one, the artist photo library (lib/artist-photos.ts). */
-const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.photo_url ?? libraryPhoto(r.choreographer_name) });
+/** Flattens the embedded artist row into artist_photo_url (null when the artist record has no photo). */
+const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.photo_url ?? null });
+
+/**
+ * A face for workshops whose artist record has none: the artist photo database (artist_photos, 0043, filled from
+ * Admin → Artists), then the photo files shipped with the site (lib/artist-photos.ts) until that migration is run.
+ */
+async function withArtistPhotos(rows: Row[], supabase: Awaited<ReturnType<typeof getSupabase>>): Promise<Row[]> {
+  const need = [...new Set(rows.filter((r) => !r.artist_photo_url).map((r) => nameKey(r.choreographer_name)))];
+  const db = new Map<string, string>();
+  if (supabase && need.length > 0) {
+    const { data } = await supabase.from("artist_photos").select("name_key, photo_url").in("name_key", need);
+    for (const p of data ?? []) db.set(p.name_key as string, p.photo_url as string);
+  }
+  return rows.map((r) => (r.artist_photo_url ? r : { ...r, artist_photo_url: db.get(nameKey(r.choreographer_name)) ?? libraryPhoto(r.choreographer_name) }));
+}
 
 /** Adds interest counts and the trending flag from the workshop_stats view, and the booking state. */
 async function withStats(rows: Row[]): Promise<Workshop[]> {
@@ -71,8 +85,8 @@ async function withStats(rows: Row[]): Promise<Workshop[]> {
 }
 
 async function statsOnly(raw: Row[]): Promise<Workshop[]> {
-  const rows = raw.map(flat);
   const supabase = await getSupabase();
+  const rows = await withArtistPhotos(raw.map(flat), supabase);
   if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, ...videoFields(r.video_url), interested: 0, trending: false }));
   const { data } = await supabase
     .from("workshop_stats")

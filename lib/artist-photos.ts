@@ -43,7 +43,9 @@ export const ARTIST_PHOTO_NAMES: Record<string, string[]> = {
   "vipul-devrani": ["Vipul Devrani"],
 };
 
-const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+/** How an artist's name is matched: trimmed, single spaces, lower case (also the artist_photos table's key, 0043). */
+export const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+const key = nameKey;
 const BY_NAME = new Map(Object.entries(ARTIST_PHOTO_NAMES).flatMap(([slug, names]) => names.map((n) => [key(n), slug] as const)));
 
 /** The library photo for an artist name, as a full https:// URL, or null. */

@@ -23,3 +23,10 @@ describe("artist photo library", () => {
     expect(libraryPhoto(null)).toBeNull();
   });
 });
+
+describe("nameKey", () => {
+  it("matches names whatever the case and spacing", async () => {
+    const { nameKey } = await import("./artist-photos");
+    expect(nameKey("  Raghav   Nevatia ")).toBe("raghav nevatia");
+  });
+});
