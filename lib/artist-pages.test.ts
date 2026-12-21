@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { artistFacts, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
+
+const studio = { slug: "dna", name: "DNA" };
+const w = (id: string, name: string, starts_at: string, more: Record<string, unknown> = {}) => ({ id, choreographer_name: name, starts_at, studio, ...more });
+
+describe("artist slugs", () => {
+  it("are lower-case words joined by dashes", () => {
+    expect(artistSlug("  Raghav   Nevatia ")).toBe("raghav-nevatia");
+    expect(artistSlug("Mackly x Rtribe")).toBe("mackly-x-rtribe");
+    expect(artistSlug("Shazeb Sheikh (Shazy)")).toBe("shazeb-sheikh-shazy");
+    expect(artistSlug("José")).toBe("jose");
+  });
+  it("only accepts clean slugs from URLs", () => {
+    expect(cleanSlug("raghav-nevatia")).toBe("raghav-nevatia");
+    expect(cleanSlug("Raghav-Nevatia")).toBe("raghav-nevatia");
+    expect(cleanSlug("a,b")).toBeNull();
+    expect(cleanSlug("%E0%A4")).toBeNull();
+    expect(cleanSlug("x%2Cchoreographer_name.eq.y")).toBeNull();
+    expect(slugPattern("raghav-nevatia")).toBe("%raghav%nevatia%");
+  });
+  it("matches the main artist and the collab", () => {
+    expect(teaches(w("1", "Sagar Chand", "2027-01-01T10:00:00Z", { collab_name: "Raghav Nevatia" }), "raghav-nevatia")).toBe(true);
+    expect(teaches(w("1", "Raghav Nevatian", "2027-01-01T10:00:00Z"), "raghav-nevatia")).toBe(false);
+  });
+});
+
+describe("artistRow", () => {
+  it("lists each artist once, soonest first, with a face and a count", () => {
+    const row = artistRow([
+      w("2", "B Artist", "2027-01-03T10:00:00Z"),
+      w("1", "A Artist", "2027-01-02T10:00:00Z", { collab_name: "B Artist" }),
+      w("3", "B Artist", "2027-01-04T10:00:00Z", { artist_photo_url: "https://x/b.jpg" }),
+    ], 0);
+    expect(row.map((a) => [a.slug, a.count, a.photo])).toEqual([["a-artist", 1, null], ["b-artist", 3, "https://x/b.jpg"]]);
+    expect(row[0].next).toMatch(/2 Jan/);
+  });
+});
+
+describe("artist page facts", () => {
+  it("takes the most common spelling, handle, face and studios", () => {
+    const ws = [
+      w("1", "Raghav Nevatia", "2027-01-09T10:00:00Z", { artist_instagram: "raghav", artist_photo_url: "https://x/r.jpg" }),
+      w("2", "raghav  nevatia", "2027-01-10T10:00:00Z"),
+      w("3", "Raghav Nevatia", "2027-01-11T10:00:00Z", { studio: { slug: "vins", name: "Vins" } }),
+    ];
+    expect(artistFacts(ws, "raghav-nevatia")).toEqual({ name: "Raghav Nevatia", instagram: "raghav", photo: "https://x/r.jpg", studios: ["DNA", "Vins"] });
+    expect(artistFacts(ws, "someone-else")).toBeNull();
+  });
+  it("collects each choreo video once, newest first", () => {
+    const ws = [
+      w("1", "A", "2026-12-01T10:00:00Z", { video_url: "https://youtu.be/jiSnYx3rYNg", song: "Old" }),
+      w("2", "A", "2027-01-01T10:00:00Z", { video_url: "https://www.instagram.com/reel/abc123/?igsh=x", song: "New" }),
+      w("3", "A", "2027-01-02T10:00:00Z", { video_url: "https://www.youtube.com/watch?v=jiSnYx3rYNg" }),
+      w("4", "A", "2027-01-03T10:00:00Z", { video_url: "not a link" }),
+    ];
+    const c = choreos(ws);
+    expect(c.map((x) => x.video.kind)).toEqual(["youtube", "instagram"]);
+    expect(c[1].song).toBe("New");
+  });
+});

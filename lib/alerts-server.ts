@@ -1,7 +1,9 @@
 import "server-only";
 import { getAdminSupabase } from "./admin";
 import { sendEmail, siteUrl } from "./email";
-import { chunk, digestHtml, digestSubject, isToken, oneClickUrl, welcomeHtml, type DigestWorkshop } from "./alerts";
+import { chunk, digestHtml, digestSubject, followHtml, followSubject, followWelcomeHtml, isToken, oneClickUrl, welcomeHtml, type DigestWorkshop, type FollowWorkshop } from "./alerts";
+import { nameKey } from "./artist-photos";
+import { artistSlug } from "./artist-pages";
 
 /** The WhatsApp Channel link from NEXT_PUBLIC_WHATSAPP_CHANNEL_URL, or null (then it's hidden everywhere). */
 export function whatsappChannelUrl(): string | null {
@@ -11,6 +13,112 @@ export function whatsappChannelUrl(): string | null {
 
 export type SubscribeResult = "subscribed" | "already" | "error";
 
+type Db = NonNullable<ReturnType<typeof getAdminSupabase>>;
+type Subscriber = { id: string; token: string; unsubscribed_at: string | null; digest?: boolean };
+
+/** One subscriber by email, with the digest flag once migration 0045 has added it. */
+async function readSubscriber(db: Db, email: string) {
+  const r = await db.from("alert_subscribers").select("id, token, unsubscribed_at, digest").eq("email", email).maybeSingle();
+  if (r.error?.code !== "42703") return r as { data: Subscriber | null; error: typeof r.error };
+  return await db.from("alert_subscribers").select("id, token, unsubscribed_at").eq("email", email).maybeSingle() as { data: Subscriber | null; error: typeof r.error };
+}
+
+export type FollowResult = "followed" | "already" | "error";
+
+/**
+ * Follows an artist by email (no login): the email joins the alert list without the daily digest (unless it's
+ * already on it), and gets an email when the artist has a new workshop (sendFollowAlerts). Needs migration 0045.
+ */
+export async function followArtist(email: string, name: string, slug: string): Promise<FollowResult> {
+  const db = getAdminSupabase();
+  if (!db) { console.error("[follow] SUPABASE_SERVICE_ROLE_KEY is not set"); return "error"; }
+  const { data: have, error: readErr } = await readSubscriber(db, email);
+  if (readErr) { console.error("[follow] read failed:", readErr.code, readErr.message); return "error"; }
+  let sub = have;
+  if (!sub) {
+    const { data, error } = await db.from("alert_subscribers").insert({ email, source: `artist:${slug}`, digest: false }).select("id, token, unsubscribed_at").single();
+    if (error) { console.error("[follow] save failed:", error.code, error.message); return "error"; }
+    sub = data as Subscriber;
+  } else if (sub.unsubscribed_at) {
+    // Came back after unsubscribing: follow only, the digest stays off until they sign up for it again.
+    const { error } = await db.from("alert_subscribers").update({ unsubscribed_at: null, digest: false }).eq("id", sub.id);
+    if (error) { console.error("[follow] save failed:", error.code, error.message); return "error"; }
+  }
+  const key = nameKey(name);
+  const { error } = await db.from("artist_follows").insert({ subscriber_id: sub.id, name_key: key, name: name.slice(0, 160) });
+  if (error?.code === "23505") return "already";
+  if (error) { console.error("[follow] save failed:", error.code, error.message); return "error"; }
+  const site = siteUrl();
+  await sendEmail({ to: email, subject: `You're following ${name} on cueD`, html: followWelcomeHtml(name, `${site}/artists/${encodeURIComponent(slug)}`, site, sub.token) });
+  return "followed";
+}
+
+/** How many people follow each artist (by name key), for the artist page. 0 before migration 0045. */
+export async function followerCount(name: string): Promise<number> {
+  const db = getAdminSupabase();
+  if (!db) return 0;
+  const { count } = await db.from("artist_follows").select("subscriber_id", { count: "exact", head: true }).eq("name_key", nameKey(name));
+  return count ?? 0;
+}
+
+export type FollowAlertResult = { ok: boolean; follows: number; emails: number; sent: number; failed: number; error?: string };
+
+/**
+ * Emails each follower the new workshops (added in the last 3 days, after they followed or were last told) of the
+ * artists they follow, one email per person a day at most. Run by the alerts cron after the digest.
+ */
+export async function sendFollowAlerts(): Promise<FollowAlertResult> {
+  const db = getAdminSupabase();
+  const none = { follows: 0, emails: 0, sent: 0, failed: 0 };
+  if (!db) return { ok: false, ...none, error: "SUPABASE_SERVICE_ROLE_KEY is not set" };
+  const started = new Date();
+  const { data: fs, error: fErr } = await db.from("artist_follows")
+    .select("subscriber_id, name_key, name, created_at, last_sent_at, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
+    .is("sub.unsubscribed_at", null).limit(5000);
+  if (fErr) return { ok: false, ...none, error: fErr.code === "42P01" ? "Run migration 0045 first" : fErr.message };
+  type F = { subscriber_id: string; name_key: string; name: string; created_at: string; last_sent_at: string | null; sub: { email: string; token: string } };
+  const follows = (fs ?? []) as unknown as F[];
+  if (!follows.length) return { ok: true, ...none };
+
+  const { data: ws, error: wErr } = await db.from("workshops")
+    .select("id, title, choreographer_name, collab_name, song, starts_at, price_inr, external_source, created_at, studio:studios!inner(slug, name, area)")
+    .eq("status", "approved").eq("is_sample", false)
+    .gt("created_at", new Date(started.getTime() - 3 * 86_400_000).toISOString())
+    .gt("starts_at", started.toISOString())
+    .order("starts_at").limit(300);
+  if (wErr) return { ok: false, ...none, follows: follows.length, error: wErr.message };
+  const byArtist = new Map<string, FollowWorkshop[]>();
+  for (const w of (ws ?? []) as unknown as FollowWorkshop[]) {
+    for (const n of w.collab_name ? [w.choreographer_name, w.collab_name] : [w.choreographer_name]) {
+      const k = nameKey(n);
+      byArtist.set(k, [...(byArtist.get(k) ?? []), w]);
+    }
+  }
+  // Per person: each followed artist with the workshops added since they followed or were last emailed about them.
+  const people = new Map<string, { email: string; token: string; groups: [string, string, FollowWorkshop[]][]; keys: string[] }>();
+  const site = siteUrl();
+  for (const f of follows) {
+    const after = Date.parse(f.last_sent_at ?? f.created_at);
+    const fresh = (byArtist.get(f.name_key) ?? []).filter((w) => Date.parse(w.created_at) > after);
+    if (!fresh.length) continue;
+    const p = people.get(f.subscriber_id) ?? { email: f.sub.email, token: f.sub.token, groups: [], keys: [] };
+    p.groups.push([f.name, `${site}/artists/${encodeURIComponent(artistSlug(f.name))}`, fresh]);
+    p.keys.push(f.name_key);
+    people.set(f.subscriber_id, p);
+  }
+  let sent = 0, failed = 0;
+  for (const [id, p] of people) {
+    const [first] = p.groups;
+    const subject = p.groups.length === 1 ? followSubject(first[0], first[2]) : `New workshops from ${p.groups.length} artists you follow`;
+    if (await sendEmail({ to: p.email, subject, html: followHtml(p.groups, site, p.token) })) {
+      sent++;
+      await db.from("artist_follows").update({ last_sent_at: started.toISOString() }).eq("subscriber_id", id).in("name_key", p.keys);
+    } else failed++;
+    await sleep(250); // stay under Resend's requests-per-second limit
+  }
+  return { ok: failed === 0 || sent > 0, follows: follows.length, emails: people.size, sent, failed };
+}
+
 /**
  * Adds an email to the alert list, or brings back one that unsubscribed. One row per email (unique), so signing up
  * twice changes nothing. New and returning subscribers get a short welcome email with the one-tap unsubscribe link.
@@ -18,11 +126,12 @@ export type SubscribeResult = "subscribed" | "already" | "error";
 export async function subscribe(email: string, source: string): Promise<SubscribeResult> {
   const db = getAdminSupabase();
   if (!db) { console.error("[alerts] SUPABASE_SERVICE_ROLE_KEY is not set"); return "error"; }
-  const { data: have, error: readErr } = await db.from("alert_subscribers").select("token, unsubscribed_at").eq("email", email).maybeSingle();
+  const { data: have, error: readErr } = await readSubscriber(db, email);
   if (readErr) { console.error("[alerts] read failed:", readErr.code, readErr.message); return "error"; }
-  if (have && !have.unsubscribed_at) return "already";
+  // Someone who only follows artists (0045) is on the list without the digest: signing up turns the digest on.
+  if (have && !have.unsubscribed_at && have.digest !== false) return "already";
   const { data, error } = have
-    ? await db.from("alert_subscribers").update({ unsubscribed_at: null, source }).eq("email", email).select("token").single()
+    ? await db.from("alert_subscribers").update({ unsubscribed_at: null, source, ...(have.digest === false ? { digest: true } : {}) }).eq("email", email).select("token").single()
     : await db.from("alert_subscribers").insert({ email, source }).select("token").single();
   if (error?.code === "23505") return "already"; // two sign-ups at once: the other one won
   if (error) { console.error("[alerts] save failed:", error.code, error.message); return "error"; }
@@ -111,7 +220,13 @@ export async function sendDigest(): Promise<DigestResult> {
 
   const subs: { email: string; token: string }[] = [];
   for (let page = 0; ; page++) {
-    const { data, error } = await db.from("alert_subscribers").select("email, token").is("unsubscribed_at", null).order("created_at").range(page * 1000, page * 1000 + 999);
+    // Follow-only subscribers (digest false, migration 0045) get only their artists' emails.
+    const q = (withDigest: boolean) => {
+      const b = db.from("alert_subscribers").select("email, token").is("unsubscribed_at", null);
+      return (withDigest ? b.neq("digest", false) : b).order("created_at").range(page * 1000, page * 1000 + 999);
+    };
+    let { data, error } = await q(true);
+    if (error?.code === "42703") ({ data, error } = await q(false));
     if (error) return record({ ok: false, ...none, workshops: workshops.length, error: error.message });
     subs.push(...((data ?? []) as { email: string; token: string }[]));
     if (!data || data.length < 1000) break;

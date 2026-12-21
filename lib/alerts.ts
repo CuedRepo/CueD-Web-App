@@ -25,10 +25,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Whether a string can be an unsubscribe token (a UUID). Anything else is refused before touching the database. */
 export const isToken = (t: unknown): t is string => typeof t === "string" && UUID.test(t);
 
-/** Where a sign-up came from, kept short and plain: "home" or "studio:<slug>". */
+/** Where a sign-up came from, kept short and plain: "home", "studio:<slug>" or "artist:<slug>". */
 export function cleanSource(raw: unknown): string {
   const s = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  return /^(home|studio:[a-z0-9-]{1,60})$/.test(s) ? s : "home";
+  return /^(home|studio:[a-z0-9-]{1,60}|artist:[\p{L}\p{N}-]{1,80})$/u.test(s) ? s : "home";
 }
 
 /** Splits a list into runs of at most n (Resend's batch API takes 100 emails a call). */
@@ -93,5 +93,47 @@ ${LOGO}
 <p style="margin:0 0 14px">When new workshops land on cueD, from studios across Bengaluru, you'll hear about them first. One email a day at most, and only when there's something new.</p>
 <p style="margin:0"><a href="${site}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">See what's on this week</a></p>
 ${footer(site, token, whatsapp)}
+</div>`;
+}
+
+/** A workshop as a follow email lists it: the digest's fields plus the collab artist. */
+export type FollowWorkshop = DigestWorkshop & { collab_name?: string | null; created_at: string };
+
+export function followSubject(artist: string, workshops: FollowWorkshop[]): string {
+  return workshops.length === 1 ? `${artist} has a new workshop at ${workshops[0].studio.name}` : `${artist} has ${workshops.length} new workshops on cueD`;
+}
+
+/**
+ * The email to someone following an artist (or several): each followed artist with their new workshops, linking to
+ * the artist's page. `groups` is [artist name, artist page URL, workshops][].
+ */
+export function followHtml(groups: [string, string, FollowWorkshop[]][], site: string, token: string): string {
+  const blocks = groups.map(([artist, page, ws]) => {
+    const rows = ws.map((w) => {
+      const price = w.price_inr ? `₹${w.price_inr.toLocaleString("en-IN")}` : w.price_inr === 0 ? "Free" : "";
+      const where = [w.studio.name, w.studio.area].filter(Boolean).join(", ");
+      return `<span style="display:block;margin-top:8px">${w.song ? `&#9834; ${esc(w.song)}` : esc(w.title)}<br><span style="font-size:13px;color:#6B645C">${esc(where)} · ${esc(istWhen(w.starts_at))}${price ? ` · <b style="color:#0F0D0C">${price}</b>` : ""}</span></span>`;
+    }).join("");
+    return `<a href="${page}" style="display:block;text-decoration:none;color:#0F0D0C;border:1px solid #E3DCD1;border-left:5px solid #C8160F;border-radius:14px;padding:14px 16px;margin:0 0 10px">
+  <span style="display:block;font-size:18px;font-weight:700">${esc(artist)}</span>${rows}
+</a>`;
+  }).join("\n");
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">
+${LOGO}
+<h1 style="font-size:24px;margin:0 0 6px">${groups.length === 1 ? `New from ${esc(groups[0][0])}` : "New from artists you follow"}</h1>
+<p style="margin:0 0 18px;color:#6B645C">You asked to hear first. Spots go fast, so grab yours early.</p>
+${blocks}
+<p style="margin:26px 0 0;font-size:12px;line-height:1.6;color:#6B645C">You're getting this because you follow ${groups.length === 1 ? esc(groups[0][0]) : "these artists"} on <a href="${site}" style="color:#C8160F">getcued.in</a>. One email a day at most.<br><a href="${unsubscribeUrl(site, token)}" style="color:#6B645C">Unsubscribe in one tap</a></p>
+</div>`;
+}
+
+/** Sent once when someone follows an artist, so they know it worked (and anyone added by someone else can leave). */
+export function followWelcomeHtml(artist: string, page: string, site: string, token: string): string {
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">
+${LOGO}
+<h1 style="font-size:24px;margin:0 0 6px">You're following ${esc(artist)}</h1>
+<p style="margin:0 0 14px">When ${esc(artist)} has a new workshop on cueD, at any studio in Bengaluru, you'll get an email. One a day at most.</p>
+<p style="margin:0"><a href="${page}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">See ${esc(artist)}'s page</a></p>
+<p style="margin:26px 0 0;font-size:12px;line-height:1.6;color:#6B645C"><a href="${unsubscribeUrl(site, token)}" style="color:#6B645C">Unsubscribe in one tap</a></p>
 </div>`;
 }

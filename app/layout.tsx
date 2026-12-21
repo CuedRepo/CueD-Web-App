@@ -63,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ] : [
                 ...(isArtist ? [["/artist", "Artist"] as [string, string]] : []),
                 ["/", "Workshops"],
+                ["/artists", "Artists"],
                 ["/regulars", "Regulars"],
                 ["/studios", "Studios"],
                 ["/about", "About us"],

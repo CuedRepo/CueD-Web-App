@@ -7,6 +7,7 @@ import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
 import { libraryPhoto, nameKey } from "./artist-photos";
+import { slugPattern, teaches } from "./artist-pages";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -249,4 +250,26 @@ export async function isStudioUnclaimed(studioId: string): Promise<boolean> {
   if (!supabase) return false;
   const { data, error } = await supabase.from("studios").select("unclaimed").eq("id", studioId).maybeSingle();
   return !error && Boolean((data as { unclaimed?: boolean } | null)?.unclaimed);
+}
+
+/**
+ * Every approved workshop one artist teaches (main artist or collab), from a year ago on, soonest first, for their
+ * page (/artists/<slug>). Found by name (lib/artist-pages.ts): SQL narrows with ilike, the exact slug match runs here.
+ */
+export async function getArtistWorkshops(slug: string): Promise<Workshop[]> {
+  const now = Date.now();
+  const supabase = await getSupabase();
+  if (!supabase) return withBookingState(sampleWorkshops(now), now).filter((w) => teaches(w, slug));
+  const p = slugPattern(slug);
+  const { data, error } = await selectWorkshops((f) => supabase
+    .from("workshops")
+    .select(f)
+    .eq("status", "approved")
+    .gte("starts_at", new Date(now - 365 * 86_400_000).toISOString())
+    .or(`choreographer_name.ilike.${p},collab_name.ilike.${p}`)
+    .order("starts_at")
+    .limit(200));
+  if (error) throw error;
+  const mine = (data as unknown as Row[]).filter((w) => teaches(w, slug));
+  return withBookingOpen(await withStats(mine));
 }

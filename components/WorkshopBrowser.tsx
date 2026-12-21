@@ -7,6 +7,7 @@ import { addDays, daysFromToday, fmtDay, fmtShort, istDay, weekStart } from "@/l
 import { videoFirst } from "@/lib/card-order";
 import { weekRows } from "@/lib/day-rails";
 import { allArtists, artistNames } from "@/lib/collab";
+import { artistRow } from "@/lib/artist-pages";
 import { gradient, initials } from "@/lib/styles";
 import { WorkshopCard } from "./WorkshopCard";
 import { SearchIcon } from "./Icons";
@@ -140,6 +141,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
   // The stats row describes what's on screen: everything, or just the search results.
   const shown = filtersOn ? list : workshops;
   const artists = [...new Set(shown.flatMap(allArtists))];
+  // The hero's Artists row: who's teaching soonest (lib/artist-pages.ts). No clock here, so server and browser agree.
+  const artistChips = artistRow(workshops, 0, 16);
   const studioCount = new Set(shown.map((w) => w.studio.slug)).size;
   const hasThisWeek = !lockStudio && weeks.has(thisWeek);
 
@@ -220,17 +223,21 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
             </div>
             {workshops.some((w) => w.is_sample) && <span className="samplepill" title="Studios are real. Workshops, artists, songs and numbers are placeholders.">Sample listings</span>}
           </div>
-          {!lockStudio && studios.length > 0 && (
-            <nav className="studiorow" aria-label="Studios">
-              <span className="studiorow-label">Studios</span>
+          {/* Artists, not studios: dancers pick a class for who's teaching it (each card already links its studio). */}
+          {!lockStudio && artistChips.length > 0 && (
+            <nav className="studiorow artistrow" aria-label="Artists">
+              <span className="studiorow-label">Artists</span>
               <div className="studiorow-list">
-                {studios.map((s) => (
-                  <a key={s.slug} className="studiochip" href={`/studios/${s.slug}`}>
-                    <span className="av" style={{ background: gradient(s.name) }}>{initials(s.name)}</span>
-                    <span><b>{s.name}</b><small>{[s.area, s.google_rating ? `★ ${Number(s.google_rating).toFixed(1)}` : null].filter(Boolean).join(" · ")}</small></span>
+                {artistChips.map((a) => (
+                  <a key={a.slug} className="studiochip" href={`/artists/${a.slug}`}>
+                    {a.photo
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img className="av face" src={a.photo} alt="" loading="lazy" />
+                      : <span className="av" style={{ background: gradient(a.name) }}>{initials(a.name)}</span>}
+                    <span><b>{a.name}</b><small>{a.next} · {a.studio}</small></span>
                   </a>
                 ))}
-                <Link className="studiochip all" href="/studios">All studios →</Link>
+                <Link className="studiochip all" href="/artists">All artists →</Link>
               </div>
             </nav>
           )}
