@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     // Fonts for the shared-link picture (app/w/[id]/card.jpg); a plain "[id]" would be read as a pattern.
     "/w/**": ["./node_modules/@fontsource/inter/files/inter-latin*-{500,800}-normal.woff"],
+    // The site-wide link preview (app/opengraph-image.tsx).
+    "/opengraph-image": ["./node_modules/@fontsource/inter/files/inter-latin-{500,800}-normal.woff"],
     "/admin": FACE_FILES,
     "/api/cron/import-vins": FACE_FILES,
     "/api/cron/import-danceinn": FACE_FILES,

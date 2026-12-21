@@ -3,6 +3,10 @@
   "crons": [
     { "path": "/api/cron/import-vins", "schedule": "30 0 * * *" },
     { "path": "/api/cron/import-danceinn", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/import-vins", "schedule": "0 7 * * 0,6" },
+    { "path": "/api/cron/import-danceinn", "schedule": "30 7 * * 0,6" },
+    { "path": "/api/cron/import-vins", "schedule": "0 13 * * 0,6" },
+    { "path": "/api/cron/import-danceinn", "schedule": "30 13 * * 0,6" },
     { "path": "/api/cron/alerts-digest", "schedule": "30 2 * * *" }
   ]
 }

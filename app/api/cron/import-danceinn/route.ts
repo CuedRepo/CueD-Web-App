@@ -11,7 +11,8 @@ export const maxDuration = 60;
 
 /**
  * GET /api/cron/import-danceinn — the daily import of Dance Inn Bangalore's workshops, then Rtribe's and DNA's
- * (vercel.json runs it at 6:30 am IST; Rtribe and DNA share this cron rather than adding more). Vercel sends
+ * (vercel.json runs it at 6:30 am IST, plus about 1 pm and 7 pm IST on Saturdays and Sundays; Rtribe and DNA share this
+ * cron rather than adding more). Vercel sends
  * "Authorization: Bearer $CRON_SECRET"; anything else is refused. One studio failing doesn't stop the others.
  */
 export async function GET(req: NextRequest) {

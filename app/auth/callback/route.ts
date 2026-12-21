@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNextPath } from "@/lib/safe-next";
 import { getSupabase } from "@/lib/supabase";
 import { isStudioUser } from "@/lib/auth";
 
@@ -7,7 +8,7 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const next = url.searchParams.get("next") ?? "/";
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const safeNext = safeNextPath(next, "/");
   const supabase = await getSupabase();
   if (supabase && code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);

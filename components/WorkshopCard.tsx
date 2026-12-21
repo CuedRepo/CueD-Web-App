@@ -13,6 +13,7 @@ import { BookingSheet } from "./BookingSheet";
 import { ShareButton } from "./ShareButton";
 import { track } from "@/lib/track";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
+import { isLive } from "@/lib/home-rows";
 
 const KEY = "wknd-interested";
 // Set while the page is being left (reload, close, new URL), when in-flight requests get cut off.
@@ -178,7 +179,7 @@ function UnclaimedTag() {
   );
 }
 
-export function Poster({ w, action, share }: { w: Workshop; action?: React.ReactNode; share?: React.ReactNode }) {
+export function Poster({ w, action, share, live }: { w: Workshop; action?: React.ReactNode; share?: React.ReactNode; live?: boolean }) {
   const [zoom, setZoom] = useState(false);
   const src = cardImage(w);
   return (
@@ -196,6 +197,7 @@ export function Poster({ w, action, share }: { w: Workshop; action?: React.React
       )}
       <div className="ptop">
         <span className="tags">
+          {live && <span className="tag live"><span className="livedot" aria-hidden="true" />Live now</span>}
           {w.trending && <span className="tag hot">Trending</span>}
           {w.is_sample && <span className="tag">Sample</span>}
           {w.external_source && <UnclaimedTag />}
@@ -387,7 +389,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         // The poster (with the share and Interested buttons) comes back when the video is closed.
         <VideoPlayer w={w} video={video} onClose={toggleVideo} />
       ) : (
-        <Poster w={w} share={topButtons} action={watch} />
+        <Poster w={w} share={topButtons} action={watch} live={now === null ? state === "on_now" : isLive(w, now)} />
       )}
       <div className="cbody">
         {/* Every card keeps the same rows, so cards line up at one height; a missing detail gets a muted stand-in. */}

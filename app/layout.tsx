@@ -13,9 +13,16 @@ import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
 
+const description = "Find your main character moment. Every dance workshop in Bengaluru, week by week: artists, songs, studios, and how full each class is.";
+
+// Link previews (WhatsApp, Instagram, X): title, text and app/opengraph-image.tsx. Always the www host, because some
+// chat apps don't follow the bare domain's redirect when they fetch the picture.
 export const metadata: Metadata = {
+  metadataBase: new URL((process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.getcued.in").replace("://getcued.in", "://www.getcued.in")),
   title: "cueD · Bengaluru dance workshops",
-  description: "Find your main character moment. Every dance workshop in Bengaluru, week by week: artists, songs, studios, and how full each class is.",
+  description,
+  openGraph: { type: "website", siteName: "cueD", locale: "en_IN", title: "cueD · Every dance workshop in Bengaluru", description },
+  twitter: { card: "summary_large_image", title: "cueD · Every dance workshop in Bengaluru", description },
 };
 
 /** The signed-in user's nav button: photo (or initial) and first name. */
