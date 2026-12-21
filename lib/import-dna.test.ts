@@ -56,6 +56,9 @@ describe("tiersOf", () => {
       tiers: [{ label: "Early bird", price_inr: 800, seats: 10 }, { label: "Phase 2", price_inr: 900, seats: 20 }], regular: 1100,
     });
     expect(tiersOf("<div>First 10- 850 + 27 convenience fees</div>")).toBeNull();
+    // Raghav Nevatia, 9-10 Jan 2027 (YoActiv event 1474, read 21 Dec): on-the-spot and combo prices are left out.
+    expect(tiersOf("<div>\r\n\t\t\tFirst 10 - 899/- + 28 convenience fees</div>\r\n<div>\r\n\t\t\tAfter that - 999/- + 32 convenience fees</div><div>OTS - 1200/-&nbsp;</div><div>Saturday / Sunday Both class combo - 1600/- + 50 convenience fees</div><div>All 4 classes 2800/-&nbsp;+ 90 convenience fees</div>"))
+      .toEqual({ tiers: [{ label: "Early bird", price_inr: 899, seats: 10 }], regular: 999 });
   });
 });
 
