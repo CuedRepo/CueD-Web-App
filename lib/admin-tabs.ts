@@ -23,7 +23,7 @@ const IDS = new Set<string>(ADMIN_TABS.map(([id]) => id));
  * So /admin?coupon=added opens Coupons even without ?tab=, and older links keep working.
  */
 const FLAG_TAB: [string, AdminTab][] = [
-  ["artist", "artists"], ["aq", "artists"], ["ast", "artists"],
+  ["artist", "artists"], ["aq", "artists"], ["ast", "artists"], ["aphoto", "artists"],
   ["rqs", "requests"], ["rqstudio", "requests"],
   ["phone", "settings"],
   ["about", "about"],

@@ -1643,3 +1643,8 @@ html:not([data-intro="seen"]):has(.intro) .searchdock { opacity: 0; visibility: 
 .ythits b { display: block; font-size: 14px; line-height: 1.3; }
 .ythits small { color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) { .ythits li { grid-template-columns: 120px 1fr; } .ythits img { width: 120px; height: 68px; } .ythits .btn { grid-column: 1 / -1; } }
+
+/* Admin → Artists → Artist photos */
+.aphotos { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.aphotos li { display: grid; gap: 4px; font-size: 12px; }
+.aphotos img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; }
