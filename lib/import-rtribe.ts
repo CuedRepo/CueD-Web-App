@@ -10,6 +10,7 @@
 // Taken: artist, song, date, times, price, spots, the poster, the artist's handle and the reel. Not the description.
 
 import type { ImportSession } from "./import-vins";
+import type { PriceTier } from "./price-tiers";
 
 export const RTRIBE_API_URL = "https://admin.rtribednw.in/api/workshops";
 export const RTRIBE_BOOK_URL = "https://rtribednw.in/workshop?id=";
@@ -32,6 +33,12 @@ export type RtribeWorkshop = {
   instructor_instagram?: string | null;
   promo_video_url?: string | null;
 };
+
+/** The listing's price and tiers from Rtribe's current and listed price. */
+export function rtribePrice(current: number | null, listed: number | null): { price_inr: number | null; price_tiers: PriceTier[] | null } {
+  if (current != null && listed != null && current < listed) return { price_inr: listed, price_tiers: [{ label: "Early bird", price_inr: current }] };
+  return { price_inr: current ?? listed, price_tiers: null };
+}
 
 const HTTPS = /^https:\/\/[^\s"'()<>\\]{3,490}$/i;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -128,7 +135,8 @@ export function parseRtribe(list: unknown): ImportSession[] {
       song: song.slice(0, 160),
       starts_at: new Date(`${day}T${pad(Math.floor(start / 60))}:${pad(start % 60)}:00+05:30`).toISOString(),
       duration_minutes: Math.max(30, Math.min(600, mins)),
-      price_inr: num(w.current_price) ?? num(w.price),
+      // current_price follows Rtribe's early-bird tiers; while it's below the listed price, show it as the early bird.
+      ...rtribePrice(num(w.current_price), num(w.price)),
       url: `${RTRIBE_BOOK_URL}${id}`,
       poster_url: HTTPS.test(poster) ? poster : null,
       capacity: capacity && capacity > 0 ? capacity : null,

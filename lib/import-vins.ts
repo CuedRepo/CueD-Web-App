@@ -15,6 +15,7 @@ export const VINS_ORIGIN = "https://www.vinsdanceco.com";
 export const VINS_LISTING_URL = `${VINS_ORIGIN}/workshops`;
 
 /** One class read from a studio's site, as the import runner (lib/import-runner.ts) saves it. */
+import type { PriceTier } from "./price-tiers";
 export type ImportSession = {
   /** Stable id for this session across runs, e.g. vins:<event slug>:<song>. */
   key: string;
@@ -34,6 +35,8 @@ export type ImportSession = {
   /** Only when the studio's site gives them: the artist's Instagram handle and a choreo clip. Set when a listing is created. */
   artist_instagram?: string | null;
   video_url?: string | null;
+  /** Early bird / phase prices before price_inr (lib/price-tiers.ts), when the studio's site shows them; null clears. */
+  price_tiers?: PriceTier[] | null;
 };
 /** Vins sessions: key vins:<event slug>:<song>; url is the event page; the poster is the event's image from Wix. */
 export type VinsSession = ImportSession;

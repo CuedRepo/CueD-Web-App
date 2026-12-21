@@ -45,15 +45,18 @@ export const COLLAB_FIELDS = "collab_name, collab_instagram";
 const PRE_IMPORT_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
 const PRE_FOCUS_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
 const PRE_COLLAB_FIELDS = `${PRE_FOCUS_FIELDS}, ${FOCUS_FIELDS}`;
-export const WORKSHOP_FIELDS = `${PRE_COLLAB_FIELDS}, ${COLLAB_FIELDS}`;
+const PRE_TIER_FIELDS = `${PRE_COLLAB_FIELDS}, ${COLLAB_FIELDS}`;
+/** Early bird / phase prices (migration 0044, lib/price-tiers.ts). */
+export const TIER_FIELDS = "price_tiers";
+export const WORKSHOP_FIELDS = `${PRE_TIER_FIELDS}, ${TIER_FIELDS}`;
 
 /**
  * Runs a workshops query with every public column. If the database is missing newer columns (code deployed
- * before migration 0040, 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
+ * before migration 0044, 0040, 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
  */
 export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
   let r = await run(WORKSHOP_FIELDS);
-  for (const fields of [PRE_COLLAB_FIELDS, PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
+  for (const fields of [PRE_TIER_FIELDS, PRE_COLLAB_FIELDS, PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
     if (r.error?.code !== "42703") break;
     r = await run(fields);
   }

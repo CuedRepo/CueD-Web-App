@@ -134,6 +134,10 @@ button { font: inherit; color: inherit; }
 .bar i.warm { background: var(--warm); } .bar i.hot { background: var(--hot); }
 .cfoot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
 .price { font-family: var(--f-mono); font-weight: 700; font-size: 16px; margin-right: auto; }
+/* Early bird / phase line under the price (lib/price-tiers.ts tierNote). */
+.price .tiernote { display: block; font-family: var(--f-body, inherit); font-weight: 600; font-size: 11px; line-height: 1.25; color: var(--muted, inherit); letter-spacing: 0; }
+.tiers { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.3fr; gap: 6px 8px; }
+.tiers .fine { grid-column: 1 / -1; margin: 0; }
 .book { border: 0; border-radius: 999px; height: 36px; padding: 0 14px; display: inline-flex; align-items: center; font-weight: 600; font-size: 13px; background: var(--ink); color: var(--bg); text-decoration: none; cursor: pointer; }
 .book[aria-disabled=true] { opacity: .45; cursor: not-allowed; }
 .empty { padding: 48px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 18px; margin-top: 24px; }

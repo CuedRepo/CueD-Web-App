@@ -40,7 +40,7 @@ describe("parseRtribe", () => {
     const [s] = parseRtribe([base]);
     expect(s).toEqual({
       key: "rtribe:131", artist: "Mackly x Rtribe", song: "Christmas Dance Riot",
-      starts_at: "2026-12-18T13:00:00.000Z", duration_minutes: 90, price_inr: 799,
+      starts_at: "2026-12-18T13:00:00.000Z", duration_minutes: 90, price_inr: 799, price_tiers: null,
       url: "https://rtribednw.in/workshop?id=131", poster_url: base.poster_filename,
       capacity: 15, seats_filled: 9, artist_instagram: null, video_url: null,
     });
@@ -56,6 +56,10 @@ describe("parseRtribe", () => {
   it("notes multi-day workshops", () => {
     const [s] = parseRtribe([{ ...base, song_name: "Alfaaz", end_date: "2026-12-20T00:00:00.000Z" }]);
     expect(s.song).toBe("Alfaaz (3 days)");
+  });
+  it("shows a current price below the listed one as the early bird", () => {
+    const [s] = parseRtribe([{ ...base, price: "999.00", current_price: 799 }]);
+    expect(s).toMatchObject({ price_inr: 999, price_tiers: [{ label: "Early bird", price_inr: 799 }] });
   });
   it("falls back on price, drops bad posters and videos, caps seats", () => {
     const [s] = parseRtribe([{ ...base, current_price: null, poster_filename: "img.png", promo_video_url: "javascript:x", enrolled_count: 40 }]);

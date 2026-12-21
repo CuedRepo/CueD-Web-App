@@ -8,6 +8,7 @@ import { artistNames } from "@/lib/collab";
 import { track } from "@/lib/track";
 import { cardFocus, cardImage } from "@/lib/studio-profile";
 import { convenienceFee } from "@/lib/fees";
+import { priceNow } from "@/lib/price-tiers";
 import { policyText } from "@/lib/policy";
 import { PolicyText } from "./PolicyText";
 import { SAMPLE_TICKET_CODE } from "@/lib/tickets";
@@ -59,8 +60,10 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
   const [codeErr, setCodeErr] = useState("");
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState<{ code: string; coupon_discount_inr: number; fee_inr: number; total_inr: number } | null>(null);
-  const price = w.price_inr ?? 0;
-  const fee = applied ? applied.fee_inr : convenienceFee(w.price_inr);
+  // The price that holds now (early bird / phase tiers, lib/price-tiers.ts); the server works it out again on booking.
+  const priced = priceNow(w);
+  const price = priced.price ?? 0;
+  const fee = applied ? applied.fee_inr : convenienceFee(priced.price);
   const total = applied ? applied.total_inr : price + fee;
   const form = useRef<HTMLFormElement>(null);
 
@@ -182,7 +185,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
             <label className="field">Email<input name="email" type="email" required autoComplete="email" pattern={EMAIL_RE} title="Enter a full email, like name@gmail.com" defaultValue={me?.email ?? ""} /></label>
             {price > 0 && (
               <dl className="paysum">
-                <div><dt>Workshop</dt><dd>{fmtINR(w.price_inr)}</dd></div>
+                <div><dt>{priced.tier ? `Workshop (${priced.tier.label})` : "Workshop"}</dt><dd>{fmtINR(priced.price)}</dd></div>
                 {applied && (
                   <div className="disc"><dt>Code <b>{applied.code}</b> <button type="button" className="xbtn" onClick={removeCode} aria-label={`Remove code ${applied.code}`}>×</button></dt><dd>−{fmtINR(applied.coupon_discount_inr)}</dd></div>
                 )}
@@ -207,7 +210,7 @@ export function BookingSheet({ w, onClose, onBooked }: { w: Workshop; onClose: (
               <input type="checkbox" name="accept_policy" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               <span>I agree to {w.studio.name}&apos;s refund policy and cueD&apos;s <a href="/terms" target="_blank" rel="noopener">terms</a>.</span>
             </label>
-            <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : w.price_inr)}</button>
+            <button className="btn big" type="submit" disabled={!agreed} title={agreed ? undefined : "Tick the box above to continue"}>Secure your spot · {fmtINR(price > 0 ? total : priced.price)}</button>
             <p className="fine">{price > 0 ? "UPI, cards, netbanking. " : ""}Your details go only to {w.studio.name}.{" "}
               {me ? null : <><a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : `${window.location.pathname}?book=${w.id}`)}`}>Sign in</a> to save it to your profile.</>}
             </p>

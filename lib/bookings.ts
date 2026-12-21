@@ -15,6 +15,7 @@ export const studioShare = (priceInr: number) => Math.round(priceInr * (1 - FEE_
 import { notifyDancerOfBooking, notifyStudioOfBooking } from "./notify";
 import { CONVENIENCE_FEE_PERCENT } from "./fees";
 import { priceOrder } from "./pricing";
+import { priceNow } from "./price-tiers";
 import { couponMessage, findCoupon } from "./coupons";
 import { policyText } from "./policy";
 import { sameDancer } from "./same-dancer";
@@ -86,7 +87,10 @@ export async function startBooking(input: { workshopId?: string; name?: string; 
   }
   if (await alreadyBooked(db, w.id, email, phone)) return bad(409, "already_booked", ALREADY_BOOKED);
 
-  const listPrice = w.price_inr ?? 0;
+  // Early bird / phase pricing (migration 0044): the first tier that still holds, else the regular price. Read on
+  // its own so booking still works before that migration (the column is missing then and the read just fails).
+  const { data: tiers } = await db.from("workshops").select("price_tiers").eq("id", w.id).maybeSingle();
+  const listPrice = priceNow({ ...w, price_tiers: (tiers as { price_tiers?: unknown } | null)?.price_tiers }).price ?? 0;
   // One optional coupon from this workshop's studio, priced with the shared rules in lib/pricing.ts.
   let coupon = null;
   if (input.couponCode && String(input.couponCode).trim()) {

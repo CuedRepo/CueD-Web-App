@@ -10,6 +10,7 @@
 // Taken: artist, song, date, time, price and poster. Dancers book on the YoActiv event page.
 
 import type { ImportSession } from "./import-vins";
+import type { PriceTier } from "./price-tiers";
 
 export const YOACTIV_ORIGIN = "https://www.yoactiv.com";
 export const DNA_LIST_URL = `${YOACTIV_ORIGIN}/eventplugin.aspx?Apikey=ZL0C5CwgOJzo38yELwSW%2Fg%3D%3D`;
@@ -83,6 +84,30 @@ export function priceOf(desc: string, fee: unknown): number | null {
   return Number.isFinite(f) && f > 0 ? Math.round(f) : null;
 }
 
+/**
+ * DNA's price tiers from the description, one line each: "First 10 - 900/- + 28 convenience fees", "Next 10 - 950/-",
+ * "After that - 1000/- + 32 convenience fees". Combo lines ("Both class combo - 1600/-") are left out. With a first
+ * tier and a later price: the tiers (spots counted in total) and the regular price; otherwise null.
+ */
+export function tiersOf(desc: string): { tiers: PriceTier[]; regular: number } | null {
+  const lines = desc.split(/<\/div>|<br\s*\/?>|<\/p>|\n/i).map(text).filter(Boolean);
+  const tiers: PriceTier[] = [];
+  let regular: number | null = null;
+  let total = 0;
+  for (const l of lines) {
+    if (/combo|both|all\s+class|\d\s*classes/i.test(l)) continue;
+    const step = l.match(/^(first|next)\s*(\d{1,3})\s*(?:spots?|seats?|people|students)?\s*[-–:]?\s*(?:₹|rs\.?\s*)?(\d{3,5})/i);
+    if (step) {
+      total = (step[1].toLowerCase() === "first" ? 0 : total) + Number(step[2]);
+      tiers.push({ label: tiers.length ? `Phase ${tiers.length + 1}` : "Early bird", price_inr: Number(step[3]), seats: total });
+      continue;
+    }
+    const after = l.match(/^(?:after\s+that|after|then|regular|on\s*(?:the\s*)?spot)\b[^0-9]{0,20}(\d{3,5})/i);
+    if (after && tiers.length && regular == null) regular = Number(after[1]);
+  }
+  return tiers.length && regular != null && regular !== tiers[tiers.length - 1].price_inr ? { tiers, regular } : null;
+}
+
 /** The classes of one event, from its Vieweventdet JSON. */
 export function parseDnaEvent(json: unknown, ev: DnaEvent): ImportSession[] {
   const r = (json as { Result?: Record<string, unknown>[] })?.Result?.[0];
@@ -90,7 +115,9 @@ export function parseDnaEvent(json: unknown, ev: DnaEvent): ImportSession[] {
   const name = String(r.evntname ?? ev.name);
   const desc = String(r.desc ?? "");
   const artist = artistOf(name, desc);
-  const price = priceOf(desc, r.fee);
+  const tiered = tiersOf(desc);
+  // With tiers the listing's price is the regular one and the card shows the early bird; else the one price found.
+  const price = tiered ? tiered.regular : priceOf(desc, r.fee);
   const img = String(r.img ?? "");
   const poster = /^https:\/\/cdn\.yoactiv\.com\/[^\s"'()<>\\]{3,400}$/i.test(img) && !/evdeft/i.test(img) ? img : null;
   const out: ImportSession[] = [];
@@ -114,6 +141,7 @@ export function parseDnaEvent(json: unknown, ev: DnaEvent): ImportSession[] {
       starts_at: startsAt.toISOString(),
       duration_minutes: Math.max(30, Math.min(600, mins)),
       price_inr: price,
+      price_tiers: tiered ? tiered.tiers : null,
       url: ev.url,
       poster_url: poster,
     });

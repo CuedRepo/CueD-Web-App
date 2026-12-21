@@ -247,7 +247,11 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
     }
     const posterFor = (u: string | null | undefined) => (u ? copies.get(u) ?? u : null);
     const stamp = new Date(now).toISOString();
+    // Price tiers (migration 0044) go in only when the site gave them, and stop for this run if the column is missing.
+    let tiersColumn = true;
+    const missingTiers = (e: { message?: string } | null) => !!e && tiersColumn && /price_tiers/.test(e.message ?? "") && !(tiersColumn = false);
     for (const s of sessions) {
+      const tiers = s.price_tiers !== undefined && tiersColumn ? { price_tiers: s.price_tiers } : {};
       const facts = { starts_at: s.starts_at, duration_minutes: s.duration_minutes, price_inr: s.price_inr, registration_url: s.url, source_url: s.url, imported_at: stamp };
       // Spots, when the studio's site gives them. Filled spots never go down here: cueD bookings add to them too.
       const spots = s.capacity !== undefined ? { capacity: s.capacity } : {};
@@ -258,18 +262,22 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
         // The poster follows the studio's site, unless an admin or the studio has put a different one on the listing.
         const poster = posterChange(have, posterFor(s.poster_url), s.poster_url ?? null, track);
         const named = have.song === "TBA" && s.song !== "TBA" ? { song: s.song, title: s.song } : {};
-        const { error: e } = await db.from("workshops").update({ ...facts, ...spots, ...filled, ...back, ...poster, ...named }).eq("id", have.id);
+        const change = { ...facts, ...spots, ...filled, ...back, ...poster, ...named };
+        let { error: e } = await db.from("workshops").update({ ...change, ...tiers }).eq("id", have.id);
+        if (missingTiers(e) && "price_tiers" in tiers) ({ error: e } = await db.from("workshops").update(change).eq("id", have.id));
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
       } else {
         const video = s.video_url ? parseVideo(s.video_url) : null;
-        const { error: e } = await db.from("workshops").insert({
+        const row: Record<string, unknown> = {
           ...facts, ...spots, ...(s.seats_filled ? { seats_filled: s.seats_filled } : {}),
           ...(s.artist_instagram ? { artist_instagram: s.artist_instagram } : {}),
           ...(video ? { video_url: s.video_url, video_kind: video.kind } : {}),
           studio_id: studio.id, title: s.song, song: s.song, choreographer_name: s.artist, poster_url: posterFor(s.poster_url),
           ...(track && s.poster_url ? { imported_poster_url: posterFor(s.poster_url) } : {}),
           status: "approved", is_sample: false, external_source: src.source, external_key: s.key,
-        });
+        };
+        let { error: e } = await db.from("workshops").insert({ ...row, ...tiers });
+        if (missingTiers(e) && "price_tiers" in tiers) ({ error: e } = await db.from("workshops").insert(row));
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.created++;
       }
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artistOf, isDnaList, parseDnaEvent, parseDnaList, priceOf, readSlot, type DnaEvent } from "./import-dna";
+import { artistOf, isDnaList, parseDnaEvent, parseDnaList, priceOf, readSlot, tiersOf, type DnaEvent } from "./import-dna";
 
 const card = (slug: string, id: number, name: string, from: string) =>
   `<div class='col-md-4 col-sm-6 col-xs-12 mg-top'><div class='prof event-box'><a href='/Event/${slug}/${id}/0' target='_blank'><div class='profile-box'><img src='https://cdn.yoactiv.com/gallery/evdeft.jpg' alt='Event' /></div><div class='eve-name pad-0'><h5>${name}</h5><p>HSR LAYOUT, Bangalore</p></div><div class='eve-date'><span>${from} To ${from}</span> </div></a></div></div>`;
@@ -49,6 +49,16 @@ describe("DNA helpers", () => {
   });
 });
 
+describe("tiersOf", () => {
+  it("reads first-N tiers and the price after them, without combos", () => {
+    expect(tiersOf(DESC)).toEqual({ tiers: [{ label: "Early bird", price_inr: 900, seats: 10 }], regular: 1000 });
+    expect(tiersOf("<div>First 10 - 800/-</div><div>Next 10 - 900/-</div><div>On spot - 1100/-</div>")).toEqual({
+      tiers: [{ label: "Early bird", price_inr: 800, seats: 10 }, { label: "Phase 2", price_inr: 900, seats: 20 }], regular: 1100,
+    });
+    expect(tiersOf("<div>First 10- 850 + 27 convenience fees</div>")).toBeNull();
+  });
+});
+
 describe("parseDnaEvent", () => {
   const ev: DnaEvent = { id: "1461", slug: "harsh-kumar_-13th-dec-workshop", name: "Harsh Kumar_ 13th Dec Workshop", url: "https://www.yoactiv.com/Event/harsh-kumar_-13th-dec-workshop/1461/0", year: 2026, month: 11 };
   it("makes one session per class", () => {
@@ -56,7 +66,7 @@ describe("parseDnaEvent", () => {
     expect(s).toHaveLength(2);
     expect(s[0]).toEqual({
       key: "dna:1461:2026-12-13T11:30", artist: "Harsh Kumar", song: "Jhalla Wallah", starts_at: "2026-12-13T11:30:00.000Z",
-      duration_minutes: 120, price_inr: 900, url: ev.url, poster_url: null,
+      duration_minutes: 120, price_inr: 1000, price_tiers: [{ label: "Early bird", price_inr: 900, seats: 10 }], url: ev.url, poster_url: null,
     });
     expect(s[1].song).toBe("Touch Me");
   });
