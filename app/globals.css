@@ -1682,3 +1682,8 @@ html:not([data-intro="seen"]):has(.intro) .searchdock { opacity: 0; visibility: 
 .artistcard img, .artistcard .noface { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; object-position: 50% 25%; display: grid; place-items: center; color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 24px; }
 .artistcard b { margin-top: 6px; font-size: 14px; line-height: 1.2; }
 .artistcard small { color: var(--muted); font-size: 12.5px; }
+/* Artist names on the poster open their page; the rest of the title still lets taps through to the poster. */
+.poster .ptitle .artistlink { pointer-events: auto; color: inherit; text-decoration: none; }
+.poster .ptitle .artistlink:hover, .poster .ptitle .artistlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.price .tiernote.urgent { color: var(--accent, #F2352A); font-weight: 700; }
+.artisthero .artistbio { margin: 6px 0 0; max-width: 560px; font-size: 16px; line-height: 1.45; color: var(--stage-ink); }

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSupabase, getViewer } from "@/lib/supabase";
 import { getAllWorkshopsForAdmin, getStudioPhotos, getTeachers, getUpcomingWorkshops } from "@/lib/data";
-import { removeArtistPhoto, saveArtistPhoto } from "./artist-photo-actions";
+import { removeArtistPhoto, saveArtistBio, saveArtistPhoto } from "./artist-photo-actions";
 import { cardImage } from "@/lib/studio-profile";
 import { nameKey } from "@/lib/artist-photos";
 import { GalleryEditor } from "@/components/GalleryEditor";
@@ -326,6 +326,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : [[], { data: null }];
   const faceless = [...new Map(upcomingForPhotos.filter((w) => !cardImage(w)).map((w) => [nameKey(w.choreographer_name), w.choreographer_name])).values()];
   const photoRows = (savedPhotos ?? []) as { name_key: string; name: string; photo_url: string; source: string }[];
+  // Artist bios (0046): read with the photos for the Artists tab; empty before that migration runs.
+  const bioRows = on("artists") ? ((await getSupabase().then((db) => db?.from("artist_bios").select("name_key, name, bio").order("name").limit(500)))?.data ?? []) as { name_key: string; name: string; bio: string }[] : [];
   const alerts = on("alerts") ? await alertStats() : null;
   const [phoneOn, settingsReady] = on("settings") || on("about") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
   const about = on("about") ? await getAbout() : null;
@@ -497,6 +499,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
+            </details>
+          )}
+        </section>
+        <section className="panel" id="artist-bios" style={{ marginBottom: 12 }} aria-labelledby="abios-h">
+          <div className="sechead" style={{ margin: 0 }}><h2 id="abios-h" style={{ fontSize: 18 }}>Artist bios</h2><span>{bioRows.length} saved</span></div>
+          {sp.abio && <p className="ok" role="status">Saved the bio for {sp.abio}. It shows on their artist page.</p>}
+          <p className="fine">One or two lines on the artist&apos;s page: their style, crew, best-known choreos. Matched by name, like photos. Saving an empty bio removes it.</p>
+          <KeepForm action={saveArtistBio} className="row">
+            <input name="name" aria-label="Artist name" placeholder="Artist name, as on the workshop" list="faceless-names" required style={{ minWidth: 220 }} />
+            <input name="bio" aria-label="Bio" placeholder="e.g. Bollywood and hip-hop, known for his Jhak Maar Ke choreo" maxLength={280} style={{ flex: 1, minWidth: 260 }} />
+            <PendingButton className="btn" pendingText="Saving…">Save bio</PendingButton>
+          </KeepForm>
+          {bioRows.length > 0 && (
+            <details style={{ marginTop: 10 }}>
+              <summary>All bios ({bioRows.length})</summary>
+              <ul className="fine">{bioRows.map((b) => <li key={b.name_key}><b>{b.name}</b>: {b.bio}</li>)}</ul>
             </details>
           )}
         </section>

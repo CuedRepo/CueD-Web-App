@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { findArtist, getArtistWorkshops } from "@/lib/data";
+import { findArtist, getArtistBio, getArtistWorkshops } from "@/lib/data";
 import { artistFacts, choreos, cleanSlug } from "@/lib/artist-pages";
 import { listedForDancers } from "@/lib/booking-status";
 import { instagramProfileUrl } from "@/lib/instagram";
@@ -44,7 +44,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
   // Choreos not already on an upcoming card (each card has its own Watch), so the page doesn't repeat itself.
   const onCards = new Set(upcoming.map((w) => w.video_url).filter(Boolean));
   const videos = choreos(workshops.filter((w) => !onCards.has(w.video_url)));
-  const followers = await followerCount(facts.name).catch(() => 0);
+  const [followers, bio] = await Promise.all([followerCount(facts.name).catch(() => 0), getArtistBio(facts.name).catch(() => null)]);
   return (
     <>
       <section className="stage">
@@ -55,6 +55,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
             : <span className="artistface" style={{ background: gradient(facts.name) }} aria-hidden="true">{initials(facts.name)}</span>}
           <div>
             <h1>{facts.name}</h1>
+            {bio && <p className="artistbio">{bio}</p>}
             <p className="meta-line">
               <span>{upcoming.length ? `${upcoming.length} upcoming workshop${upcoming.length === 1 ? "" : "s"}` : "No upcoming workshops right now"}</span>
               {facts.studios.length > 0 && <span>{facts.studios.slice(0, 4).join(" · ")}</span>}

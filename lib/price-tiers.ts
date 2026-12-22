@@ -71,15 +71,38 @@ export function priceNow(w: Priced, now = Date.now()): PriceNow {
 
 const SHORT = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-/** The card's line under the price: "Early bird · 4 left · then ₹1,000" or "Early bird till 5 Jan · then ₹1,000". */
-export function tierNote(p: PriceNow): string | null {
+/**
+ * Whether the tier price is about to go: 5 or fewer spots left at it (once some are taken), or its last day is
+ * today or tomorrow. The card then shows the line in the accent colour as a nudge.
+ */
+export function tierUrgent(p: PriceNow, now = Date.now()): boolean {
+  if (!p.tier || !p.next) return false;
+  if (p.seatsLeft != null && p.seatsLeft <= 5 && p.seatsLeft < (p.tier.seats ?? 0)) return true;
+  return p.tier.until != null && untilEnd(p.tier.until) - now <= 2 * 86_400_000;
+}
+
+const dayWord = (day: string, now: number) => {
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const tomorrow = new Date(now + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return day === today ? "today" : day === tomorrow ? "tomorrow" : SHORT.format(new Date(`${day}T12:00:00+05:30`));
+};
+
+/**
+ * The card's line under the price: "Early bird · 4 left · then ₹1,000" or "Early bird till 5 Jan · then ₹1,000".
+ * When the price is about to go (tierUrgent): "Only 3 left at this price · then ₹1,000" or "Early bird ends tomorrow".
+ */
+export function tierNote(p: PriceNow, now = Date.now()): string | null {
   if (!p.tier) return null;
+  const then = p.next ? ` · then ₹${p.next.price.toLocaleString("en-IN")}` : "";
+  if (tierUrgent(p, now)) {
+    if (p.seatsLeft != null && p.seatsLeft <= 5 && p.seatsLeft < (p.tier.seats ?? 0)) return `Only ${p.seatsLeft} left at this price${then}`;
+    return `${p.tier.label} ends ${dayWord(p.tier.until!, now)}${then}`;
+  }
   const until = p.tier.until ? ` till ${SHORT.format(new Date(`${p.tier.until}T12:00:00+05:30`))}` : "";
   const bits = [`${p.tier.label}${until}`];
   // Nothing filled yet (or a studio site that doesn't say): "first 10" rather than a countdown.
   if (p.seatsLeft != null) bits.push(p.seatsLeft === p.tier.seats ? `first ${p.tier.seats}` : `${p.seatsLeft} left`);
-  if (p.next) bits.push(`then ₹${p.next.price.toLocaleString("en-IN")}`);
-  return bits.join(" · ");
+  return bits.join(" · ") + then;
 }
 
 /**
