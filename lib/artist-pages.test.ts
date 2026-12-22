@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allArtistChips, artistFacts, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
+import { artistFacts, artistSections, isPlaceholderArtist, personKey, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
 
 const studio = { slug: "dna", name: "DNA" };
 const w = (id: string, name: string, starts_at: string, more: Record<string, unknown> = {}) => ({ id, choreographer_name: name, starts_at, studio, ...more });
@@ -60,19 +60,25 @@ describe("artist page facts", () => {
   });
 });
 
-describe("allArtistChips", () => {
-  it("puts artists teaching soon first, then everyone else A to Z, once each", () => {
-    const soon = artistRow([w("1", "Zed Artist", "2027-01-02T10:00:00Z")], 0);
-    const all = allArtistChips(soon, [
+describe("artistSections", () => {
+  it("lists artists teaching soon first, then listed ones A to Z, each person once, without test names", () => {
+    const soon = artistRow([w("1", "Zed Artist", "2027-01-02T10:00:00Z"), w("2", "Leonel Sequeira", "2027-01-03T10:00:00Z")], 0);
+    const { teaching, listed } = artistSections(soon, [
       { name: "zed  artist", photo: "https://x/z.jpg" },
-      { name: "Bea Artist", studio: "Vins" },
-      { name: "Ann Artist" },
-      { name: "bea artist", photo: "https://x/b.jpg" },
+      { name: "Leonel Sequeria" },
+      { name: "Simran Jat" }, { name: "Simran Jatt" },
+      { name: "Enette D'Souza" }, { name: "Enette Dsouza" },
+      { name: "Bea Artist" },
+      { name: "Test Artist A" }, { name: "QA Bot" }, { name: "cueD Test" }, { name: "Aarav S." },
     ]);
-    expect(all.map((a) => [a.name, a.count, a.photo, a.studio])).toEqual([
-      ["Zed Artist", 1, "https://x/z.jpg", "DNA"],
-      ["Ann Artist", 0, null, ""],
-      ["Bea Artist", 0, "https://x/b.jpg", "Vins"],
-    ]);
+    expect(teaching.map((a) => [a.name, a.photo])).toEqual([["Zed Artist", "https://x/z.jpg"], ["Leonel Sequeira", null]]);
+    expect(listed.map((a) => a.name)).toEqual(["Bea Artist", "Enette D'Souza", "Simran Jat"]);
+  });
+  it("spots placeholders and known spellings", () => {
+    expect(isPlaceholderArtist("Test Artist (split check)")).toBe(true);
+    expect(isPlaceholderArtist("Testa Rossa")).toBe(false);
+    expect(personKey("Noel Alexander")).toBe(personKey("Alexander Noel"));
+    expect(personKey("Ankit x Riya")).toBe(personKey("Ankit & Riya"));
+    expect(personKey("Harsh Kumar")).not.toBe(personKey("Harsh Bhagchandani"));
   });
 });

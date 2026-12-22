@@ -2,7 +2,7 @@
 // listings included. Pure, so it's safe to unit test. An artist is known by their name (lib/artist-photos.ts nameKey),
 // not only the artist directory, because imported listings carry a name and no directory link.
 
-import { nameKey } from "./artist-photos";
+import { ARTIST_PHOTO_NAMES, nameKey } from "./artist-photos";
 import { allArtists } from "./collab";
 import { parseVideo, type ParsedVideo } from "./video";
 
@@ -96,28 +96,59 @@ export function artistFacts(workshops: ArtistWorkshop[], slug: string): { name: 
   return { name, instagram, photo, studios: [...studios] };
 }
 
-/** Someone who has taught on cueD or is in the artist directory or photo library, for the full artist list. */
+/** An artist listed in the directory (or another source), for the full artist list. */
 export type KnownArtist = { name: string; photo?: string | null; studio?: string | null };
 
 /**
- * Every artist: those teaching soon first (artistRow order), then everyone else A to Z, each once by slug. Others
- * keep a face from whichever source has one, and the studio they last taught at when known.
+ * Test and placeholder names that must never show to dancers: "Test Artist A", "QA Bot", "cueD Test", and the seed
+ * file's "Aarav S."-style placeholders (a first name and one initial).
  */
-export function allArtistChips(upcoming: ArtistChip[], others: KnownArtist[]): ArtistChip[] {
-  const out = new Map(upcoming.map((a) => [a.slug, { ...a }]));
-  const rest = new Map<string, ArtistChip>();
-  for (const o of others) {
-    const slug = artistSlug(o.name);
-    if (!slug) continue;
-    const soon = out.get(slug);
-    if (soon) { if (!soon.photo && o.photo) soon.photo = o.photo; continue; }
-    const have = rest.get(slug);
-    if (have) {
-      if (!have.photo && o.photo) have.photo = o.photo;
-      if (!have.studio && o.studio) have.studio = o.studio;
-      continue;
-    }
-    rest.set(slug, { slug, name: o.name.trim().replace(/\s+/g, " "), photo: o.photo ?? null, next: "", studio: o.studio ?? "", count: 0 });
+export function isPlaceholderArtist(name: string): boolean {
+  const n = name.trim();
+  return /\b(test|testing|qa|demo|dummy|sample|placeholder)\b/i.test(n) || /^\p{L}+ \p{Lu}\.$/u.test(n);
+}
+
+const ALIAS = new Map(Object.entries(ARTIST_PHOTO_NAMES).flatMap(([slug, names]) => names.map((n) => [nameKey(n), slug] as const)));
+
+/**
+ * One key per person for spotting duplicates: the photo library's group for known spellings ("Noel Alexander" and
+ * "Alexander Noel"), else the name's letters with doubled letters merged and in sorted order, so "Simran Jatt",
+ * "Enette D'Souza"/"Dsouza" and "Sequeira"/"Sequeria" each come out once.
+ */
+export function personKey(name: string): string {
+  const alias = ALIAS.get(nameKey(name));
+  if (alias) return `lib:${alias}`;
+  const letters = nameKey(name).normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").replace(/(.)\1+/gu, "$1");
+  return [...letters].sort().join("");
+}
+
+/**
+ * The Artists page: those teaching an upcoming workshop (soonest first), and the other artists listed on cueD
+ * (A to Z), each person once and never a test name. A person teaching soon isn't repeated in the second list.
+ */
+export function artistSections(upcoming: ArtistChip[], listed: KnownArtist[]): { teaching: ArtistChip[]; listed: ArtistChip[] } {
+  const seen = new Map<string, ArtistChip>();
+  const teaching: ArtistChip[] = [];
+  for (const a of upcoming) {
+    if (isPlaceholderArtist(a.name)) continue;
+    const k = personKey(a.name);
+    const have = seen.get(k);
+    if (have) { have.count += a.count; if (!have.photo && a.photo) have.photo = a.photo; continue; }
+    const chip = { ...a };
+    seen.set(k, chip);
+    teaching.push(chip);
   }
-  return [...out.values(), ...[...rest.values()].sort((a, b) => a.name.localeCompare(b.name))];
+  const rest: ArtistChip[] = [];
+  for (const o of listed) {
+    const name = o.name.trim().replace(/\s+/g, " ");
+    const slug = artistSlug(name);
+    if (!slug || isPlaceholderArtist(name)) continue;
+    const k = personKey(name);
+    const have = seen.get(k);
+    if (have) { if (!have.photo && o.photo) have.photo = o.photo; continue; }
+    const chip = { slug, name, photo: o.photo ?? null, next: "", studio: o.studio ?? "", count: 0 };
+    seen.set(k, chip);
+    rest.push(chip);
+  }
+  return { teaching, listed: rest.sort((a, b) => a.name.localeCompare(b.name)) };
 }

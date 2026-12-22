@@ -1,13 +1,13 @@
 import { getSupabase } from "./supabase";
-import { SAMPLE_PHOTOS, SAMPLE_STUDIOS, SAMPLE_TEACHERS, sampleWorkshops } from "./sample-data";
+import { SAMPLE_ARTISTS, SAMPLE_PHOTOS, SAMPLE_STUDIOS, SAMPLE_TEACHERS, sampleWorkshops } from "./sample-data";
 import type { Booking, Studio, StudioPhoto, Teacher, Workshop } from "./types";
 import { getAdminSupabase } from "./admin";
 import { razorpayConfigured } from "./razorpay";
 import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
-import { ARTIST_PHOTO_NAMES, libraryPhoto, nameKey } from "./artist-photos";
-import { allArtistChips, artistRow, artistSlug, slugPattern, teaches, type ArtistChip, type KnownArtist } from "./artist-pages";
+import { libraryPhoto, nameKey } from "./artist-photos";
+import { artistRow, artistSections, slugPattern, teaches, type ArtistChip, type KnownArtist } from "./artist-pages";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -275,37 +275,32 @@ export async function getArtistWorkshops(slug: string): Promise<Workshop[]> {
 }
 
 /**
- * Every artist for /artists and the home row: those teaching upcoming workshops first (soonest first), then everyone
- * who taught on cueD in the last year, is in the artist directory or has a photo in the library, A to Z.
- * `upcoming` is getUpcomingWorkshops(), passed in when the page already has it.
+ * The Artists page (AD, 22 Dec): artists teaching an upcoming workshop first, soonest first, then the other artists
+ * listed on cueD (the artist directory, listed or approved), A to Z. No test names, each person once
+ * (lib/artist-pages.ts artistSections). `upcoming` is getUpcomingWorkshops(), passed in when the page already has it.
  */
-export async function getAllArtists(upcoming?: Workshop[]): Promise<ArtistChip[]> {
+export async function getArtistSections(upcoming?: Workshop[]): Promise<{ teaching: ArtistChip[]; listed: ArtistChip[] }> {
   const now = Date.now();
-  const soon = artistRow(upcoming ?? (await getUpcomingWorkshops()), now - 3 * 3600_000, 1000);
-  const others: KnownArtist[] = [];
+  const soon = artistRow((upcoming ?? (await getUpcomingWorkshops())).filter((w) => !w.is_sample), now - 3 * 3600_000, 1000);
+  const listed: KnownArtist[] = [];
   const supabase = await getSupabase();
   if (supabase) {
-    const [past, directory, photos] = await Promise.all([
-      supabase.from("workshops").select("choreographer_name, collab_name, studio:studios!inner(name)").eq("status", "approved").eq("is_sample", false)
-        .gte("starts_at", new Date(now - 365 * 86_400_000).toISOString()).order("starts_at", { ascending: false }).limit(3000),
+    const [directory, photos] = await Promise.all([
       supabase.from("choreographers").select("name, photo_url").in("status", ["listed", "approved"]).limit(2000),
-      supabase.from("artist_photos").select("name, photo_url").limit(2000),
+      supabase.from("artist_photos").select("name_key, photo_url").limit(2000),
     ]);
-    for (const w of (past.data ?? []) as unknown as { choreographer_name: string; collab_name?: string | null; studio: { name: string } }[]) {
-      for (const n of w.collab_name ? [w.choreographer_name, w.collab_name] : [w.choreographer_name]) others.push({ name: n, photo: libraryPhoto(n), studio: w.studio.name });
+    const photoBy = new Map(((photos.data ?? []) as { name_key: string; photo_url: string }[]).map((p) => [p.name_key, p.photo_url]));
+    for (const c of (directory.data ?? []) as { name: string; photo_url: string | null }[]) {
+      listed.push({ name: c.name, photo: c.photo_url ?? photoBy.get(nameKey(c.name)) ?? libraryPhoto(c.name) });
     }
-    for (const c of (directory.data ?? []) as { name: string; photo_url: string | null }[]) others.push({ name: c.name, photo: c.photo_url ?? libraryPhoto(c.name) });
-    // The photo table holds several spellings per face; past workshops and the directory come first, so one wins.
-    const photoBy = new Map(((photos.data ?? []) as { name: string; photo_url: string }[]).map((p) => [artistSlug(p.name), p.photo_url]));
-    for (const o of others) o.photo ??= photoBy.get(artistSlug(o.name)) ?? null;
-    for (const p of (photos.data ?? []) as { name: string; photo_url: string }[]) if (!others.some((o) => artistSlug(o.name) === artistSlug(p.name))) others.push({ name: p.name, photo: p.photo_url });
+  } else {
+    for (const a of SAMPLE_ARTISTS) listed.push({ name: a.name, photo: a.photo_url ?? libraryPhoto(a.name) });
   }
-  // The photo library shipped with the site (one name per face), so artists we have faces for are always listed.
-  for (const names of Object.values(ARTIST_PHOTO_NAMES)) others.push({ name: names[0], photo: libraryPhoto(names[0]) });
-  return allArtistChips(soon, others);
+  return artistSections(soon, listed);
 }
 
 /** One artist from the full list by slug (for pages of artists with no workshops in the last year), or null. */
 export async function findArtist(slug: string): Promise<ArtistChip | null> {
-  return (await getAllArtists([])).find((a) => a.slug === slug) ?? null;
+  const { teaching, listed } = await getArtistSections([]);
+  return [...teaching, ...listed].find((a) => a.slug === slug) ?? null;
 }
