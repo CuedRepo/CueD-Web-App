@@ -14,7 +14,8 @@ import { ShareButton } from "./ShareButton";
 import { track } from "@/lib/track";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
 import { isLive } from "@/lib/home-rows";
-import { priceNow, tierNote } from "@/lib/price-tiers";
+import { priceNow, tierNote, tierUrgent } from "@/lib/price-tiers";
+import { artistSlug } from "@/lib/artist-pages";
 
 const KEY = "wknd-interested";
 // Set while the page is being left (reload, close, new URL), when in-flight requests get cut off.
@@ -132,6 +133,12 @@ function VideoPlayer({ w, video, onClose }: { w: Workshop; video: ParsedVideo; o
   );
 }
 
+/** An artist's name on the poster, linking to their page (/artists/<slug>). */
+function ArtistLink({ name }: { name: string }) {
+  const slug = artistSlug(name);
+  return slug ? <a className="artistlink" href={`/artists/${slug}`} onClick={(e) => e.stopPropagation()}>{name}</a> : <>{name}</>;
+}
+
 /** One short line under a full workshop's button: the studio may still let people in at the door. */
 function FullNote({ w }: { w: Workshop }) {
   const c = fullContact(w.studio, artistNames(w));
@@ -208,7 +215,8 @@ export function Poster({ w, action, share, live }: { w: Workshop; action?: React
       <div className="ptitle">
         <div className={w.song ? "song" : "song none"}><NoteIcon /><span>{w.song || "Song to be announced"}</span></div>
         {/* A collab shows both artists: "A × B". */}
-        <p className="artist">{w.choreographer_name}{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span>{w.collab_name}</>}</p>
+        {/* Each name opens that artist's page (their classes at every studio, choreos and Follow). */}
+        <p className="artist"><ArtistLink name={w.choreographer_name} />{w.collab_name && <><span className="collabx" aria-hidden="true"> × </span><span className="sr-only"> and </span><ArtistLink name={w.collab_name} /></>}</p>
       </div>
       {action}
       {share && <div className="pacts">{share}</div>}
@@ -325,7 +333,8 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
   const hint = useWatchHint(cardRef, Boolean(video) && !children);
   // Early bird / phase pricing (lib/price-tiers.ts): the price that holds now, and a line saying what it is.
   const price = priceNow({ ...w, seats_filled: filled }, now ?? Date.now());
-  const priceLine = tierNote(price);
+  const priceLine = tierNote(price, now ?? Date.now());
+  const urgent = tierUrgent(price, now ?? Date.now());
   const state: BookingState = now === null ? (w.booking_state ?? bookingState(w)) : bookingState({ ...w, seats_filled: filled }, now);
 
   function toggleVideo() {
@@ -409,7 +418,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         </span>
         <FillBar filled={filled} capacity={w.capacity} />
         <div className="cfoot">
-          <span className="price">{fmtINR(price.price)}{priceLine && <small className="tiernote">{priceLine}</small>}</span>
+          <span className="price">{fmtINR(price.price)}{priceLine && <small className={urgent ? "tiernote urgent" : "tiernote"}>{priceLine}</small>}</span>
           {children ?? (
             <>
               {state === "over" || state === "removed" ? (

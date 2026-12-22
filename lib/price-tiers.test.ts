@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTiers, priceNow, tierNote, tiersFromForm } from "./price-tiers";
+import { parseTiers, priceNow, tierNote, tiersFromForm, tierUrgent } from "./price-tiers";
 
 const JAN1 = Date.parse("2027-01-01T10:00:00+05:30");
 const tiers = [
@@ -27,9 +27,14 @@ describe("priceNow", () => {
 
 describe("tierNote", () => {
   it("says the tier, its limit and the next price", () => {
-    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 6 }, JAN1))).toBe("Early bird · 4 left · then ₹950");
-    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 0 }, JAN1))).toBe("Early bird · first 10 · then ₹950");
-    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 12 }, JAN1))).toBe("Phase 2 till 5 Jan · then ₹1,100");
+    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 4 }, JAN1), JAN1)).toBe("Early bird · 6 left · then ₹950");
+    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 6 }, JAN1), JAN1)).toBe("Only 4 left at this price · then ₹950");
+    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 0 }, JAN1), JAN1)).toBe("Early bird · first 10 · then ₹950");
+    expect(tierNote(priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 12 }, JAN1), JAN1)).toBe("Phase 2 till 5 Jan · then ₹1,100");
+    const JAN4 = Date.parse("2027-01-04T10:00:00+05:30");
+    const p4 = priceNow({ price_inr: 1100, price_tiers: tiers, seats_filled: 12 }, JAN4);
+    expect(tierUrgent(p4, JAN4)).toBe(true);
+    expect(tierNote(p4, JAN4)).toBe("Phase 2 ends tomorrow · then ₹1,100");
     expect(tierNote(priceNow({ price_inr: 900 }, JAN1))).toBeNull();
   });
 });

@@ -304,3 +304,11 @@ export async function findArtist(slug: string): Promise<ArtistChip | null> {
   const { teaching, listed } = await getArtistSections([]);
   return [...teaching, ...listed].find((a) => a.slug === slug) ?? null;
 }
+
+/** An artist's one-line bio from Admin → Artists (artist_bios, 0046), or null (also before that migration). */
+export async function getArtistBio(name: string): Promise<string | null> {
+  const supabase = await getSupabase();
+  if (!supabase) return null;
+  const { data } = await supabase.from("artist_bios").select("bio").eq("name_key", nameKey(name)).maybeSingle();
+  return (data as { bio?: string } | null)?.bio ?? null;
+}

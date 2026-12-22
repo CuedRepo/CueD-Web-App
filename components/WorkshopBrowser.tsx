@@ -228,7 +228,8 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         {liveRow}
         {/* A studio's page keeps Trending at the top; home shows it under This week (or first, if nothing is on this week). */}
         {(lockStudio || !hasThisWeek) && trendingRow}
-        {!hasThisWeek && nearRow}
+        {/* Near you comes after the first week of workshops, so classes are the first thing on the page. */}
+        {!hasThisWeek && weeks.size === 0 && nearRow}
         {filtersOn && (
           <div className="filterbar" role="status">
             <span className="filterchip">
@@ -249,7 +250,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
             <CardRail label="Upcoming">{videoFirst(list).map((w) => <WorkshopCard key={w.id} w={w} />)}</CardRail>
           </section>
         )}
-        {!lockStudio && [...weeks.entries()].map(([wk, ws]) => {
+        {!lockStudio && [...weeks.entries()].map(([wk, ws], i) => {
           const diff = Math.round((Date.parse(wk) - Date.parse(thisWeek)) / (7 * 86_400_000));
           const range = `${fmtShort(wk)} – ${fmtShort(addDays(wk, 6))}`;
           // Later weeks are titled by their dates, so the range isn't repeated beside them.
@@ -282,7 +283,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
               )}
             </section>
             {diff === 0 && trendingRow}
-            {diff === 0 && nearRow}
+            {(diff === 0 || (!hasThisWeek && i === 0)) && nearRow}
             </Fragment>
           );
         })}
