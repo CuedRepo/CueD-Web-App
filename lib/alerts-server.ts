@@ -4,6 +4,7 @@ import { sendEmail, siteUrl } from "./email";
 import { chunk, digestHtml, digestSubject, followHtml, followSubject, followWelcomeHtml, isToken, oneClickUrl, welcomeHtml, type DigestWorkshop, type FollowWorkshop } from "./alerts";
 import { nameKey } from "./artist-photos";
 import { artistSlug } from "./artist-pages";
+import { isAlmostFull, seatHtml, seatSubject, type SeatWorkshop } from "./seat-alerts";
 
 /** The WhatsApp Channel link from NEXT_PUBLIC_WHATSAPP_CHANNEL_URL, or null (then it's hidden everywhere). */
 export function whatsappChannelUrl(): string | null {
@@ -268,4 +269,69 @@ export async function sendDigest(): Promise<DigestResult> {
   }
   // A run where nobody got the email isn't "done": the next run picks up the same workshops.
   return record({ ok: sent > 0, workshops: workshops.length, recipients: subs.length, sent, failed, error: lastError });
+}
+
+export type SeatAlertResult = { ok: boolean; workshops: number; emails: number; sent: number; failed: number; error?: string };
+
+/** Resend's free plan sends 100 emails a day; keep some for booking tickets and studio notices. */
+export const DAILY_EMAIL_BUDGET = 85;
+
+/**
+ * "Almost full" emails (migration 0048): for each workshop with a live seat count that is nearly full
+ * (lib/seat-alerts.ts), tells the people who follow its artist and then the digest subscribers, each person once
+ * per workshop (seat_alerts_sent) and in one email a run. Sends at most `budget` emails: the alerts cron passes
+ * what's left of the day's Resend quota after the digest and follow emails; followers go first.
+ */
+export async function sendSeatAlerts(budget: number): Promise<SeatAlertResult> {
+  const db = getAdminSupabase();
+  const none = { workshops: 0, emails: 0, sent: 0, failed: 0 };
+  if (!db) return { ok: false, ...none, error: "SUPABASE_SERVICE_ROLE_KEY is not set" };
+  const now = Date.now();
+  const { data: ws, error: wErr } = await db.from("workshops")
+    .select("id, title, choreographer_name, collab_name, song, starts_at, price_inr, external_source, capacity, seats_filled, studio:studios!inner(slug, name, area)")
+    .eq("status", "approved").eq("is_sample", false).not("capacity", "is", null)
+    .gt("starts_at", new Date(now).toISOString()).lt("starts_at", new Date(now + 21 * 86_400_000).toISOString())
+    .order("starts_at").limit(300);
+  if (wErr) return { ok: false, ...none, error: wErr.message };
+  const full = ((ws ?? []) as unknown as SeatWorkshop[]).filter((w) => isAlmostFull(w, now));
+  if (!full.length || budget < 1) return { ok: true, ...none, workshops: full.length };
+
+  const { data: told, error: tErr } = await db.from("seat_alerts_sent").select("subscriber_id, workshop_id").in("workshop_id", full.map((w) => w.id)).limit(20000);
+  if (tErr) return { ok: false, ...none, workshops: full.length, error: tErr.code === "42P01" ? "Run migration 0048 first" : tErr.message };
+  const already = new Set((told ?? []).map((t) => `${t.subscriber_id}:${t.workshop_id}`));
+
+  type Person = { email: string; token: string; ws: SeatWorkshop[]; follower: boolean };
+  const people = new Map<string, Person>();
+  const add = (id: string, email: string, token: string, w: SeatWorkshop, follower: boolean) => {
+    if (already.has(`${id}:${w.id}`)) return;
+    const p = people.get(id) ?? { email, token, ws: [], follower };
+    p.follower ||= follower;
+    if (!p.ws.some((x) => x.id === w.id)) p.ws.push(w);
+    people.set(id, p);
+  };
+  // Followers of each workshop's artists (0045; skipped before that migration).
+  const keys = [...new Set(full.flatMap((w) => [w.choreographer_name, w.collab_name].filter(Boolean).map((n) => nameKey(n as string))))];
+  const { data: fs } = await db.from("artist_follows")
+    .select("subscriber_id, name_key, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
+    .in("name_key", keys).is("sub.unsubscribed_at", null).limit(5000);
+  for (const f of (fs ?? []) as unknown as { subscriber_id: string; name_key: string; sub: { email: string; token: string } }[]) {
+    for (const w of full) if ([w.choreographer_name, w.collab_name].some((n) => n && nameKey(n) === f.name_key)) add(f.subscriber_id, f.sub.email, f.sub.token, w, true);
+  }
+  // Then the digest subscribers (follow-only people, digest false, aren't on it).
+  let { data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).neq("digest", false).order("created_at").limit(2000);
+  if (sErr?.code === "42703") ({ data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).order("created_at").limit(2000));
+  for (const s of (subs ?? []) as { id: string; email: string; token: string }[]) for (const w of full) add(s.id, s.email, s.token, w, false);
+
+  const queue = [...people.entries()].sort(([, a], [, b]) => Number(b.follower) - Number(a.follower)).slice(0, budget);
+  const site = siteUrl();
+  let sent = 0, failed = 0;
+  for (const [id, p] of queue) {
+    p.ws.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+    if (await sendEmail({ to: p.email, subject: seatSubject(p.ws), html: seatHtml(p.ws, site, p.token) })) {
+      sent++;
+      await db.from("seat_alerts_sent").upsert(p.ws.map((w) => ({ subscriber_id: id, workshop_id: w.id })), { onConflict: "subscriber_id,workshop_id", ignoreDuplicates: true });
+    } else failed++;
+    await sleep(250);
+  }
+  return { ok: failed === 0 || sent > 0, workshops: full.length, emails: people.size, sent, failed };
 }
