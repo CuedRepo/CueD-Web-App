@@ -1,22 +1,22 @@
 import Link from "next/link";
-import { getUpcomingWorkshops } from "@/lib/data";
-import { artistRow } from "@/lib/artist-pages";
+import { getAllArtists } from "@/lib/data";
 import { gradient, initials } from "@/lib/styles";
 
 export const revalidate = 60;
 
 export const metadata = {
   title: "Artists · cueD",
-  description: "Every choreographer teaching a dance workshop in Bengaluru, soonest first. See their choreos and upcoming classes, and follow them.",
+  description: "Every choreographer teaching dance workshops in Bengaluru. See their choreos and upcoming classes, and follow them.",
   alternates: { canonical: "/artists" },
 };
 
-/** Everyone teaching an upcoming workshop, soonest first, each linking to their page. */
+/** Every artist: those teaching soon first (soonest first), then everyone else A to Z, each linking to their page. */
 export default async function ArtistsPage() {
-  const artists = artistRow(await getUpcomingWorkshops(), Date.now(), 500);
+  const artists = await getAllArtists();
+  const teaching = artists.filter((a) => a.count > 0).length;
   return (
     <>
-      <section className="stage"><div className="wrap hero small"><h1>The <span>artists</span></h1><p className="meta-line">Who&apos;s teaching in Bengaluru, soonest first. Tap an artist for their choreos and classes, and follow them to hear first.</p></div></section>
+      <section className="stage"><div className="wrap hero small"><h1>The <span>artists</span></h1><p className="meta-line">{teaching ? `${teaching} teaching soon, listed first, then every artist on cueD.` : "Every artist on cueD."} Tap one for their choreos and classes, and follow them to hear first.</p></div></section>
       <main className="wrap">
         {artists.length ? (
           <ul className="artistgrid">
@@ -28,7 +28,7 @@ export default async function ArtistsPage() {
                     ? <img src={a.photo} alt="" loading="lazy" />
                     : <span className="noface" style={{ background: gradient(a.name) }} aria-hidden="true">{initials(a.name)}</span>}
                   <b>{a.name}</b>
-                  <small>{a.next} · {a.studio}{a.count > 1 ? ` · ${a.count} classes` : ""}</small>
+                  <small>{a.count ? `${a.next} · ${a.studio}${a.count > 1 ? ` · ${a.count} classes` : ""}` : a.studio || "No class right now"}</small>
                 </Link>
               </li>
             ))}

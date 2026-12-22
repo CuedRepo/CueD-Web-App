@@ -95,3 +95,29 @@ export function artistFacts(workshops: ArtistWorkshop[], slug: string): { name: 
   const name = [...names.entries()].sort((a, b) => b[1] - a[1])[0][0];
   return { name, instagram, photo, studios: [...studios] };
 }
+
+/** Someone who has taught on cueD or is in the artist directory or photo library, for the full artist list. */
+export type KnownArtist = { name: string; photo?: string | null; studio?: string | null };
+
+/**
+ * Every artist: those teaching soon first (artistRow order), then everyone else A to Z, each once by slug. Others
+ * keep a face from whichever source has one, and the studio they last taught at when known.
+ */
+export function allArtistChips(upcoming: ArtistChip[], others: KnownArtist[]): ArtistChip[] {
+  const out = new Map(upcoming.map((a) => [a.slug, { ...a }]));
+  const rest = new Map<string, ArtistChip>();
+  for (const o of others) {
+    const slug = artistSlug(o.name);
+    if (!slug) continue;
+    const soon = out.get(slug);
+    if (soon) { if (!soon.photo && o.photo) soon.photo = o.photo; continue; }
+    const have = rest.get(slug);
+    if (have) {
+      if (!have.photo && o.photo) have.photo = o.photo;
+      if (!have.studio && o.studio) have.studio = o.studio;
+      continue;
+    }
+    rest.set(slug, { slug, name: o.name.trim().replace(/\s+/g, " "), photo: o.photo ?? null, next: "", studio: o.studio ?? "", count: 0 });
+  }
+  return [...out.values(), ...[...rest.values()].sort((a, b) => a.name.localeCompare(b.name))];
+}

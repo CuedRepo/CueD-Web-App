@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artistFacts, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
+import { allArtistChips, artistFacts, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
 
 const studio = { slug: "dna", name: "DNA" };
 const w = (id: string, name: string, starts_at: string, more: Record<string, unknown> = {}) => ({ id, choreographer_name: name, starts_at, studio, ...more });
@@ -57,5 +57,22 @@ describe("artist page facts", () => {
     const c = choreos(ws);
     expect(c.map((x) => x.video.kind)).toEqual(["youtube", "instagram"]);
     expect(c[1].song).toBe("New");
+  });
+});
+
+describe("allArtistChips", () => {
+  it("puts artists teaching soon first, then everyone else A to Z, once each", () => {
+    const soon = artistRow([w("1", "Zed Artist", "2027-01-02T10:00:00Z")], 0);
+    const all = allArtistChips(soon, [
+      { name: "zed  artist", photo: "https://x/z.jpg" },
+      { name: "Bea Artist", studio: "Vins" },
+      { name: "Ann Artist" },
+      { name: "bea artist", photo: "https://x/b.jpg" },
+    ]);
+    expect(all.map((a) => [a.name, a.count, a.photo, a.studio])).toEqual([
+      ["Zed Artist", 1, "https://x/z.jpg", "DNA"],
+      ["Ann Artist", 0, null, ""],
+      ["Bea Artist", 0, "https://x/b.jpg", "Vins"],
+    ]);
   });
 });

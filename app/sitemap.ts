@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getStudios, getUpcomingWorkshops } from "@/lib/data";
-import { artistRow } from "@/lib/artist-pages";
+import { getAllArtists, getStudios } from "@/lib/data";
 import { getPublicRegulars } from "@/lib/regulars-public";
 
 // Always the canonical www host: the bare domain redirects to it, and sitemap URLs must not redirect.
@@ -21,13 +20,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...["contact", "privacy", "terms", "refunds"].map((p) => ({ url: `${SITE}/${p}`, changeFrequency: "yearly" as const, priority: 0.2 })),
   ];
   // If the database can't be reached, still serve the fixed pages rather than an error.
-  const [studios, regulars, workshops] = await Promise.all([
+  const [studios, regulars, artists] = await Promise.all([
     getStudios().catch(() => []),
     getPublicRegulars().catch(() => []),
-    getUpcomingWorkshops().catch(() => []),
+    getAllArtists().catch(() => []),
   ]);
-  // Artists teaching soon (their pages list every studio's classes).
-  for (const a of artistRow(workshops.filter((w) => !w.is_sample), 0, 500)) {
+  // Every artist's page (their classes at every studio, choreos and Follow).
+  for (const a of artists) {
     pages.push({ url: `${SITE}/artists/${encodeURIComponent(a.slug)}`, lastModified: now, changeFrequency: "daily", priority: 0.6 });
   }
   // The internal test studio is not a real listing.
