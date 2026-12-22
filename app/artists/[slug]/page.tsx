@@ -41,7 +41,9 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
   const now = Date.now();
   const upcoming = listedForDancers(workshops, now);
   const past = workshops.filter((w) => !upcoming.includes(w)).reverse();
-  const videos = choreos(workshops);
+  // Choreos not already on an upcoming card (each card has its own Watch), so the page doesn't repeat itself.
+  const onCards = new Set(upcoming.map((w) => w.video_url).filter(Boolean));
+  const videos = choreos(workshops.filter((w) => !onCards.has(w.video_url)));
   const followers = await followerCount(facts.name).catch(() => 0);
   return (
     <>
@@ -67,16 +69,16 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
         <section className="sect" aria-labelledby="up-h">
           <h2 id="up-h">Upcoming workshops</h2>
           {upcoming.length
-            ? <div className="cards">{upcoming.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
+            ? <div className={upcoming.length > 1 ? "cards carousel" : "cards"}>{upcoming.map((w) => <WorkshopCard key={w.id} w={w} />)}</div>
             : <p className="fine">Nothing on the calendar yet. Follow below and you&apos;ll hear the moment {facts.name} adds a class.</p>}
         </section>
+        <section className="sect"><FollowArtist slug={slug} name={facts.name} /></section>
         {videos.length > 0 && (
           <section className="sect" aria-labelledby="ch-h">
-            <h2 id="ch-h">Choreos</h2>
+            <h2 id="ch-h">More choreos</h2>
             <ChoreoGrid items={videos} artist={facts.name} />
           </section>
         )}
-        <section className="sect"><FollowArtist slug={slug} name={facts.name} /></section>
         {past.length > 0 && (
           <section className="sect" aria-labelledby="past-h">
             <h2 id="past-h">Taught on cueD before</h2>

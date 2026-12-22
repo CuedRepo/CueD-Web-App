@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAllArtists, getStudios } from "@/lib/data";
+import { getArtistSections, getStudios } from "@/lib/data";
 import { getPublicRegulars } from "@/lib/regulars-public";
 
 // Always the canonical www host: the bare domain redirects to it, and sitemap URLs must not redirect.
@@ -23,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [studios, regulars, artists] = await Promise.all([
     getStudios().catch(() => []),
     getPublicRegulars().catch(() => []),
-    getAllArtists().catch(() => []),
+    getArtistSections().then((a) => [...a.teaching, ...a.listed]).catch(() => []),
   ]);
   // Every artist's page (their classes at every studio, choreos and Follow).
   for (const a of artists) {
