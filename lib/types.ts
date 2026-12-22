@@ -1,3 +1,4 @@
+import type { PriceTier } from "./price-tiers";
 import type { BookingState } from "./booking-status";
 
 export type Studio = {
@@ -113,6 +114,8 @@ export type Workshop = {
   /** A second choreographer teaching with the main artist (a collab, migration 0040): their name and handle. */
   collab_name?: string | null;
   collab_instagram?: string | null;
+  /** Early bird / phase prices before the regular price_inr (migration 0044); see lib/price-tiers.ts. */
+  price_tiers?: PriceTier[] | null;
   capacity: number | null;
   seats_filled: number;
   interested: number;

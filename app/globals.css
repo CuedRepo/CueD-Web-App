@@ -134,6 +134,10 @@ button { font: inherit; color: inherit; }
 .bar i.warm { background: var(--warm); } .bar i.hot { background: var(--hot); }
 .cfoot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
 .price { font-family: var(--f-mono); font-weight: 700; font-size: 16px; margin-right: auto; }
+/* Early bird / phase line under the price (lib/price-tiers.ts tierNote). */
+.price .tiernote { display: block; font-family: var(--f-body, inherit); font-weight: 600; font-size: 11px; line-height: 1.25; color: var(--muted, inherit); letter-spacing: 0; }
+.tiers { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.3fr; gap: 6px 8px; }
+.tiers .fine { grid-column: 1 / -1; margin: 0; }
 .book { border: 0; border-radius: 999px; height: 36px; padding: 0 14px; display: inline-flex; align-items: center; font-weight: 600; font-size: 13px; background: var(--ink); color: var(--bg); text-decoration: none; cursor: pointer; }
 .book[aria-disabled=true] { opacity: .45; cursor: not-allowed; }
 .empty { padding: 48px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 18px; margin-top: 24px; }
@@ -1648,3 +1652,31 @@ html:not([data-intro="seen"]):has(.intro) .searchdock { opacity: 0; visibility: 
 .aphotos { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
 .aphotos li { display: grid; gap: 4px; font-size: 12px; }
 .aphotos img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; }
+
+/* ---------- Artists (home row, /artists, /artists/<slug>) ---------- */
+.studiochip .av.face { object-fit: cover; object-position: 50% 25%; border-radius: 50%; padding: 0; }
+.artistrow .studiochip .av { border-radius: 50%; }
+.artisthero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.artisthero .artistface { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; object-position: 50% 25%; flex: none; display: grid; place-items: center; color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 34px; border: 3px solid rgba(255,255,255,.18); }
+.artisthero .meta-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.artisthero .actions { margin-top: 12px; }
+.artistpage h2 { margin: 0 0 12px; }
+.choreos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.choreo { margin: 0; border-radius: 16px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.choreo iframe, .choreo video { display: block; width: 100%; border: 0; aspect-ratio: 16 / 9; background: #000; }
+.choreo.vertical iframe { aspect-ratio: 9 / 16; max-height: 560px; }
+.choreo .igframe { position: relative; aspect-ratio: 4 / 5; overflow: hidden; }
+.choreo .igframe iframe { position: absolute; left: 0; top: -54px; width: 100%; height: calc(100% + 54px + 400px); aspect-ratio: auto; }
+.choreo figcaption { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; font-weight: 600; }
+.choreo figcaption span { color: var(--muted); font-weight: 500; }
+.follow { display: grid; gap: 10px; padding: 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.followcopy { margin: 0; color: var(--muted); }
+.followcopy b { display: block; font-size: 20px; color: var(--ink); margin-bottom: 4px; }
+.pastlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pastlist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+.pastlist li span { color: var(--muted); font-weight: 500; text-align: right; }
+.artistgrid { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.artistcard { display: grid; gap: 4px; text-decoration: none; color: inherit; text-align: center; }
+.artistcard img, .artistcard .noface { width: 100%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; object-position: 50% 25%; display: grid; place-items: center; color: #fff; font-family: var(--f-display); font-weight: 800; font-size: 30px; }
+.artistcard b { margin-top: 6px; font-size: 15px; }
+.artistcard small { color: var(--muted); font-size: 12.5px; }

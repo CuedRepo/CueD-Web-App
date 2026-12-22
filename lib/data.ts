@@ -7,6 +7,7 @@ import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
 import { libraryPhoto, nameKey } from "./artist-photos";
+import { slugPattern, teaches } from "./artist-pages";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -45,15 +46,18 @@ export const COLLAB_FIELDS = "collab_name, collab_instagram";
 const PRE_IMPORT_FIELDS = `${BASE_WORKSHOP_FIELDS}, ${MEDIA_FIELDS}, ${ARTIST_PHOTO}`;
 const PRE_FOCUS_FIELDS = `${PRE_IMPORT_FIELDS}, ${IMPORT_FIELDS}`;
 const PRE_COLLAB_FIELDS = `${PRE_FOCUS_FIELDS}, ${FOCUS_FIELDS}`;
-export const WORKSHOP_FIELDS = `${PRE_COLLAB_FIELDS}, ${COLLAB_FIELDS}`;
+const PRE_TIER_FIELDS = `${PRE_COLLAB_FIELDS}, ${COLLAB_FIELDS}`;
+/** Early bird / phase prices (migration 0044, lib/price-tiers.ts). */
+export const TIER_FIELDS = "price_tiers";
+export const WORKSHOP_FIELDS = `${PRE_TIER_FIELDS}, ${TIER_FIELDS}`;
 
 /**
  * Runs a workshops query with every public column. If the database is missing newer columns (code deployed
- * before migration 0040, 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
+ * before migration 0044, 0040, 0034, 0030 or 0019 was run), it runs again without them instead of failing the page.
  */
 export async function selectWorkshops<T>(run: (fields: string) => PromiseLike<{ data: T | null; error: { code?: string } | null }>) {
   let r = await run(WORKSHOP_FIELDS);
-  for (const fields of [PRE_COLLAB_FIELDS, PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
+  for (const fields of [PRE_TIER_FIELDS, PRE_COLLAB_FIELDS, PRE_FOCUS_FIELDS, PRE_IMPORT_FIELDS, BASE_WORKSHOP_FIELDS]) {
     if (r.error?.code !== "42703") break;
     r = await run(fields);
   }
@@ -246,4 +250,26 @@ export async function isStudioUnclaimed(studioId: string): Promise<boolean> {
   if (!supabase) return false;
   const { data, error } = await supabase.from("studios").select("unclaimed").eq("id", studioId).maybeSingle();
   return !error && Boolean((data as { unclaimed?: boolean } | null)?.unclaimed);
+}
+
+/**
+ * Every approved workshop one artist teaches (main artist or collab), from a year ago on, soonest first, for their
+ * page (/artists/<slug>). Found by name (lib/artist-pages.ts): SQL narrows with ilike, the exact slug match runs here.
+ */
+export async function getArtistWorkshops(slug: string): Promise<Workshop[]> {
+  const now = Date.now();
+  const supabase = await getSupabase();
+  if (!supabase) return withBookingState(sampleWorkshops(now), now).filter((w) => teaches(w, slug));
+  const p = slugPattern(slug);
+  const { data, error } = await selectWorkshops((f) => supabase
+    .from("workshops")
+    .select(f)
+    .eq("status", "approved")
+    .gte("starts_at", new Date(now - 365 * 86_400_000).toISOString())
+    .or(`choreographer_name.ilike.${p},collab_name.ilike.${p}`)
+    .order("starts_at")
+    .limit(200));
+  if (error) throw error;
+  const mine = (data as unknown as Row[]).filter((w) => teaches(w, slug));
+  return withBookingOpen(await withStats(mine));
 }

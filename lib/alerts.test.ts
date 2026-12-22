@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunk, cleanSource, digestHtml, digestSubject, isToken, maskEmail, normalizeEmail, welcomeHtml, type DigestWorkshop } from "./alerts";
+import { chunk, cleanSource, digestHtml, digestSubject, followHtml, followSubject, isToken, maskEmail, normalizeEmail, welcomeHtml, type DigestWorkshop } from "./alerts";
 
 const TOKEN = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
 const SITE = "https://www.getcued.in";
@@ -51,5 +51,19 @@ describe("digest email", () => {
   it("shows the WhatsApp Channel only when it's set", () => {
     expect(welcomeHtml(SITE, TOKEN, "https://whatsapp.com/channel/abc")).toContain("https://whatsapp.com/channel/abc");
     expect(welcomeHtml(SITE, TOKEN, null)).not.toContain("WhatsApp");
+  });
+});
+
+describe("follow emails", () => {
+  const fw = { id: "1", title: "Malang", choreographer_name: "Prakhar Shrivastava", song: "Malang", starts_at: "2027-01-10T11:30:00Z", price_inr: 850, external_source: "dna", created_at: "2026-12-21T00:00:00Z", studio: { slug: "dna", name: "DNA", area: "HSR Layout" } };
+  it("names the artist and studio, and escapes text", () => {
+    expect(followSubject("Prakhar Shrivastava", [fw])).toBe("Prakhar Shrivastava has a new workshop at DNA");
+    const html = followHtml([["A <b>", "https://www.getcued.in/artists/a-b", [fw]]], "https://www.getcued.in", "00000000-0000-4000-8000-000000000000");
+    expect(html).toContain("A &lt;b&gt;");
+    expect(html).toContain("₹850");
+    expect(html).toContain("/unsubscribe?t=00000000-0000-4000-8000-000000000000");
+  });
+  it("keeps artist sign-up sources", () => {
+    expect(cleanSource("artist:raghav-nevatia")).toBe("artist:raghav-nevatia");
   });
 });

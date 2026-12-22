@@ -1,6 +1,7 @@
 import { parseInstagramHandle } from "./instagram";
 import { isMediaOfKind, isOwnMedia } from "./media";
 import { parseVideo, type VideoKind } from "./video";
+import { tiersFromForm, type PriceTier } from "./price-tiers";
 
 export type WorkshopInput = {
   title: string;
@@ -16,6 +17,8 @@ export type WorkshopInput = {
   video_kind: VideoKind | null;
   poster_url: string | null;
   artist_instagram: string | null;
+  /** Early bird / phase prices (migration 0044). Only set when the form or body had tier fields. */
+  price_tiers: PriceTier[] | null;
 };
 
 /** Who is saving: uploaded files must sit in this studio's folder of the media bucket (the admin may use any). */
@@ -65,6 +68,9 @@ export function parseWorkshop(raw: Record<string, unknown>, partial = false, ctx
       out[k] = n;
     }
   }
+  const tiers = tiersFromForm(raw);
+  if (tiers && "error" in tiers) return { error: tiers.error };
+  if (tiers) out.price_tiers = tiers.tiers;
   if (has("seats_filled") || !partial) {
     const n = int(raw.seats_filled) ?? 0;
     if (Number.isNaN(n) || n < 0) return { error: "seats_filled must be 0 or more" };

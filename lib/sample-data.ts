@@ -149,6 +149,8 @@ export function sampleWorkshops(now: number = Date.now()): Workshop[] {
     ["sample-over", ["Sample class that just ended", "rtribe", "Sample Artist Over", "", iso(overEnd - 90 * MIN), 90, 600, "Sample: just ended", 25, 20, 4]],
     ["sample-full", ["Sample class that's full", "vins-dance-co", "Sample Artist Full", "", iso(now + 2 * DAY), 90, 800, "Sample: sold out", 20, 20, 9]],
   ];
-  const collab = (w: Workshop) => (w.id === "sample-full" ? { ...w, artist_instagram: "sample.full", collab_name: "Sample Collab Artist", collab_instagram: "sample.collab" } : w);
+  const collab = (w: Workshop) => (w.id === "sample-full" ? { ...w, artist_instagram: "sample.full", collab_name: "Sample Collab Artist", collab_instagram: "sample.collab" }
+    // Early bird pricing (lib/price-tiers.ts): the first 22 spots at ₹550, then the regular price.
+    : w.id === "sample-on-now" ? { ...w, price_tiers: [{ label: "Early bird", price_inr: 550, seats: 22 }] } : w);
   return [...SAMPLE_WORKSHOPS, ...relative.map(([id, r]) => collab(sampleRow(id, r)))].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 }

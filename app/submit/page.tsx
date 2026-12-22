@@ -20,6 +20,8 @@ import { listHalls } from "@/lib/halls";
 import { hallDbError, parseHallId } from "@/lib/hall-input";
 import { getSplits, parseSharePercent, saveWorkshopShare } from "@/lib/earnings";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseTiers, type PriceTier } from "@/lib/price-tiers";
+import { PriceTiersField } from "@/components/PriceTiersField";
 
 // The same time limit as /admin, so a slow save (database, artist checks) isn't cut off.
 export const maxDuration = 60;
@@ -95,12 +97,12 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | { g
     let q = db.from("workshops").update({ ...parsed.data, ...hall, ...collab, choreographer_id: who.artist.id, studio_id: studioId, ...(artistChanged ? { artist_notified_at: null } : {}) }).eq("id", id);
     if (!isAdmin) q = q.eq("studio_id", studioId);
     const { data, error } = await q.select("id");
-    if (error || !data?.length) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
+    if (error || !data?.length) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : error?.message.includes("price_tiers") ? "Early bird prices aren't switched on yet. Clear those rows and save, or ask the cueD team." : "That didn't save. Check the fields and try again.");
   } else {
     const { data, error } = await db.from("workshops").insert({ ...parsed.data, ...hall, ...collab, choreographer_id: who.artist.id, studio_id: studioId, status: "approved", submitted_by: user.id,
       // From a request the artist gets the "accepted" email instead of the "you're listed" one.
       ...(requestId ? { artist_notified_at: new Date().toISOString() } : {}) }).select("id").single();
-    if (error || !data) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : "That didn't save. Check the fields and try again.");
+    if (error || !data) return failWith(error?.message.includes("workshop_hall") ? hallDbError(error.message).message : error?.message.includes("price_tiers") ? "Early bird prices aren't switched on yet. Clear those rows and save, or ask the cueD team." : "That didn't save. Check the fields and try again.");
     savedId = data.id as string;
   }
   const splitErr = await saveWorkshopShare(db as unknown as SupabaseClient, studioId, savedId!, share);
@@ -122,7 +124,7 @@ async function saveWorkshop(formData: FormData): Promise<{ error: string } | { g
   return { go: isAdmin ? `/admin?tab=listings&listing=${id ? "saved" : "added"}` : id ? "/dashboard/workshops?edited=1" : "/dashboard/workshops?added=1" };
 }
 
-type Existing = { id: string; studio_id: string; hall_id?: string | null; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
+type Existing = { price_tiers?: PriceTier[] | null; id: string; studio_id: string; hall_id?: string | null; song: string | null; choreographer_id: string | null; choreographer_name: string; artist_instagram: string | null; starts_at: string; duration_minutes: number; price_inr: number | null; capacity: number | null; seats_filled: number; poster_url: string | null; video_url: string | null };
 
 /** Date and time in Bengaluru for the form's date/time inputs. */
 function istParts(iso: string) {
@@ -144,6 +146,8 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
       .select("id, studio_id, hall_id, song, choreographer_id, choreographer_name, artist_instagram, starts_at, duration_minutes, price_inr, capacity, seats_filled, poster_url, video_url")
       .eq("id", sp.id).maybeSingle();
     w = data as Existing | null;
+    // Price tiers on their own (migration 0044): before it runs the read fails and the form shows no tiers.
+    if (w) w.price_tiers = parseTiers(((await supabase.from("workshops").select("price_tiers").eq("id", w.id).maybeSingle()).data as { price_tiers?: unknown } | null)?.price_tiers);
     if (w && !isAdmin && w.studio_id !== profile?.studio_id) w = null;
   }
   // Accepting an artist's request: the form starts filled in from it (studio logins, new workshops only).
@@ -227,6 +231,7 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             <label className="field">Price ₹<input id="price_inr" name="price_inr" type="number" min="0" defaultValue={v(w?.price_inr ?? fromReq?.suggested_price_inr)} /></label>
             <label className="field">Capacity<input id="capacity" name="capacity" type="number" min="1" defaultValue={v(w?.capacity ?? fromReq?.max_slots)} /></label>
             <label className="field">Filled<input id="seats_filled" name="seats_filled" type="number" min="0" defaultValue={v(w?.seats_filled ?? 0)} /></label>
+            <PriceTiersField tiers={w?.price_tiers ?? null} />
             {!paymentsOn && (testBookingsAllowed
               ? <p className="fine w4">Dancers can book now. Online payment isn&apos;t on yet, so collect payment at the studio.</p>
               : <p className="fine w4">Online payments aren&apos;t set up for your studio yet, so a paid workshop shows &ldquo;Opens soon&rdquo; and can&apos;t be booked (dancers can tap ♥). Free workshops (price 0) can be booked now. Ask the cueD team to switch on payments.</p>)}

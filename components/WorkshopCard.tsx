@@ -14,6 +14,7 @@ import { ShareButton } from "./ShareButton";
 import { track } from "@/lib/track";
 import { bookingState, fullContact, type BookingState } from "@/lib/booking-status";
 import { isLive } from "@/lib/home-rows";
+import { priceNow, tierNote } from "@/lib/price-tiers";
 
 const KEY = "wknd-interested";
 // Set while the page is being left (reload, close, new URL), when in-flight requests get cut off.
@@ -322,6 +323,9 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
     return () => window.removeEventListener("cued:play", onPlay);
   }, [w.id]);
   const hint = useWatchHint(cardRef, Boolean(video) && !children);
+  // Early bird / phase pricing (lib/price-tiers.ts): the price that holds now, and a line saying what it is.
+  const price = priceNow({ ...w, seats_filled: filled }, now ?? Date.now());
+  const priceLine = tierNote(price);
   const state: BookingState = now === null ? (w.booking_state ?? bookingState(w)) : bookingState({ ...w, seats_filled: filled }, now);
 
   function toggleVideo() {
@@ -405,7 +409,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
         </span>
         <FillBar filled={filled} capacity={w.capacity} />
         <div className="cfoot">
-          <span className="price">{fmtINR(w.price_inr)}</span>
+          <span className="price">{fmtINR(price.price)}{priceLine && <small className="tiernote">{priceLine}</small>}</span>
           {children ?? (
             <>
               {state === "over" || state === "removed" ? (
