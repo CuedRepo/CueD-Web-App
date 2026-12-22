@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { getArtistWorkshops } from "@/lib/data";
+import { findArtist, getArtistWorkshops } from "@/lib/data";
 import { artistFacts, choreos, cleanSlug } from "@/lib/artist-pages";
 import { listedForDancers } from "@/lib/booking-status";
 import { instagramProfileUrl } from "@/lib/instagram";
@@ -17,8 +17,9 @@ const load = cache(async (raw: string) => {
   const slug = cleanSlug(raw);
   if (!slug) return null;
   const workshops = await getArtistWorkshops(slug);
-  const facts = artistFacts(workshops, slug);
-  return facts ? { slug, facts, workshops } : null;
+  // No workshops in the last year: still a page when they're in the directory or the photo library.
+  const known = artistFacts(workshops, slug) ?? (await findArtist(slug).then((a) => (a ? { name: a.name, instagram: null, photo: a.photo, studios: a.studio ? [a.studio] : [] } : null)));
+  return known ? { slug, facts: known, workshops } : null;
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
