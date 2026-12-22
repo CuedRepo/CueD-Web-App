@@ -152,3 +152,34 @@ export function artistSections(upcoming: ArtistChip[], listed: KnownArtist[]): {
   }
   return { teaching, listed: rest.sort((a, b) => a.name.localeCompare(b.name)) };
 }
+
+/**
+ * Looks up an artist's photo in the artist photo database (artist_photos rows) by name, loosely, so a photo saved
+ * under a slightly different name still shows (AD, 22 Dec): the exact name, then the same person by personKey
+ * ("Enette Dsouza" for "Enette D'Souza"), then a one-word name that is the first word of exactly one saved name
+ * ("Jordan" finds "Jordan Yashaswi"), or the other way round ("Cherry Boi" finds "Cherry").
+ */
+export function photoFinder(rows: { name_key: string; photo_url: string }[]): (name: string | null | undefined) => string | null {
+  const exact = new Map<string, string>();
+  const person = new Map<string, string>();
+  const first = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!r.photo_url) continue;
+    const k = nameKey(r.name_key);
+    exact.set(k, r.photo_url);
+    person.set(personKey(k), r.photo_url);
+    const w = k.split(" ")[0];
+    if (w) first.set(w, [...(first.get(w) ?? []), r.photo_url]);
+  }
+  return (name) => {
+    if (!name) return null;
+    const k = nameKey(name);
+    const hit = exact.get(k) ?? person.get(personKey(k));
+    if (hit) return hit;
+    const words = k.split(" ");
+    const one = (list: string[] | undefined) => (list && new Set(list).size === 1 ? list[0] : null);
+    if (words.length === 1) return one(first.get(words[0]));
+    // A saved one-word name ("Cherry") for a longer name ("Cherry Boi").
+    return exact.has(words[0]) && one(first.get(words[0])) ? exact.get(words[0])! : null;
+  };
+}

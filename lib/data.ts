@@ -7,7 +7,7 @@ import { cashfreeConfigured } from "./cashfree";
 import { videoFields } from "./video";
 import { LISTING_LOOKBACK_HOURS, listedForDancers, withBookingState } from "./booking-status";
 import { libraryPhoto, nameKey } from "./artist-photos";
-import { artistRow, artistSections, slugPattern, teaches, type ArtistChip, type KnownArtist } from "./artist-pages";
+import { artistRow, artistSections, photoFinder, slugPattern, teaches, type ArtistChip, type KnownArtist } from "./artist-pages";
 
 /**
  * Whether dancers can book each workshop right now. Free and sample workshops always can; paid ones need
@@ -74,13 +74,15 @@ const flat = ({ artist, ...r }: Row): Row => ({ ...r, artist_photo_url: artist?.
  * Admin → Artists), then the photo files shipped with the site (lib/artist-photos.ts) until that migration is run.
  */
 async function withArtistPhotos(rows: Row[], supabase: Awaited<ReturnType<typeof getSupabase>>): Promise<Row[]> {
-  const need = [...new Set(rows.filter((r) => !r.artist_photo_url).map((r) => nameKey(r.choreographer_name)))];
-  const db = new Map<string, string>();
-  if (supabase && need.length > 0) {
-    const { data } = await supabase.from("artist_photos").select("name_key, photo_url").in("name_key", need);
-    for (const p of data ?? []) db.set(p.name_key as string, p.photo_url as string);
-  }
-  return rows.map((r) => (r.artist_photo_url ? r : { ...r, artist_photo_url: db.get(nameKey(r.choreographer_name)) ?? libraryPhoto(r.choreographer_name) }));
+  if (!rows.some((r) => !r.artist_photo_url)) return rows;
+  const find = photoFinder(supabase ? await artistPhotoRows(supabase) : []);
+  return rows.map((r) => (r.artist_photo_url ? r : { ...r, artist_photo_url: find(r.choreographer_name) ?? libraryPhoto(r.choreographer_name) }));
+}
+
+/** Every row of the artist photo database (artist_photos, 0043); none before that migration is run. */
+async function artistPhotoRows(supabase: NonNullable<Awaited<ReturnType<typeof getSupabase>>>): Promise<{ name_key: string; photo_url: string }[]> {
+  const { data } = await supabase.from("artist_photos").select("name_key, photo_url").limit(2000);
+  return (data ?? []) as { name_key: string; photo_url: string }[];
 }
 
 /** Adds interest counts and the trending flag from the workshop_stats view, and the booking state. */
@@ -284,19 +286,23 @@ export async function getArtistSections(upcoming?: Workshop[]): Promise<{ teachi
   const soon = artistRow((upcoming ?? (await getUpcomingWorkshops())).filter((w) => !w.is_sample), now - 3 * 3600_000, 1000);
   const listed: KnownArtist[] = [];
   const supabase = await getSupabase();
+  let find: (name: string) => string | null = () => null;
   if (supabase) {
     const [directory, photos] = await Promise.all([
       supabase.from("choreographers").select("name, photo_url").in("status", ["listed", "approved"]).limit(2000),
-      supabase.from("artist_photos").select("name_key, photo_url").limit(2000),
+      artistPhotoRows(supabase),
     ]);
-    const photoBy = new Map(((photos.data ?? []) as { name_key: string; photo_url: string }[]).map((p) => [p.name_key, p.photo_url]));
+    find = photoFinder(photos);
     for (const c of (directory.data ?? []) as { name: string; photo_url: string | null }[]) {
-      listed.push({ name: c.name, photo: c.photo_url ?? photoBy.get(nameKey(c.name)) ?? libraryPhoto(c.name) });
+      listed.push({ name: c.name, photo: c.photo_url ?? find(c.name) ?? libraryPhoto(c.name) });
     }
   } else {
     for (const a of SAMPLE_ARTISTS) listed.push({ name: a.name, photo: a.photo_url ?? libraryPhoto(a.name) });
   }
-  return artistSections(soon, listed);
+  const sections = artistSections(soon, listed);
+  // Every artist gets a face, collab artists on a workshop too (their workshop card carries only the main artist's).
+  for (const a of [...sections.teaching, ...sections.listed]) a.photo ??= find(a.name) ?? libraryPhoto(a.name);
+  return sections;
 }
 
 /** One artist from the full list by slug (for pages of artists with no workshops in the last year), or null. */

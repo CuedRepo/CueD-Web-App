@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artistFacts, artistSections, isPlaceholderArtist, personKey, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches } from "./artist-pages";
+import { artistFacts, artistSections, isPlaceholderArtist, personKey, artistRow, artistSlug, choreos, cleanSlug, slugPattern, teaches, photoFinder } from "./artist-pages";
 
 const studio = { slug: "dna", name: "DNA" };
 const w = (id: string, name: string, starts_at: string, more: Record<string, unknown> = {}) => ({ id, choreographer_name: name, starts_at, studio, ...more });
@@ -80,5 +80,26 @@ describe("artistSections", () => {
     expect(personKey("Noel Alexander")).toBe(personKey("Alexander Noel"));
     expect(personKey("Ankit x Riya")).toBe(personKey("Ankit & Riya"));
     expect(personKey("Harsh Kumar")).not.toBe(personKey("Harsh Bhagchandani"));
+  });
+});
+
+describe("photoFinder", () => {
+  const find = photoFinder([
+    { name_key: "jordan yashaswi", photo_url: "j.webp" },
+    { name_key: "cherry", photo_url: "c.webp" },
+    { name_key: "enette d'souza", photo_url: "e.webp" },
+    { name_key: "sagar bora", photo_url: "s1.webp" },
+    { name_key: "sagar chand", photo_url: "s2.webp" },
+  ]);
+  it("matches exactly, by person and by a unique first name", () => {
+    expect(find("Jordan Yashaswi")).toBe("j.webp");
+    expect(find("Enette Dsouza")).toBe("e.webp");
+    expect(find("Jordan")).toBe("j.webp");
+    expect(find("Cherry Boi")).toBe("c.webp");
+  });
+  it("never guesses between two people", () => {
+    expect(find("Sagar")).toBeNull();
+    expect(find("Sagar Kumar")).toBeNull();
+    expect(find(null)).toBeNull();
   });
 });
