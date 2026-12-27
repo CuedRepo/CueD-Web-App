@@ -362,6 +362,14 @@ details summary { list-style: none; }
 @media (max-width: 420px) { .pills a { font-size: 14px; padding: 8px 12px; } }
 
 /* Studios row on the home page, inside the dark band so it shows without scrolling. */
+/* Studio tags at the top of home: tap to filter by studio. */
+.studiotags { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 14px 0 4px; margin-bottom: 4px; }
+.studiotags::-webkit-scrollbar { display: none; }
+.studiotag { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.studiotag small { font-family: var(--f-mono); font-size: 11px; font-weight: 500; color: var(--muted); }
+.studiotag:hover { border-color: var(--accent); }
+.studiotag.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.studiotag.on small { color: rgba(255,255,255,.8); }
 .studiorow { display: grid; gap: 10px; }
 .studiorow-label { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--stage-muted); }
 .studiorow-list { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
