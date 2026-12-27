@@ -3,6 +3,7 @@ import { getAdminSupabase } from "./admin";
 import { VINS_LISTING_URL, VINS_ORIGIN, eventLinks, parseEventPage, type ImportSession } from "./import-vins";
 import { DANCEINN_LISTING_URL, matchPrice, parseDanceInnPage, priceItems } from "./import-danceinn";
 import { RTRIBE_API_URL, parseRtribe } from "./import-rtribe";
+import { GOODMOVE_API_URL, goodMoveList, parseGoodMove } from "./import-goodmove";
 import { DNA_DETAIL_URL, DNA_LIST_URL, isDnaList, parseDnaEvent, parseDnaList } from "./import-dna";
 import { parseVideo } from "./video";
 import { IMPORTED_POSTER, posterChange } from "./import-poster";
@@ -10,7 +11,7 @@ import { postersReady, savePoster, savedCopies } from "./poster-store";
 
 // The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
 // "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio),
-// Rtribe (rtribednw.in) and DNA (its YoActiv event list).
+// Rtribe (rtribednw.in), DNA (its YoActiv event list) and Good Move Studios (goodmovestudios.in).
 // Each runs only while its studio is unclaimed (studios.unclaimed), and never when IMPORTS_DISABLED=true (the quick
 // switch for a takedown request). They are polite: at most 3 pages at a time, with a user agent that says who we are.
 // If a studio's listing page can't be read, nothing is changed.
@@ -193,6 +194,25 @@ const DNA: Source = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// Good Move Studios: the JSON list its own site draws its workshop cards from (lib/import-goodmove.ts).
+// ---------------------------------------------------------------------------------------------------------------
+const GOOD_MOVE: Source = {
+  source: "goodmove",
+  studioSlug: "good-move",
+  name: "Good Move Studios",
+  async read() {
+    let list: ReturnType<typeof goodMoveList>;
+    try { list = goodMoveList(JSON.parse(await get(GOODMOVE_API_URL, "application/json"))); } catch (err) { throw new Error(`Couldn't read the workshop list: ${(err as Error).message}`); }
+    if (!list) throw new Error("The workshop list wasn't a list; nothing changed.");
+    const sessions = parseGoodMove(list);
+    const notes = list.length > sessions.length ? [`${list.length - sessions.length} item(s) skipped (closed, not a workshop, or no date)`] : [];
+    for (const s of sessions) if (s.artist === "Good Move") notes.push(`${s.song}: artist not named in the description, shown as Good Move`);
+    // The list is every open workshop, so one missing from it is gone.
+    return { events: list.length, sessions, notes, mayHide: () => true };
+  },
+};
+
 /** Reads one studio's site and brings its imported listings in line with it. */
 async function runImport(src: Source, now: number): Promise<ImportResult> {
   const result: ImportResult = { ok: false, events: 0, created: 0, updated: 0, hidden: 0, notes: [] };
@@ -316,6 +336,7 @@ export const importVins = (now: number = Date.now()) => runImport(VINS, now);
 export const importDanceInn = (now: number = Date.now()) => runImport(DANCE_INN, now);
 export const importRtribe = (now: number = Date.now()) => runImport(RTRIBE, now);
 export const importDna = (now: number = Date.now()) => runImport(DNA, now);
+export const importGoodMove = (now: number = Date.now()) => runImport(GOOD_MOVE, now);
 
 /** The latest import runs (all studios), newest first, for /admin. Empty before migration 0030. */
 export async function recentImportRuns(limit = 8) {

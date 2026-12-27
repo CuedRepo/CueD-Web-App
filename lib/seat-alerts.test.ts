@@ -33,3 +33,9 @@ describe("almost full", () => {
     expect(html).toContain("/unsubscribe?t=");
   });
 });
+
+describe("Good Move seats", () => {
+  it("counts Good Move's ticket counts as live", () => {
+    expect(hasLiveSeats(w({ external_source: "goodmove" }))).toBe(true);
+  });
+});
