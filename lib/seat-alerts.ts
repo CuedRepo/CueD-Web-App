@@ -7,9 +7,9 @@ export type SeatWorkshop = DigestWorkshop & { capacity: number | null; seats_fil
 
 /**
  * Only seat counts that are live: workshops booked on cueD (no external_source) and Rtribe listings (its import
- * reads the studio's enrolled count). Vins, Dance Inn and DNA imports bring no seat counts, so they never qualify.
+ * reads the studio's enrolled count) Good Move (passes sold per ticket) and Manifest (seats sold per class). Vins, Dance Inn and DNA imports bring no seat counts, so they never qualify.
  */
-export const LIVE_SEAT_SOURCES = new Set(["rtribe"]);
+export const LIVE_SEAT_SOURCES = new Set(["rtribe", "goodmove", "manifest"]);
 export const hasLiveSeats = (w: Pick<SeatWorkshop, "external_source" | "capacity">) =>
   Boolean(w.capacity && w.capacity > 0) && (!w.external_source || LIVE_SEAT_SOURCES.has(w.external_source));
 
