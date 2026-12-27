@@ -167,6 +167,33 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
     </section>
   );
 
+  // Studio tags at the top of home (AD, 27 Dec): tap one to see only that studio's workshops, tap again (or All) to
+  // clear. Only studios with something still to come, most workshops first.
+  const studioTags = (() => {
+    const by = new Map<string, { slug: string; name: string; n: number }>();
+    for (const w of notOver) {
+      const t = by.get(w.studio.slug) ?? { slug: w.studio.slug, name: w.studio.name, n: 0 };
+      t.n++;
+      by.set(w.studio.slug, t);
+    }
+    return [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  })();
+  const pickStudio = (slug: string) => {
+    setVia(null);
+    setF({ ...f, studio: f.studio === slug ? "" : slug });
+  };
+  const studioRow = !lockStudio && studioTags.length > 1 && (
+    <nav className="studiotags" aria-label="Filter by studio">
+      <button type="button" className={f.studio ? "studiotag" : "studiotag on"} aria-pressed={!f.studio} onClick={() => setF({ ...f, studio: "" })}>All</button>
+      {studioTags.map((t) => (
+        <button key={t.slug} type="button" className={f.studio === t.slug ? "studiotag on" : "studiotag"} aria-pressed={f.studio === t.slug} onClick={() => pickStudio(t.slug)}>
+          {t.name}<small>{t.n}</small>
+        </button>
+      ))}
+    </nav>
+  );
+  const studioName = f.studio ? studioTags.find((t) => t.slug === f.studio)?.name ?? studios.find((s) => s.slug === f.studio)?.name ?? f.studio : "";
+
   const liveRow = !lockStudio && !filtersOn && live.length > 0 && (
     <section className="week liverow" aria-label="Live now">
       <div className="weekhead">
@@ -225,6 +252,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
 
       <main className="wrap" id="results">
         {top}
+        {studioRow}
         {liveRow}
         {/* A studio's page keeps Trending at the top; home shows it under This week (or first, if nothing is on this week). */}
         {(lockStudio || !hasThisWeek) && trendingRow}
@@ -233,7 +261,7 @@ export function WorkshopBrowser({ workshops, studios, lockStudio, hero, top, cov
         {filtersOn && (
           <div className="filterbar" role="status">
             <span className="filterchip">
-              {via === "trending" ? "Trending: " : "Search: "}<b>{f.q || f.choreo || "filtered"}</b>
+              {via === "trending" ? "Trending: " : f.q || f.choreo ? "Search: " : "Studio: "}<b>{f.q || f.choreo || studioName || "filtered"}</b>{f.studio && (f.q || f.choreo) ? <> at <b>{studioName}</b></> : null}
               <button type="button" onClick={() => { clearAll(); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Clear filter and show all workshops">×</button>
             </span>
             <span className="fine">{list.length} workshop{list.length === 1 ? "" : "s"}</span>
