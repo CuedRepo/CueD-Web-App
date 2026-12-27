@@ -2,7 +2,7 @@
 // without a database (lib/import-poster.test.ts).
 
 /** Posters on the studios' own sites (what the importers read). Listings made before migration 0039 still use them. */
-export const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in|cdn\.yoactiv\.com|storage\.googleapis\.com\/cityvibe)\//;
+export const IMPORTED_POSTER = /^https:\/\/(static\.wixstatic\.com|danceinn\.studio|rtribednw\.in|cdn\.yoactiv\.com|storage\.googleapis\.com\/cityvibe|yxtirfimfodossyoexen\.supabase\.co\/storage\/v1\/object\/public\/workshop-posters)\//;
 
 export type PosterState = { poster_url: string | null; imported_poster_url?: string | null; poster_focus_for?: string | null };
 
