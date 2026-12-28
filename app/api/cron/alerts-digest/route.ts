@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { DAILY_EMAIL_BUDGET, sendDigest, sendFollowAlerts, sendSeatAlerts } from "@/lib/alerts-server";
+import { sendDigest, sendFollowAlerts, sendSeatAlerts } from "@/lib/alerts-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,8 +17,8 @@ export async function GET(req: NextRequest) {
   const result = await sendDigest();
   // Then "new from an artist you follow" emails (migration 0045); a failure there doesn't undo the digest.
   const follows = await sendFollowAlerts().catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : "failed" }));
-  // Then "almost full" emails (migration 0048), with what's left of the day's email quota.
-  const used = result.sent + ("sent" in follows ? follows.sent : 0);
-  const seats = await sendSeatAlerts(Math.max(0, DAILY_EMAIL_BUDGET - used)).catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : "failed" }));
+  // Then "almost full" emails (migration 0048). All three share one daily cap (ALERT_DAILY_CAP, lib/alerts-server.ts),
+  // so sign-in links and booking tickets always have room in Resend's 100 a day.
+  const seats = await sendSeatAlerts().catch((e: unknown) => ({ ok: false, error: e instanceof Error ? e.message : "failed" }));
   return NextResponse.json({ ...result, follows, seats }, { status: result.ok ? 200 : 500 });
 }

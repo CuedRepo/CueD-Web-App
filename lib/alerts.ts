@@ -13,6 +13,29 @@ export type DigestWorkshop = {
   studio: { slug: string; name: string; area: string | null };
 };
 
+/** A subscriber as the digest plans it. */
+export type DigestSubscriber = { email: string; token: string; created_at?: string | null; last_sent_at?: string | null };
+
+/**
+ * Who gets today's digest and with which workshops. Each subscriber gets the workshops added since they were last
+ * emailed (never before `floor`, 3 days back); someone never emailed gets those since the last run (`since`). People
+ * with nothing new are skipped. Those waiting longest go first, and at most `budget` people get one, so anyone left
+ * out today is first tomorrow, with what they missed. At most 30 workshops an email, soonest first.
+ */
+export function planDigest<W extends { id: string; starts_at: string; created_at: string }>(
+  subs: DigestSubscriber[], workshops: W[], since: number, floor: number, budget: number,
+): { sub: DigestSubscriber; workshops: W[] }[] {
+  if (budget < 1) return [];
+  const sorted = [...workshops].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  const from = (s: DigestSubscriber) => (s.last_sent_at ? Math.max(Date.parse(s.last_sent_at), floor) : Math.max(since, floor));
+  return subs
+    .map((sub) => ({ sub, at: from(sub), workshops: sorted.filter((w) => Date.parse(w.created_at) > from(sub)).slice(0, 30) }))
+    .filter((p) => p.workshops.length > 0)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, budget)
+    .map(({ sub, workshops: ws }) => ({ sub, workshops: ws }));
+}
+
 /** Lower-cased, trimmed email, or null when it doesn't look like one. Deliberately loose: Resend is the real check. */
 export function normalizeEmail(raw: unknown): string | null {
   if (typeof raw !== "string") return null;

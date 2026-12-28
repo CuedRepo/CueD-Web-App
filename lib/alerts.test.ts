@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunk, cleanSource, digestHtml, digestSubject, followHtml, followSubject, isToken, maskEmail, normalizeEmail, welcomeHtml, type DigestWorkshop } from "./alerts";
+import { chunk, cleanSource, digestHtml, digestSubject, followHtml, followSubject, isToken, maskEmail, normalizeEmail, planDigest, welcomeHtml, type DigestWorkshop } from "./alerts";
 
 const TOKEN = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
 const SITE = "https://www.getcued.in";
@@ -65,5 +65,27 @@ describe("follow emails", () => {
   });
   it("keeps artist sign-up sources", () => {
     expect(cleanSource("artist:raghav-nevatia")).toBe("artist:raghav-nevatia");
+  });
+});
+
+describe("planDigest", () => {
+  const H = 3600_000;
+  const NOW = Date.parse("2026-12-28T02:30:00Z");
+  const since = NOW - 24 * H, floor = NOW - 72 * H;
+  const w = (id: string, addedHoursAgo: number) => ({ id, starts_at: new Date(NOW + 100 * H + Number(id.slice(1)) * H).toISOString(), created_at: new Date(NOW - addedHoursAgo * H).toISOString() });
+  const ws = [w("w1", 10), w("w2", 30), w("w3", 50)];
+  const sub = (email: string, lastHoursAgo: number | null) => ({ email, token: "t", last_sent_at: lastHoursAgo == null ? null : new Date(NOW - lastHoursAgo * H).toISOString() });
+
+  it("sends each person what was added since they were last emailed", () => {
+    const plan = planDigest([sub("today@x.in", 24), sub("missed@x.in", 48), sub("new@x.in", null)], ws, since, floor, 70);
+    const by = Object.fromEntries(plan.map((p) => [p.sub.email, p.workshops.map((x) => x.id)]));
+    expect(by).toEqual({ "today@x.in": ["w1"], "missed@x.in": ["w1", "w2"], "new@x.in": ["w1"] });
+    expect(plan[0].sub.email).toBe("missed@x.in"); // waited longest, goes first
+  });
+  it("stays within the budget, never before the 3-day floor, and skips people with nothing new", () => {
+    expect(planDigest([sub("a@x.in", 24), sub("b@x.in", 48)], ws, since, floor, 1).map((p) => p.sub.email)).toEqual(["b@x.in"]);
+    expect(planDigest([sub("old@x.in", 500)], ws, since, floor, 5)[0].workshops.map((x) => x.id)).toEqual(["w1", "w2", "w3"]);
+    expect(planDigest([sub("fresh@x.in", 1)], ws, since, floor, 5)).toEqual([]);
+    expect(planDigest([sub("a@x.in", 24)], ws, since, floor, 0)).toEqual([]);
   });
 });
