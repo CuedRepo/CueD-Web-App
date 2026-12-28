@@ -6,7 +6,7 @@ import { PendingButton } from "./PendingButton";
 
 const MSG: Record<FollowState["status"], string> = {
   idle: "",
-  followed: "You're following. Check your inbox for a quick hello from us.",
+  followed: "Done. If this is your first follow, tap the link in our email to confirm.",
   already: "You already follow this artist. We've got you.",
   invalid: "That email doesn't look right. Mind checking it?",
   error: "Couldn't follow just now. Please try again in a bit.",

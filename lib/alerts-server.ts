@@ -1,7 +1,7 @@
 import "server-only";
 import { getAdminSupabase } from "./admin";
 import { sendEmail, siteUrl } from "./email";
-import { chunk, digestHtml, digestSubject, followHtml, followSubject, followWelcomeHtml, isToken, oneClickUrl, welcomeHtml, type DigestWorkshop, type FollowWorkshop } from "./alerts";
+import { chunk, digestHtml, planDigest, type DigestSubscriber, digestSubject, followHtml, followSubject, followWelcomeHtml, isToken, oneClickUrl, welcomeHtml, type DigestWorkshop, type FollowWorkshop } from "./alerts";
 import { nameKey } from "./artist-photos";
 import { artistSlug } from "./artist-pages";
 import { isAlmostFull, seatHtml, seatSubject, type SeatWorkshop } from "./seat-alerts";
@@ -15,10 +15,12 @@ export function whatsappChannelUrl(): string | null {
 export type SubscribeResult = "subscribed" | "already" | "error";
 
 type Db = NonNullable<ReturnType<typeof getAdminSupabase>>;
-type Subscriber = { id: string; token: string; unsubscribed_at: string | null; digest?: boolean };
+type Subscriber = { id: string; token: string; unsubscribed_at: string | null; digest?: boolean; confirmed_at?: string | null };
 
 /** One subscriber by email, with the digest flag once migration 0045 has added it. */
 async function readSubscriber(db: Db, email: string) {
+  const c = await db.from("alert_subscribers").select("id, token, unsubscribed_at, digest, confirmed_at").eq("email", email).maybeSingle();
+  if (c.error?.code !== "42703") return c as { data: Subscriber | null; error: typeof c.error };
   const r = await db.from("alert_subscribers").select("id, token, unsubscribed_at, digest").eq("email", email).maybeSingle();
   if (r.error?.code !== "42703") return r as { data: Subscriber | null; error: typeof r.error };
   return await db.from("alert_subscribers").select("id, token, unsubscribed_at").eq("email", email).maybeSingle() as { data: Subscriber | null; error: typeof r.error };
@@ -49,8 +51,10 @@ export async function followArtist(email: string, name: string, slug: string): P
   const { error } = await db.from("artist_follows").insert({ subscriber_id: sub.id, name_key: key, name: name.slice(0, 160) });
   if (error?.code === "23505") return "already";
   if (error) { console.error("[follow] save failed:", error.code, error.message); return "error"; }
+  // Already confirmed (they tapped Confirm before): nothing to send. Otherwise one email asking them to confirm.
+  if (sub.confirmed_at) return "followed";
   const site = siteUrl();
-  await sendEmail({ to: email, subject: `You're following ${name} on cueD`, html: followWelcomeHtml(name, `${site}/artists/${encodeURIComponent(slug)}`, site, sub.token) });
+  await sendEmail({ to: email, subject: `Confirm to follow ${name} on cueD`, html: followWelcomeHtml(name, `${site}/artists/${encodeURIComponent(slug)}`, site, sub.token) });
   return "followed";
 }
 
@@ -74,8 +78,8 @@ export async function sendFollowAlerts(): Promise<FollowAlertResult> {
   if (!db) return { ok: false, ...none, error: "SUPABASE_SERVICE_ROLE_KEY is not set" };
   const started = new Date();
   const { data: fs, error: fErr } = await db.from("artist_follows")
-    .select("subscriber_id, name_key, name, created_at, last_sent_at, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
-    .is("sub.unsubscribed_at", null).limit(5000);
+    .select("subscriber_id, name_key, name, created_at, last_sent_at, sub:alert_subscribers!inner(email, token, unsubscribed_at, confirmed_at)")
+    .is("sub.unsubscribed_at", null).not("sub.confirmed_at", "is", null).limit(5000);
   if (fErr) return { ok: false, ...none, error: fErr.code === "42P01" ? "Run migration 0045 first" : fErr.message };
   type F = { subscriber_id: string; name_key: string; name: string; created_at: string; last_sent_at: string | null; sub: { email: string; token: string } };
   const follows = (fs ?? []) as unknown as F[];
@@ -107,8 +111,10 @@ export async function sendFollowAlerts(): Promise<FollowAlertResult> {
     p.keys.push(f.name_key);
     people.set(f.subscriber_id, p);
   }
+  // Within today's shared alert budget (ALERT_DAILY_CAP); anyone left out keeps their place and is told next time.
+  const budget = await alertBudgetLeft(db);
   let sent = 0, failed = 0;
-  for (const [id, p] of people) {
+  for (const [id, p] of [...people].slice(0, budget)) {
     const [first] = p.groups;
     const subject = p.groups.length === 1 ? followSubject(first[0], first[2]) : `New workshops from ${p.groups.length} artists you follow`;
     if (await sendEmail({ to: p.email, subject, html: followHtml(p.groups, site, p.token) })) {
@@ -130,15 +136,26 @@ export async function subscribe(email: string, source: string): Promise<Subscrib
   const { data: have, error: readErr } = await readSubscriber(db, email);
   if (readErr) { console.error("[alerts] read failed:", readErr.code, readErr.message); return "error"; }
   // Someone who only follows artists (0045) is on the list without the digest: signing up turns the digest on.
-  if (have && !have.unsubscribed_at && have.digest !== false) return "already";
+  if (have && !have.unsubscribed_at && have.digest !== false && have.confirmed_at !== null) return "already";
   const { data, error } = have
     ? await db.from("alert_subscribers").update({ unsubscribed_at: null, source, ...(have.digest === false ? { digest: true } : {}) }).eq("email", email).select("token").single()
     : await db.from("alert_subscribers").insert({ email, source }).select("token").single();
   if (error?.code === "23505") return "already"; // two sign-ups at once: the other one won
   if (error) { console.error("[alerts] save failed:", error.code, error.message); return "error"; }
   const site = siteUrl();
-  await sendEmail({ to: email, subject: "You're on the list for new workshop drops", html: welcomeHtml(site, data.token as string, whatsappChannelUrl()) });
+  await sendEmail({ to: email, subject: "Confirm your cueD workshop alerts", html: welcomeHtml(site, data.token as string, whatsappChannelUrl()) });
   return "subscribed";
+}
+
+/** Confirms the link's subscriber (migration 0051). True when the token matched (already confirmed counts). */
+export async function confirmSubscriber(token: string): Promise<boolean> {
+  const db = getAdminSupabase();
+  if (!db || !isToken(token)) return false;
+  const { data, error } = await db.from("alert_subscribers")
+    .update({ confirmed_at: new Date().toISOString() })
+    .eq("token", token).is("confirmed_at", null).select("id");
+  if (error) return false;
+  return Boolean(data?.length) || Boolean(await findByToken(token));
 }
 
 /** The subscriber for an unsubscribe link, or null. */
@@ -186,9 +203,40 @@ const BATCH = 100; // Resend's batch API limit per call
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Emails every subscriber the workshops added since the last digest (imported listings included), soonest first.
- * Sends nothing on a day with no new workshops. Each person gets their own email (their own unsubscribe link),
- * 100 to a Resend batch call. Records the run in alert_digests, so the next digest starts where this one ended.
+ * Resend's free plan sends 100 emails a day, sign-in links and booking tickets included. Alert emails (digest, follow
+ * and "almost full") share at most ALERT_DAILY_CAP of them a day (Bengaluru day), so 30 are always left for sign-ins,
+ * tickets and studio notices. Set ALERT_DAILY_CAP in Vercel to change it (e.g. after upgrading Resend).
+ */
+export const ALERT_DAILY_CAP = Math.max(0, Number(process.env.ALERT_DAILY_CAP ?? 70) || 0);
+
+/** Bengaluru midnight today, as an ISO time. */
+const istMidnight = (now = Date.now()) => new Date(Math.floor((now + 5.5 * 3600_000) / 86_400_000) * 86_400_000 - 5.5 * 3600_000).toISOString();
+
+/** Alert emails already sent today (digest runs, follow emails, "almost full" emails), counted from their own records. */
+export async function alertsSentToday(db: NonNullable<ReturnType<typeof getAdminSupabase>>): Promise<number> {
+  const since = istMidnight();
+  const [digests, follows, seats] = await Promise.all([
+    db.from("alert_digests").select("sent").gte("started_at", since).limit(100),
+    db.from("artist_follows").select("subscriber_id").gte("last_sent_at", since).limit(5000),
+    db.from("seat_alerts_sent").select("subscriber_id").gte("sent_at", since).limit(5000),
+  ]);
+  const d = ((digests.data ?? []) as { sent: number | null }[]).reduce((n, r) => n + (r.sent ?? 0), 0);
+  // One email per person per run for follows and seats.
+  const f = new Set(((follows.data ?? []) as { subscriber_id: string }[]).map((r) => r.subscriber_id)).size;
+  const t = new Set(((seats.data ?? []) as { subscriber_id: string }[]).map((r) => r.subscriber_id)).size;
+  return d + f + t;
+}
+
+/** How many more alert emails may go out today. */
+export async function alertBudgetLeft(db: NonNullable<ReturnType<typeof getAdminSupabase>>): Promise<number> {
+  return Math.max(0, ALERT_DAILY_CAP - (await alertsSentToday(db)));
+}
+
+/**
+ * Emails subscribers the workshops added since they last got a digest (imported listings included), soonest first,
+ * within today's alert budget (alertBudgetLeft). Those left out because the budget ran out are first in line the next
+ * morning, with everything they missed (up to 3 days back). Sends nothing on a day with no new workshops. Each person
+ * gets their own email (their own unsubscribe link), 100 to a Resend batch call. Records the run in alert_digests.
  */
 export async function sendDigest(): Promise<DigestResult> {
   const db = getAdminSupabase();
@@ -201,51 +249,55 @@ export async function sendDigest(): Promise<DigestResult> {
   const started = new Date();
   const { data: prev, error: prevErr } = await db.from("alert_digests").select("started_at").eq("ok", true).order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (prevErr) return { ok: false, ...none, error: "Run migration 0036 first" };
-  // From the last good run, but never more than 3 days back (first run, or after an outage).
+  // Never more than 3 days back (first run, an outage, or someone left out for a while).
   const floor = started.getTime() - 3 * 86_400_000;
-  const since = new Date(Math.max(prev ? Date.parse(prev.started_at as string) : started.getTime() - 86_400_000, floor)).toISOString();
+  const lastRun = prev ? Date.parse(prev.started_at as string) : started.getTime() - 86_400_000;
+  const since = new Date(Math.max(lastRun, floor)).toISOString();
 
   const { data: ws, error: wErr } = await db.from("workshops")
-    .select("id, title, choreographer_name, song, starts_at, price_inr, external_source, studio:studios!inner(slug, name, area)")
+    .select("id, title, choreographer_name, song, starts_at, price_inr, external_source, created_at, studio:studios!inner(slug, name, area)")
     .eq("status", "approved").eq("is_sample", false)
-    .gt("created_at", since).lte("created_at", started.toISOString())
+    .gt("created_at", new Date(floor).toISOString()).lte("created_at", started.toISOString())
     .gt("starts_at", started.toISOString())
-    .order("starts_at").limit(30);
+    .order("starts_at").limit(60);
   const record = async (r: DigestResult) => {
     await db.from("alert_digests").insert({ started_at: started.toISOString(), since, workshops: r.workshops, recipients: r.recipients, sent: r.sent, failed: r.failed, ok: r.ok, error: r.error ?? null });
     return r;
   };
   if (wErr) return record({ ok: false, ...none, error: wErr.message });
-  const workshops = (ws ?? []) as unknown as DigestWorkshop[];
-  if (!workshops.length) return record({ ok: true, ...none });
+  const recent = (ws ?? []) as unknown as (DigestWorkshop & { created_at: string })[];
+  if (!recent.length) return record({ ok: true, ...none });
 
-  const subs: { email: string; token: string }[] = [];
+  const subs: DigestSubscriber[] = [];
   for (let page = 0; ; page++) {
     // Follow-only subscribers (digest false, migration 0045) get only their artists' emails.
     const q = (withDigest: boolean) => {
-      const b = db.from("alert_subscribers").select("email, token").is("unsubscribed_at", null);
-      return (withDigest ? b.neq("digest", false) : b).order("created_at").range(page * 1000, page * 1000 + 999);
+      const b = db.from("alert_subscribers").select("email, token, created_at, last_sent_at").is("unsubscribed_at", null);
+      // Only people who confirmed by email (0051). Until that migration is run the column is missing and nobody is mailed.
+      return (withDigest ? b.neq("digest", false).not("confirmed_at", "is", null) : b).order("created_at").range(page * 1000, page * 1000 + 999);
     };
-    let { data, error } = await q(true);
-    if (error?.code === "42703") ({ data, error } = await q(false));
-    if (error) return record({ ok: false, ...none, workshops: workshops.length, error: error.message });
-    subs.push(...((data ?? []) as { email: string; token: string }[]));
+    const { data, error } = await q(true);
+    if (error?.code === "42703") return record({ ok: false, ...none, workshops: recent.length, error: "Run migration 0051: only confirmed emails get the digest." });
+    if (error) return record({ ok: false, ...none, workshops: recent.length, error: error.message });
+    subs.push(...((data ?? []) as DigestSubscriber[]));
     if (!data || data.length < 1000) break;
   }
-  if (!subs.length) return record({ ok: true, ...none, workshops: workshops.length });
+  const budget = await alertBudgetLeft(db);
+  const plan = planDigest(subs, recent, Date.parse(since), floor, budget);
+  const workshopCount = new Set(plan.flatMap((p) => p.workshops.map((w) => w.id))).size;
+  if (!plan.length) return record({ ok: true, ...none, workshops: workshopCount, error: budget < 1 && subs.length ? "Today's alert email budget is used up; the rest go tomorrow" : undefined });
 
   const site = siteUrl();
   const whatsapp = whatsappChannelUrl();
-  const subject = digestSubject(workshops.length, workshops[0]);
   let sent = 0, failed = 0;
   let lastError: string | undefined;
-  for (const [i, group] of chunk(subs, BATCH).entries()) {
+  for (const [i, group] of chunk(plan, BATCH).entries()) {
     if (i) await sleep(600); // stay under Resend's requests-per-second limit
-    const emails = group.map((s) => ({
-      from, to: [s.email], subject,
-      html: digestHtml(workshops, site, s.token, whatsapp),
+    const emails = group.map(({ sub, workshops }) => ({
+      from, to: [sub.email], subject: digestSubject(workshops.length, workshops[0]),
+      html: digestHtml(workshops, site, sub.token, whatsapp),
       // One-click unsubscribe from the mail app itself (Gmail and Yahoo expect this on bulk mail).
-      headers: { "List-Unsubscribe": `<${oneClickUrl(site, s.token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      headers: { "List-Unsubscribe": `<${oneClickUrl(site, sub.token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
     }));
     try {
       const res = await fetch("https://api.resend.com/emails/batch", {
@@ -255,34 +307,33 @@ export async function sendDigest(): Promise<DigestResult> {
       });
       if (res.ok) {
         sent += group.length;
-        await db.from("alert_subscribers").update({ last_sent_at: started.toISOString() }).in("email", group.map((s) => s.email));
+        await db.from("alert_subscribers").update({ last_sent_at: started.toISOString() }).in("email", group.map((g) => g.sub.email));
       } else {
         failed += group.length;
         const body = await res.json().catch(() => null) as { message?: string } | null;
         lastError = `Resend ${res.status}: ${body?.message ?? res.statusText}`;
-        if (res.status === 429) { failed += subs.length - sent - failed; break; } // daily quota or rate limit: stop
+        if (res.status === 429) { failed += plan.length - sent - failed; break; } // daily quota or rate limit: stop
       }
     } catch (e) {
       failed += group.length;
       lastError = e instanceof Error ? e.message : "network error";
     }
   }
+  const waiting = subs.length - plan.length;
+  if (!lastError && budget <= plan.length && waiting > 0) lastError = `Budget reached: the rest get it tomorrow`;
   // A run where nobody got the email isn't "done": the next run picks up the same workshops.
-  return record({ ok: sent > 0, workshops: workshops.length, recipients: subs.length, sent, failed, error: lastError });
+  return record({ ok: sent > 0, workshops: workshopCount, recipients: plan.length, sent, failed, error: lastError });
 }
 
 export type SeatAlertResult = { ok: boolean; workshops: number; emails: number; sent: number; failed: number; error?: string };
 
-/** Resend's free plan sends 100 emails a day; keep some for booking tickets and studio notices. */
-export const DAILY_EMAIL_BUDGET = 85;
-
 /**
  * "Almost full" emails (migration 0048): for each workshop with a live seat count that is nearly full
  * (lib/seat-alerts.ts), tells the people who follow its artist and then the digest subscribers, each person once
- * per workshop (seat_alerts_sent) and in one email a run. Sends at most `budget` emails: the alerts cron passes
- * what's left of the day's Resend quota after the digest and follow emails; followers go first.
+ * per workshop (seat_alerts_sent) and in one email a run, within what's left of today's alert budget
+ * (alertBudgetLeft) after the digest and follow emails; followers go first.
  */
-export async function sendSeatAlerts(budget: number): Promise<SeatAlertResult> {
+export async function sendSeatAlerts(): Promise<SeatAlertResult> {
   const db = getAdminSupabase();
   const none = { workshops: 0, emails: 0, sent: 0, failed: 0 };
   if (!db) return { ok: false, ...none, error: "SUPABASE_SERVICE_ROLE_KEY is not set" };
@@ -294,6 +345,7 @@ export async function sendSeatAlerts(budget: number): Promise<SeatAlertResult> {
     .order("starts_at").limit(300);
   if (wErr) return { ok: false, ...none, error: wErr.message };
   const full = ((ws ?? []) as unknown as SeatWorkshop[]).filter((w) => isAlmostFull(w, now));
+  const budget = full.length ? await alertBudgetLeft(db) : 0;
   if (!full.length || budget < 1) return { ok: true, ...none, workshops: full.length };
 
   const { data: told, error: tErr } = await db.from("seat_alerts_sent").select("subscriber_id, workshop_id").in("workshop_id", full.map((w) => w.id)).limit(20000);
@@ -312,14 +364,14 @@ export async function sendSeatAlerts(budget: number): Promise<SeatAlertResult> {
   // Followers of each workshop's artists (0045; skipped before that migration).
   const keys = [...new Set(full.flatMap((w) => [w.choreographer_name, w.collab_name].filter(Boolean).map((n) => nameKey(n as string))))];
   const { data: fs } = await db.from("artist_follows")
-    .select("subscriber_id, name_key, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
-    .in("name_key", keys).is("sub.unsubscribed_at", null).limit(5000);
+    .select("subscriber_id, name_key, sub:alert_subscribers!inner(email, token, unsubscribed_at, confirmed_at)")
+    .in("name_key", keys).is("sub.unsubscribed_at", null).not("sub.confirmed_at", "is", null).limit(5000);
   for (const f of (fs ?? []) as unknown as { subscriber_id: string; name_key: string; sub: { email: string; token: string } }[]) {
     for (const w of full) if ([w.choreographer_name, w.collab_name].some((n) => n && nameKey(n) === f.name_key)) add(f.subscriber_id, f.sub.email, f.sub.token, w, true);
   }
   // Then the digest subscribers (follow-only people, digest false, aren't on it).
-  let { data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).neq("digest", false).order("created_at").limit(2000);
-  if (sErr?.code === "42703") ({ data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).order("created_at").limit(2000));
+  const { data: subRows, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).neq("digest", false).not("confirmed_at", "is", null).order("created_at").limit(2000);
+  const subs = sErr?.code === "42703" ? [] : subRows; // before 0051 (or 0045): nobody has confirmed, so no one is mailed
   for (const s of (subs ?? []) as { id: string; email: string; token: string }[]) for (const w of full) add(s.id, s.email, s.token, w, false);
 
   const queue = [...people.entries()].sort(([, a], [, b]) => Number(b.follower) - Number(a.follower)).slice(0, budget);
