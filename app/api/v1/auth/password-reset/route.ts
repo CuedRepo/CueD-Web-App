@@ -1,5 +1,6 @@
 import { ok, preflight, readJson } from "@/lib/api";
 import { anonClient, studioLoginEmail } from "@/lib/auth";
+import { allowEmail } from "@/lib/email-limit";
 
 export const OPTIONS = preflight;
 
@@ -7,7 +8,8 @@ export const OPTIONS = preflight;
 export async function POST(req: Request) {
   const { username } = await readJson<{ username: string }>(req);
   const login = username ? await studioLoginEmail(String(username)) : null;
-  if (login) {
+  // Same answer either way, so the limit doesn't reveal whether the studio exists.
+  if (login && (await allowEmail("reset", req.headers, login.email))) {
     const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     await anonClient().auth.resetPasswordForEmail(login.email, { redirectTo: `${site}/auth/callback?next=/login/reset` });
   }

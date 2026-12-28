@@ -15,10 +15,12 @@ export function whatsappChannelUrl(): string | null {
 export type SubscribeResult = "subscribed" | "already" | "error";
 
 type Db = NonNullable<ReturnType<typeof getAdminSupabase>>;
-type Subscriber = { id: string; token: string; unsubscribed_at: string | null; digest?: boolean };
+type Subscriber = { id: string; token: string; unsubscribed_at: string | null; digest?: boolean; confirmed_at?: string | null };
 
 /** One subscriber by email, with the digest flag once migration 0045 has added it. */
 async function readSubscriber(db: Db, email: string) {
+  const c = await db.from("alert_subscribers").select("id, token, unsubscribed_at, digest, confirmed_at").eq("email", email).maybeSingle();
+  if (c.error?.code !== "42703") return c as { data: Subscriber | null; error: typeof c.error };
   const r = await db.from("alert_subscribers").select("id, token, unsubscribed_at, digest").eq("email", email).maybeSingle();
   if (r.error?.code !== "42703") return r as { data: Subscriber | null; error: typeof r.error };
   return await db.from("alert_subscribers").select("id, token, unsubscribed_at").eq("email", email).maybeSingle() as { data: Subscriber | null; error: typeof r.error };
@@ -49,8 +51,10 @@ export async function followArtist(email: string, name: string, slug: string): P
   const { error } = await db.from("artist_follows").insert({ subscriber_id: sub.id, name_key: key, name: name.slice(0, 160) });
   if (error?.code === "23505") return "already";
   if (error) { console.error("[follow] save failed:", error.code, error.message); return "error"; }
+  // Already confirmed (they tapped Confirm before): nothing to send. Otherwise one email asking them to confirm.
+  if (sub.confirmed_at) return "followed";
   const site = siteUrl();
-  await sendEmail({ to: email, subject: `You're following ${name} on cueD`, html: followWelcomeHtml(name, `${site}/artists/${encodeURIComponent(slug)}`, site, sub.token) });
+  await sendEmail({ to: email, subject: `Confirm to follow ${name} on cueD`, html: followWelcomeHtml(name, `${site}/artists/${encodeURIComponent(slug)}`, site, sub.token) });
   return "followed";
 }
 
@@ -74,8 +78,8 @@ export async function sendFollowAlerts(): Promise<FollowAlertResult> {
   if (!db) return { ok: false, ...none, error: "SUPABASE_SERVICE_ROLE_KEY is not set" };
   const started = new Date();
   const { data: fs, error: fErr } = await db.from("artist_follows")
-    .select("subscriber_id, name_key, name, created_at, last_sent_at, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
-    .is("sub.unsubscribed_at", null).limit(5000);
+    .select("subscriber_id, name_key, name, created_at, last_sent_at, sub:alert_subscribers!inner(email, token, unsubscribed_at, confirmed_at)")
+    .is("sub.unsubscribed_at", null).not("sub.confirmed_at", "is", null).limit(5000);
   if (fErr) return { ok: false, ...none, error: fErr.code === "42P01" ? "Run migration 0045 first" : fErr.message };
   type F = { subscriber_id: string; name_key: string; name: string; created_at: string; last_sent_at: string | null; sub: { email: string; token: string } };
   const follows = (fs ?? []) as unknown as F[];
@@ -132,15 +136,26 @@ export async function subscribe(email: string, source: string): Promise<Subscrib
   const { data: have, error: readErr } = await readSubscriber(db, email);
   if (readErr) { console.error("[alerts] read failed:", readErr.code, readErr.message); return "error"; }
   // Someone who only follows artists (0045) is on the list without the digest: signing up turns the digest on.
-  if (have && !have.unsubscribed_at && have.digest !== false) return "already";
+  if (have && !have.unsubscribed_at && have.digest !== false && have.confirmed_at !== null) return "already";
   const { data, error } = have
     ? await db.from("alert_subscribers").update({ unsubscribed_at: null, source, ...(have.digest === false ? { digest: true } : {}) }).eq("email", email).select("token").single()
     : await db.from("alert_subscribers").insert({ email, source }).select("token").single();
   if (error?.code === "23505") return "already"; // two sign-ups at once: the other one won
   if (error) { console.error("[alerts] save failed:", error.code, error.message); return "error"; }
   const site = siteUrl();
-  await sendEmail({ to: email, subject: "You're on the list for new workshop drops", html: welcomeHtml(site, data.token as string, whatsappChannelUrl()) });
+  await sendEmail({ to: email, subject: "Confirm your cueD workshop alerts", html: welcomeHtml(site, data.token as string, whatsappChannelUrl()) });
   return "subscribed";
+}
+
+/** Confirms the link's subscriber (migration 0051). True when the token matched (already confirmed counts). */
+export async function confirmSubscriber(token: string): Promise<boolean> {
+  const db = getAdminSupabase();
+  if (!db || !isToken(token)) return false;
+  const { data, error } = await db.from("alert_subscribers")
+    .update({ confirmed_at: new Date().toISOString() })
+    .eq("token", token).is("confirmed_at", null).select("id");
+  if (error) return false;
+  return Boolean(data?.length) || Boolean(await findByToken(token));
 }
 
 /** The subscriber for an unsubscribe link, or null. */
@@ -258,10 +273,11 @@ export async function sendDigest(): Promise<DigestResult> {
     // Follow-only subscribers (digest false, migration 0045) get only their artists' emails.
     const q = (withDigest: boolean) => {
       const b = db.from("alert_subscribers").select("email, token, created_at, last_sent_at").is("unsubscribed_at", null);
-      return (withDigest ? b.neq("digest", false) : b).order("created_at").range(page * 1000, page * 1000 + 999);
+      // Only people who confirmed by email (0051). Until that migration is run the column is missing and nobody is mailed.
+      return (withDigest ? b.neq("digest", false).not("confirmed_at", "is", null) : b).order("created_at").range(page * 1000, page * 1000 + 999);
     };
-    let { data, error } = await q(true);
-    if (error?.code === "42703") ({ data, error } = await q(false));
+    const { data, error } = await q(true);
+    if (error?.code === "42703") return record({ ok: false, ...none, workshops: recent.length, error: "Run migration 0051: only confirmed emails get the digest." });
     if (error) return record({ ok: false, ...none, workshops: recent.length, error: error.message });
     subs.push(...((data ?? []) as DigestSubscriber[]));
     if (!data || data.length < 1000) break;
@@ -348,14 +364,14 @@ export async function sendSeatAlerts(): Promise<SeatAlertResult> {
   // Followers of each workshop's artists (0045; skipped before that migration).
   const keys = [...new Set(full.flatMap((w) => [w.choreographer_name, w.collab_name].filter(Boolean).map((n) => nameKey(n as string))))];
   const { data: fs } = await db.from("artist_follows")
-    .select("subscriber_id, name_key, sub:alert_subscribers!inner(email, token, unsubscribed_at)")
-    .in("name_key", keys).is("sub.unsubscribed_at", null).limit(5000);
+    .select("subscriber_id, name_key, sub:alert_subscribers!inner(email, token, unsubscribed_at, confirmed_at)")
+    .in("name_key", keys).is("sub.unsubscribed_at", null).not("sub.confirmed_at", "is", null).limit(5000);
   for (const f of (fs ?? []) as unknown as { subscriber_id: string; name_key: string; sub: { email: string; token: string } }[]) {
     for (const w of full) if ([w.choreographer_name, w.collab_name].some((n) => n && nameKey(n) === f.name_key)) add(f.subscriber_id, f.sub.email, f.sub.token, w, true);
   }
   // Then the digest subscribers (follow-only people, digest false, aren't on it).
-  let { data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).neq("digest", false).order("created_at").limit(2000);
-  if (sErr?.code === "42703") ({ data: subs, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).order("created_at").limit(2000));
+  const { data: subRows, error: sErr } = await db.from("alert_subscribers").select("id, email, token").is("unsubscribed_at", null).neq("digest", false).not("confirmed_at", "is", null).order("created_at").limit(2000);
+  const subs = sErr?.code === "42703" ? [] : subRows; // before 0051 (or 0045): nobody has confirmed, so no one is mailed
   for (const s of (subs ?? []) as { id: string; email: string; token: string }[]) for (const w of full) add(s.id, s.email, s.token, w, false);
 
   const queue = [...people.entries()].sort(([, a], [, b]) => Number(b.follower) - Number(a.follower)).slice(0, budget);

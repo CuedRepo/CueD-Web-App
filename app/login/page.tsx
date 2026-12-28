@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { HeroStunt } from "@/components/BrandArt";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { allowEmail } from "@/lib/email-limit";
 import { adminEmails, appleSignIn, getSupabase, getViewer, supabaseConfigured } from "@/lib/supabase";
 import { KeepForm } from "@/components/KeepForm";
 import { PendingButton } from "@/components/PendingButton";
@@ -52,12 +54,14 @@ async function sendCode(formData: FormData): Promise<{ error: string } | undefin
     const email = raw.toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: ERR.email };
     if (await isStudioEmail(email)) redirect(back("studio", { error: "studioonly" }));
+    if (!(await allowEmail("signin", await headers(), email))) return { error: ERR.toomany };
     const { error } = await supabase.auth.signInWithOtp({ email, options: { data, emailRedirectTo: `${site()}/auth/callback?next=${encodeURIComponent(next)}` } });
     if (error) return { error: ERR.send };
     redirect(back(as, { step: "code", kind, to: email, next }));
   }
   const phone = normPhone(raw);
   if (!phone) return { error: ERR.phone };
+  if (!(await allowEmail("signin", await headers(), phone))) return { error: ERR.toomany };
   const { error } = await supabase.auth.signInWithOtp({ phone, options: { data } });
   if (error) return { error: ERR.sms };
   redirect(back(as, { step: "code", kind, to: phone, next }));
@@ -106,7 +110,7 @@ async function studioForgot(formData: FormData) {
   const supabase = await getSupabase();
   if (!supabase) redirect(back("studio", { error: "config" }));
   const login = await studioLoginEmail(String(formData.get("username") ?? ""));
-  if (login) await supabase.auth.resetPasswordForEmail(login.email, { redirectTo: `${site()}/auth/callback?next=/login/reset` });
+  if (login && (await allowEmail("reset", await headers(), login.email))) await supabase.auth.resetPasswordForEmail(login.email, { redirectTo: `${site()}/auth/callback?next=/login/reset` });
   redirect(back("studio", { reset: "1" }));
 }
 
@@ -135,13 +139,14 @@ async function adminForgot(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const supabase = await getSupabase();
   if (!supabase) redirect(back("admin", { error: "config" }));
-  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && (await isSiteAdminEmail(email))) {
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && (await isSiteAdminEmail(email)) && (await allowEmail("reset", await headers(), email))) {
     await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${site()}/auth/callback?next=/login/reset` });
   }
   redirect(back("admin", { reset: "1" }));
 }
 
 const ERR: Record<string, string> = {
+  toomany: "Too many codes asked for. Wait an hour and try again, or sign in with Google.",
   config: "Sign-in isn't connected yet. See the README.",
   provider: "That sign-in didn't work. Please try again.",
   email: "Enter a valid email.",

@@ -6,7 +6,7 @@ import { PendingButton } from "./PendingButton";
 
 const MSG: Record<AlertState["status"], string> = {
   idle: "",
-  subscribed: "You're on the list. Check your inbox for a quick hello from us.",
+  subscribed: "Almost there. Tap the link in the email we just sent to confirm.",
   already: "You're already on the list. We've got you.",
   invalid: "That email doesn't look right. Mind checking it?",
   error: "Couldn't sign you up just now. Please try again in a bit.",

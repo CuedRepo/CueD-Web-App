@@ -68,6 +68,7 @@ export function maskEmail(email: string): string {
 }
 
 export const unsubscribeUrl = (site: string, token: string) => `${site}/unsubscribe?t=${token}`;
+export const confirmUrl = (site: string, token: string) => `${site}/alerts/confirm?t=${token}`;
 export const oneClickUrl = (site: string, token: string) => `${site}/api/alerts/unsubscribe?t=${token}`;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -112,9 +113,10 @@ ${footer(site, token, whatsapp)}
 export function welcomeHtml(site: string, token: string, whatsapp?: string | null): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">
 ${LOGO}
-<h1 style="font-size:24px;margin:0 0 6px">You're on the list</h1>
-<p style="margin:0 0 14px">When new workshops land on cueD, from studios across Bengaluru, you'll hear about them first. One email a day at most, and only when there's something new.</p>
-<p style="margin:0"><a href="${site}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">See what's on this week</a></p>
+<h1 style="font-size:24px;margin:0 0 6px">Confirm your workshop alerts</h1>
+<p style="margin:0 0 14px">Tap below and you'll hear first when new workshops land on cueD, from studios across Bengaluru. One email a day at most, and only when there's something new.</p>
+<p style="margin:0 0 14px"><a href="${confirmUrl(site, token)}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">Confirm my email</a></p>
+<p style="margin:0;font-size:13px;color:#6B645C">Didn't sign up? Ignore this email and you won't hear from us again.</p>
 ${footer(site, token, whatsapp)}
 </div>`;
 }
@@ -154,9 +156,10 @@ ${blocks}
 export function followWelcomeHtml(artist: string, page: string, site: string, token: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0F0D0C">
 ${LOGO}
-<h1 style="font-size:24px;margin:0 0 6px">You're following ${esc(artist)}</h1>
-<p style="margin:0 0 14px">When ${esc(artist)} has a new workshop on cueD, at any studio in Bengaluru, you'll get an email. One a day at most.</p>
-<p style="margin:0"><a href="${page}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">See ${esc(artist)}'s page</a></p>
+<h1 style="font-size:24px;margin:0 0 6px">Confirm to follow ${esc(artist)}</h1>
+<p style="margin:0 0 14px">Tap below and you'll get an email when ${esc(artist)} has a new workshop on cueD, at any studio in Bengaluru. One a day at most.</p>
+<p style="margin:0 0 14px"><a href="${confirmUrl(site, token)}" style="display:inline-block;background:#C8160F;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 20px">Confirm my email</a></p>
+<p style="margin:0;font-size:13px;color:#6B645C">Didn't ask for this? Ignore this email and you won't hear from us again. <a href="${page}" style="color:#6B645C">${esc(artist)}'s page</a></p>
 <p style="margin:26px 0 0;font-size:12px;line-height:1.6;color:#6B645C"><a href="${unsubscribeUrl(site, token)}" style="color:#6B645C">Unsubscribe in one tap</a></p>
 </div>`;
 }
