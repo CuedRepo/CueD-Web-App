@@ -9,6 +9,7 @@ import { NavLinks } from "@/components/NavLinks";
 import { Wordmark } from "@/components/Wordmark";
 import { DancerOnD } from "@/components/DancerOnD";
 import { LogoLink } from "@/components/LogoLink";
+import { LinkVisit } from "@/components/LinkVisit";
 import { gradient } from "@/lib/styles";
 import { getStudioSlug } from "@/lib/data";
 import "./globals.css";
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(sessionStorage.getItem("cued:intro")==="1")document.documentElement.dataset.intro="seen"}catch(e){}` }} />
       </head>
       <body>
+        <LinkVisit />
         <header className="topnav">
           <div className="wrap nav">
             <LogoLink><Wordmark /> <small>BLR</small></LogoLink>

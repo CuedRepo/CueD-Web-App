@@ -38,6 +38,8 @@ import { alertStats, sendDigest } from "@/lib/alerts-server";
 import { phoneSignInOn, setPhoneSignIn, siteSettingsReady } from "@/lib/site-settings";
 import { ADMIN_TABS, adminTab, type AdminTab } from "@/lib/admin-tabs";
 import { AdminTabs } from "@/components/AdminTabs";
+import { getLinkStats } from "@/lib/link-stats";
+import { linkFor } from "@/lib/link-source";
 import { AboutEditor } from "@/components/AboutEditor";
 import { getAbout } from "@/lib/about-server";
 import { YouTubeFinder } from "@/components/YouTubeFinder";
@@ -347,6 +349,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const alerts = on("alerts") ? await alertStats() : null;
   const [phoneOn, settingsReady] = on("settings") || on("about") ? await Promise.all([phoneSignInOn(), siteSettingsReady()]) : [false, false];
   const about = on("about") ? await getAbout() : null;
+  const links = on("links") ? await getLinkStats(30) : null;
   const tabLabel = ADMIN_TABS.find(([id]) => id === tab)![1];
   const digestDone = (sp.digest ?? "").split(".").map(Number);
   const impDone = (sp.imp ?? "").split(".").map(Number);
@@ -792,6 +795,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         </>)}
 
+        {on("links") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="links"><h2>Links</h2><span>What each Instagram link brings in, last 30 days</span></div>
+        {!links ? <p className="fine">Run migration 0052 in Supabase to start counting link visits.</p> : (
+          <section className="panel">
+            <p className="fine" style={{ marginTop: 0 }}>
+              Give each post, story or the bio its own link, for example <code>{linkFor("https://www.getcued.in", "riya-reel")}</code> or{" "}
+              <code>{linkFor("https://www.getcued.in", "bio")}</code>. A visit is counted once per browser tab; Book taps on that visit count
+              towards the same link. Anonymous: no cookies and no personal data. &quot;direct&quot; is everyone who came without a tracked link.
+            </p>
+            {links.length === 0 ? <p className="fine">No visits from tracked links yet.</p> : (
+              <div className="tablewrap" style={{ marginTop: 12 }}><table>
+                <thead><tr><th>Source</th><th>Link</th><th>Visits</th><th>Book on studio site</th><th>Booking opened</th><th>Booked on cueD</th></tr></thead>
+                <tbody>{links.map((r) => (
+                  <tr key={`${r.source}|${r.campaign}`}><td>{r.source}</td><td>{r.campaign ?? "–"}</td><td>{r.visit}</td><td>{r.book_click}</td><td>{r.booking_started}</td><td>{r.booking_done}</td></tr>
+                ))}</tbody>
+              </table></div>
+            )}
+          </section>
+        )}
+        </>)}
         {on("alerts") && (<>
         <div className="sechead" style={{ marginTop: 20 }} id="alerts"><h2>Workshop alerts</h2><span>Daily digest about 8 am, only when something new drops</span></div>
         {sp.digest && <p className="ok" role="status">{digestDone[0] ? `Digest sent: ${digestDone[0]} new workshop${digestDone[0] === 1 ? "" : "s"} to ${digestDone[1] || 0} subscriber${digestDone[1] === 1 ? "" : "s"}.` : "Nothing new since the last digest, so no email went out."}</p>}
