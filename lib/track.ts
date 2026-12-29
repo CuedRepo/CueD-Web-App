@@ -9,6 +9,10 @@
 //   booking_completed     the booking sheet reached "done" (the server also sends booking_confirmed, lib/track-server.ts)
 import posthog from "posthog-js";
 import type { Workshop } from "./types";
+import { sendLinkEvent, type LinkEventKind } from "./link-source";
+
+/** The Book steps also go to cueD's own anonymous link counts (Admin → Links), with or without PostHog. */
+const LINK_KIND: Partial<Record<TrackEvent, LinkEventKind>> = { studio_site_clicked: "book_click", booking_started: "booking_started", booking_completed: "booking_done" };
 
 export type TrackEvent = "workshop_card_viewed" | "reel_played" | "workshop_shared" | "studio_site_clicked" | "booking_started" | "booking_completed";
 
@@ -29,6 +33,8 @@ export function workshopProps(w: Workshop): Record<string, string | number | boo
 }
 
 export function track(event: TrackEvent, w: Workshop, extra: Record<string, string | number | boolean | null> = {}): void {
+  const kind = LINK_KIND[event];
+  if (kind && !w.is_sample) sendLinkEvent(kind, { workshop_id: w.id, studio_slug: w.studio.slug });
   try {
     if (!posthog.__loaded) return;
     posthog.capture(event, { ...workshopProps(w), ...extra });

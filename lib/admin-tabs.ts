@@ -9,6 +9,7 @@ export const ADMIN_TABS = [
   ["imports", "Imports"],
   ["videos", "Videos"],
   ["alerts", "Alerts"],
+  ["links", "Links"],
   ["users", "Users"],
   ["about", "About page"],
   ["settings", "Settings"],

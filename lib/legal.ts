@@ -30,9 +30,10 @@ export const PRIVACY: LegalDoc = {
     { heading: "What we collect", body: [[
       "When you book: your name, age, phone number and email, the workshop you booked and the payment status.",
       "When you sign in (optional): your name and email from Google, or the email or phone number you sign in with, and the details you add to your profile.",
-      "When you sign up for workshop alerts: your email address.",
+      "When you sign up for workshop alerts or follow an artist: your email address, and which artists you follow.",
+      "When you fill in a form without an account, such as joining a studio's regular class or asking about listing your studio or working with cueD: the name, phone number, email and details you type in. We use them only to answer you or pass your request to that studio.",
       "Studios and artists with an account: business and contact details, payout details for payments, and the workshops, classes and media they upload.",
-      "How the site is used: pages visited and taps on workshops (view, play, share, book), the type of device and browser, and an anonymous id kept in your browser. We use this to count interest and improve the site; it is not linked to your name unless you are signed in.",
+      "How the site is used: pages visited and taps on workshops (view, play, share, book), the type of device and browser, and an anonymous id kept in your browser. We use this to count interest and improve the site; it is not linked to your name unless you are signed in. When you arrive from one of our Instagram links, we also count the visit and any Book taps against that link, without cookies or personal data.",
     ]] },
     { heading: "Why we use it", body: [[
       "To confirm your booking, send your ticket and let the studio check you in.",
