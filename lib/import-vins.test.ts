@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { artistFromTitle, eventLinks, parseEventPage, posterFromPage, readTime } from "./import-vins";
+import { ticketRows } from "./import-vins";
 
 // Shaped like Vins's Wix pages as seen on 2026-12-11 (facts and the event image; no descriptions are kept).
 const NOW = Date.parse("2026-12-11T08:00:00Z");
@@ -115,3 +116,17 @@ describe("posterFromPage", () => {
   });
 });
 
+
+describe("ticket rows Vins types differently", () => {
+  it("reads rows with no day from the event's own date", () => {
+    const lines = ["Sat, 09 Jan", "5pm - dum dum", "09 Jan 2027, 12:00 am – 11:50 pm", "Tickets", "Ticket type", "dum dum, 5pm", "₹950.00", "+₹23.75 ticket service fee", "Ticket type", "jhallah wallah, 7:30pm", "₹950.00"];
+    expect(ticketRows(lines).map((r) => [r.song, r.day, r.minutes, r.price])).toEqual([
+      ["dum dum", { day: 9, month: 0 }, 17 * 60, 950],
+      ["jhallah wallah", { day: 9, month: 0 }, 19 * 60 + 30, 950],
+    ]);
+  });
+  it("skips stray punctuation and never reads the date line as a class", () => {
+    const rows = ticketRows(["23 Mar 2027, 7:00 pm – 25 Mar 2027, 11:00 pm", "mere wargi, 10th jan,. 12pm", "₹950.00"]);
+    expect(rows.map((r) => [r.song, r.minutes, r.price])).toEqual([["mere wargi", 12 * 60, 950]]);
+  });
+});

@@ -152,6 +152,22 @@ async function runManifestImport() {
   await finishImport(await importManifest(), "/studios/manifest", started);
 }
 
+/** Admin → Imports → "Run all imports now": every studio at once (each reads a different site, so in parallel). */
+async function runAllImports() {
+  "use server";
+  const started = Date.now();
+  const { profile } = await getViewer();
+  if (profile?.role !== "admin") redirect("/login?as=admin");
+  const names = ["Vins", "Dance Inn", "Rtribe", "DNA", "Good Move", "Manifest"];
+  const runs = await Promise.all([importVins(), importDanceInn(), importRtribe(), importDna(), importGoodMove(), importManifest()]);
+  const total = runs.reduce((t, r) => ({ created: t.created + r.created, updated: t.updated + r.updated, hidden: t.hidden + r.hidden }), { created: 0, updated: 0, hidden: 0 });
+  const failed = runs.map((r, i) => (r.ok ? null : `${names[i]}: ${r.error ?? "failed"}`)).filter(Boolean).join("; ");
+  const f = await focusPosters(started + 52_000);
+  revalidatePath("/", "layout");
+  const faces = f && !f.error ? `&faces=${f.looked}.${f.faces}.${f.left}` : "";
+  redirect(`/admin?imp=${total.created}.${total.updated}.${total.hidden}${faces}${failed ? `&imp_err=${encodeURIComponent(failed)}` : ""}#imports`);
+}
+
 /** Looks for faces on every upcoming poster not looked at yet (any studio, uploaded or imported). */
 async function runPosterFaces() {
   "use server";
@@ -896,6 +912,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             changes. In Edit, use Replace or &ldquo;Saved posters&rdquo; to swap it; the import never overwrites a poster you changed.
           </p>
           <div className="row">
+            <form action={runAllImports}><PendingButton className="btn" pendingText="Importing all studios… (about 45 s)">Run all imports now</PendingButton></form>
             <form action={runVinsImport}><PendingButton className="btn" pendingText="Importing… (about 30 s)">Run Vins import now</PendingButton></form>
             <form action={runDanceInnImport}><PendingButton className="btn" pendingText="Importing… (about 15 s)">Run Dance Inn import now</PendingButton></form>
             <form action={runRtribeImport}><PendingButton className="btn" pendingText="Importing… (a few seconds)">Run Rtribe import now</PendingButton></form>
