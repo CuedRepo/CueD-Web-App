@@ -9,6 +9,7 @@ import { DNA_DETAIL_URL, DNA_LIST_URL, isDnaList, parseDnaEvent, parseDnaList } 
 import { parseVideo } from "./video";
 import { IMPORTED_POSTER, posterChange } from "./import-poster";
 import { postersReady, savePoster, savedCopies } from "./poster-store";
+import { sameSong } from "./manual-listings";
 
 // The daily imports of workshops from studios that haven't joined cueD (Vercel cron → app/api/cron/import-*, or the
 // "Run … import now" buttons in /admin): Vins Dance Co (vinsdanceco.com), Dance Inn Bangalore (danceinn.studio),
@@ -290,12 +291,24 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
     // Price tiers (migration 0044) go in only when the site gave them, and stop for this run if the column is missing.
     let tiersColumn = true;
     const missingTiers = (e: { message?: string } | null) => !!e && tiersColumn && /price_tiers/.test(e.message ?? "") && !(tiersColumn = false);
+    // Classes added by hand from the studio's Instagram (lib/manual-listings.ts) before its site had them: when the site
+    // lists the same song on the same day, this import takes that listing over instead of adding a second one.
+    const { data: manualRows } = await db.from("workshops").select("id, starts_at, song")
+      .eq("studio_id", studio.id).eq("external_source", "manual").gt("starts_at", new Date(now).toISOString());
+    const manual = (manualRows ?? []) as { id: string; starts_at: string; song: string | null }[];
+    const istDay = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
+    const takeOver = (x: ImportSession) => {
+      const i = manual.findIndex((m) => istDay(m.starts_at) === istDay(x.starts_at)
+        && (sameSong(m.song ?? "", x.song) || (m.song === "TBA" && m.starts_at === x.starts_at)));
+      return i < 0 ? null : manual.splice(i, 1)[0];
+    };
     for (const s of sessions) {
       const tiers = s.price_tiers !== undefined && tiersColumn ? { price_tiers: s.price_tiers } : {};
       const facts = { starts_at: s.starts_at, duration_minutes: s.duration_minutes, price_inr: s.price_inr, registration_url: s.url, source_url: s.url, imported_at: stamp };
       // Spots, when the studio's site gives them. Filled spots never go down here: cueD bookings add to them too.
       const spots = s.capacity !== undefined ? { capacity: s.capacity } : {};
       const have = byKey.get(s.key);
+      let m: { id: string; starts_at: string; song: string | null } | null = null;
       if (have) {
         const filled = s.seats_filled !== undefined && s.seats_filled > ((have.seats_filled as number | null) ?? 0) ? { seats_filled: s.seats_filled } : {};
         const back = have.import_hidden ? { status: "approved", import_hidden: false } : {};
@@ -306,6 +319,13 @@ async function runImport(src: Source, now: number): Promise<ImportResult> {
         let { error: e } = await db.from("workshops").update({ ...change, ...tiers }).eq("id", have.id);
         if (missingTiers(e) && "price_tiers" in tiers) ({ error: e } = await db.from("workshops").update(change).eq("id", have.id));
         if (e) result.notes.push(`${s.key}: ${e.message}`); else result.updated++;
+      } else if ((m = takeOver(s))) {
+        const change = { ...facts, ...spots, ...(s.seats_filled ? { seats_filled: s.seats_filled } : {}), external_source: src.source, external_key: s.key,
+          ...(m.song === "TBA" && s.song !== "TBA" ? { song: s.song, title: s.song } : {}),
+          ...(s.poster_url ? { poster_url: posterFor(s.poster_url) } : {}) };
+        let { error: e } = await db.from("workshops").update({ ...change, ...tiers }).eq("id", m.id);
+        if (missingTiers(e) && "price_tiers" in tiers) ({ error: e } = await db.from("workshops").update(change).eq("id", m.id));
+        if (e) result.notes.push(`${s.key}: ${e.message}`); else { result.updated++; result.notes.push(`${s.artist} · ${s.song}: took over the listing added from Instagram`); }
       } else {
         const video = s.video_url ? parseVideo(s.video_url) : null;
         const row: Record<string, unknown> = {

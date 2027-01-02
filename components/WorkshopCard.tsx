@@ -428,7 +428,7 @@ export function WorkshopCard({ w, children }: { w: Workshop; children?: React.Re
               ) : w.external_source && w.registration_url ? (
                 // Copied from a studio that hasn't joined cueD: it takes its own bookings, on its own site.
                 <a className="book ext" href={w.registration_url} target="_blank" rel="noopener noreferrer nofollow" title="Booking happens on the studio's own website"
-                  onClick={() => track("studio_site_clicked", w, { destination_host: hostOf(w.registration_url) })}>Book on studio site ↗</a>
+                  onClick={() => track("studio_site_clicked", w, { destination_host: hostOf(w.registration_url) })}>{/instagram\.com$/.test(hostOf(w.registration_url) ?? "") ? "Details on Instagram ↗" : "Book on studio site ↗"}</a>
               ) : w.booking_open === false ? (
                 <span className="book soon" title="This studio isn't taking online bookings yet. Tap ♥ to show interest.">Opens soon</span>
               ) : (

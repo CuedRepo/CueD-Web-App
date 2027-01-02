@@ -38,6 +38,7 @@ import { alertStats, sendDigest } from "@/lib/alerts-server";
 import { phoneSignInOn, setPhoneSignIn, siteSettingsReady } from "@/lib/site-settings";
 import { ADMIN_TABS, adminTab, type AdminTab } from "@/lib/admin-tabs";
 import { AdminTabs } from "@/components/AdminTabs";
+import { PullListings } from "@/components/PullListings";
 import { getLinkStats } from "@/lib/link-stats";
 import { linkFor } from "@/lib/link-source";
 import { AboutEditor } from "@/components/AboutEditor";
@@ -882,6 +883,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         })()}
 
         {on("imports") && (<>
+        <div className="sechead" style={{ marginTop: 20 }} id="pull"><h2>Add from an Instagram pull</h2><span>Workshops studios post on Instagram before their site</span></div>
+        <section className="panel">
+          <p className="fine" style={{ marginTop: 0 }}>
+            Paste a pull as JSON (studios and workshops, as in the files from Meta AI). Check shows which classes are new, already listed, or
+            listed with a different time. New ones are added as Unclaimed listings with no price unless the pull gives one, and Book goes to
+            the studio&apos;s Instagram. When the studio&apos;s own site lists the class, its daily import takes the listing over.
+          </p>
+          <PullListings />
+        </section>
         <div className="sechead" style={{ marginTop: 20 }} id="imports"><h2>Imported listings</h2><span>Vins Dance Co (6 am) and Dance Inn (6:30 am), daily</span></div>
         {sp.imp && <p className="ok" role="status">Import done: {impDone[0] || 0} added, {impDone[1] || 0} updated, {impDone[2] || 0} hidden.</p>}
         {sp.faces && <p className="ok" role="status">Posters looked at: {facesDone[0] || 0}, faces found on {facesDone[1] || 0}{facesDone[2] ? `; ${facesDone[2]} left for the next run` : ""}.</p>}
