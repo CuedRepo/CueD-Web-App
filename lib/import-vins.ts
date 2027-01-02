@@ -157,18 +157,37 @@ type Row = { song: string; day: DayRef; minutes: number; price: number | null };
 const ROW = /^(.{1,80}?)\s*,\s*([^,]{1,20}?)\s*,\s*(\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?\s*m\.?)$/i;
 const RUPEES = /₹\s*([\d,]+)(?:\.\d{1,2})?/;
 
+/** A ticket row with no day, "<song>, <time>" ("dum dum, 5pm"): the class is on the event's own date. */
+const ROW_NO_DAY = /^(.{1,80}?)\s*,\s*(\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?\s*m\.?)$/i;
+/** Stray punctuation Vins sometimes types between parts ("10th jan,. 12pm"). */
+const tidy = (l: string) => l.replace(/,\s*[.;]+\s*/g, ", ").trim();
+
+/** The event's own date from its date line ("09 Jan 2027, 12:00 am – 11:50 pm"), for rows that give no day. */
+export function eventDay(lines: string[]): DayRef | null {
+  for (const l of lines) {
+    const m = l.toLowerCase().match(/^(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(?:19|20)\d\d\s*,/);
+    if (m) return { day: Number(m[1]), month: MONTHS.indexOf(m[2]) };
+  }
+  return null;
+}
+
 /** Ticket rows and the price shown after each one (the first ₹ amount after it; the service fee comes second). */
-export function ticketRows(lines: string[]): Row[] {
+export function ticketRows(raw: string[]): Row[] {
   const rows: Row[] = [];
+  const lines = raw.map(tidy);
+  const fallback = eventDay(raw);
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(ROW);
+    const full = lines[i].match(ROW);
+    // (Not a date line such as "23 Mar 2026, 7:00 pm – 25 Mar 2026, 11:00 pm".)
+    const short = full || !fallback || /\b(?:19|20)\d\d\b|[–—]/.test(lines[i]) ? null : lines[i].match(ROW_NO_DAY);
+    const m = full ?? (short ? [short[0], short[1], "", short[2]] : null);
     if (!m) continue;
-    const day = readDay(m[2]);
+    const day = full ? readDay(m[2]) : fallback;
     const minutes = readTime(m[3]);
     if (!day || minutes == null) continue;
     let price: number | null = null;
     for (let j = i + 1; j < Math.min(lines.length, i + 8); j++) {
-      if (ROW.test(lines[j])) break;
+      if (ROW.test(lines[j]) || (fallback && ROW_NO_DAY.test(lines[j]))) break;
       const p = lines[j].match(RUPEES);
       if (p) { price = Number(p[1].replace(/,/g, "")); break; }
     }
